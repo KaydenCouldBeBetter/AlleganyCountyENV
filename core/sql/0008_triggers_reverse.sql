@@ -1,0 +1,12 @@
+DROP TRIGGER protect_last_admin_delete ON auth_user;
+DROP TRIGGER protect_last_admin_active ON auth_user;
+DROP TRIGGER protect_last_admin ON auth_user_groups;
+DROP FUNCTION protect_last_admin();
+DROP TRIGGER observation_block_validated_delete ON core_observation;
+DROP FUNCTION observation_block_validated_delete();
+DROP TRIGGER observation_stamp_review ON core_observation;
+DROP FUNCTION observation_stamp_review();
+DROP TRIGGER observation_check_range ON core_observation;
+DROP FUNCTION observation_check_range();
+DROP TRIGGER site_set_locality ON core_site;
+DROP FUNCTION site_set_locality();

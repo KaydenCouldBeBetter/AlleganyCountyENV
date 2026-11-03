@@ -1,0 +1,98 @@
+# Database security (Phase 5, step 5)
+
+Enforcement lives in PostgreSQL; Django hides and filters for convenience only. Source rules:
+`allegany-env-ui/docs/design.md` D, `requirements.md` section 6, decisions D11–D14, D26, D30, D34–D42.
+Hand-written SQL: `core/sql/0006…0009` (each with a `_reverse.sql`), loaded by `core/sqlfiles.py`.
+
+## 1. How identity reaches the database
+1. `DatabaseIdentityMiddleware` (`core/middleware.py`, right after `AuthenticationMiddleware`) opens a transaction and runs `set_config('app.user_id', <id or ''>, true)`: transaction-local, always set.
+2. `app_user_id()` returns that id only if the user exists and is active, else NULL. `app_role()` derives `admin > steward > analyst > public` from Django groups. `app_localities()` returns a Steward's assignments plus the towns under any county assignment.
+3. Missing, blank, non-numeric, unknown or inactive identity = Public. Everything fails closed.
+
+## 2. Policy matrix (table × role × operation)
+R read, I insert, U update, D delete. "own" = rows where `user_id` is the signed-in user. ★ = my proposal (not in the design documents).
+
+| Table | Public | Analyst | Steward | Admin | `envdb_import` |
+|---|---|---|---|---|---|
+| observation | R validated | R validated + provisional | R as Analyst + rejected in own localities; I/U in own localities | R/I/U all | R all; I/U provisional only ★ |
+| observation DELETE | nobody has the grant; trigger refuses validated rows for every role |
+| observation_qualifier ★ | follows observation | same | I/U for own localities | all | R; I on provisional |
+| site, well/spill/remediation detail | R | R | R; I/U in own localities (checked after `site_set_locality`) | R/I/U | R/I/U |
+| locality, data_source, unit, parameter, water_class, standard, site_type, qualifier | R | R | R | R/I/U/D | R |
+| saved_comparison, saved_comparison_locality, watch | — | own | own | **own only** | — |
+| notification | — | R/U(read_at)/D own | same | same | — |
+| export_log | — | I own (role must match), R own | same | I own, R all | — |
+| steward_assignment | — | — | R own | R/I/U/D | — |
+| auth_user_groups | I Analyst membership only | R own | R own | R/I/D all | — |
+| import_run ★ | — | — | R own or own localities; I/U own | all | R/I/U |
+| backup_log ★ | — | — | — | R/I/U | — |
+| audit.audit_log | — | — | — | R | — |
+
+`envdb_owner`: no policy on any table (D41), so it sees nothing. `envdb_migrator`: one permissive policy per table (data migrations only). `envdb_backup`: BYPASSRLS, SELECT only. `envdb_readonly`: nothing yet (analysis views arrive later). `envdb_definer`: narrow read policies on `auth_user_groups`, `steward_assignment`, `core_locality`, insert-only on the audit log.
+Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) are deliberately outside RLS.
+
+## 3. Functions and triggers
+| Object | What it does and why |
+|---|---|
+| `app_user_id()`, `app_role()`, `app_localities()` | SECURITY DEFINER, owner `envdb_definer`, `search_path = pg_catalog, public, pg_temp`, EXECUTE only for roles that evaluate policies. Called as `(SELECT …)` so PostgreSQL evaluates them once per query (D40). |
+| `site_set_locality` | BEFORE INSERT/UPDATE on site: sets `locality_id` from `ST_Covers` on the town polygons; refuses a point outside every town (23514). The Steward's RLS check then sees the trigger's value. |
+| `observation_check_range` | Refuses a value outside the parameter's plausible range (23514). |
+| `observation_stamp_review` | Stamps `reviewed_by` / `reviewed_at` from `app_user_id()` when status changes; the client cannot forge them. |
+| `observation_block_validated_delete` | Refuses deleting a validated observation for every role (23001, D30). |
+| `protect_last_admin` | Refuses removing, moving, deactivating or deleting the last active Admin (23001, US-19). |
+| `audit.log_change()` | AFTER ROW on 18 tables; writes user, effective role, table, pk, old/new JSON. Never copies `password`; skips changes that only touch `last_login`/`password`. |
+| `audit.block_modify()` | BEFORE UPDATE/DELETE row trigger and BEFORE TRUNCATE statement trigger on the audit log (23001). |
+
+## 4. Trap resolutions
+1. **DEFINER under FORCE RLS:** a dedicated NOLOGIN `envdb_definer` (not BYPASSRLS, so "BYPASSRLS = backup only" still holds) owns the helpers and `log_change()`; narrow policies give it only what it needs. The owner may switch to it to hand over ownership but does not inherit its policies (`INHERIT FALSE`). Created in `db/init/01-roles-schemas.sh` (fresh volume) and `db/bootstrap/definer-role.sql` (existing volume).
+2. **Policies follow `current_user`:** migrations run as `envdb_owner` (DDL). Data migrations and seeds must drop to `envdb_migrator` (`SET LOCAL ROLE NONE`) to match its permissive policy. Seed 0005 predates RLS. Tested.
+3. **ATOMIC_REQUESTS vs middleware:** the middleware opens its own transaction around everything downstream and materialises streaming bodies inside it; `ATOMIC_REQUESTS=True` is also on.
+4. **Django tables before identity:** outside RLS; sign-in and session load tested under `envdb_web`.
+5. **Vacuous tests:** tests run as `envdb_web` via `SET LOCAL ROLE`; guard tests assert not superuser, no BYPASSRLS, not owner; a catalog test requires ENABLE + FORCE on every table.
+6. **Wrong-reason refusals:** every negative test asserts SQLSTATE and message fragment (`assertDbError`).
+7. **TRUNCATE:** statement trigger plus revoked privileges.
+8. **Secrets in audit:** stripped; tested.
+9. **RETURNING / upserts need SELECT visibility** (found while writing policies); duplicate-key errors can reveal that an invisible row exists (accepted).
+10. **Non-web writers in audit:** imports and migrations have `user_id` NULL; `db_role` shows the effective role.
+11. **Inactive users in owner-only tables:** `app_user_id()` is NULL for them.
+
+## 5. Limitations
+- **D42:** RLS guards against application bugs, not full compromise of the web role. The web role can still UPDATE `auth_user` (password, `is_active`, `is_staff`); role comes from groups, so `is_staff` is not privilege, but a hostile web role could reset a password. Parameterized queries remain essential.
+- **The owner (or a superuser) can disable triggers, drop the audit table or change grants.** Nothing in-database prevents that; it is controlled by keeping `envdb_owner` NOLOGIN and the migrator credential private.
+- The web role has no DELETE on observation, site, auth_user; self-removal of an Analyst membership is Admin-only (deactivate instead).
+- Password changes are not logged (the field is never copied).
+
+## 6. SQLSTATEs and messages the UI should translate
+| SQLSTATE | Meaning | Message starts with |
+|---|---|---|
+| 42501 | RLS or privilege refusal ("not allowed") | `new row violates row-level security policy` / `permission denied` |
+| 23514 | bad data | `envdb: value … plausible range`, `envdb: the site location is outside every town`, CHECK names (`observation_reject_needs_reason`) |
+| 23001 | protected record | `envdb: a validated observation cannot be deleted`, `envdb: the last active Admin…`, `envdb: the audit log is append-only` |
+| 23P01 | overlapping standard dates | `standard_no_overlap` |
+
+## 7. Running the tests
+```
+# dev DB up, migrated as the migrator, .env present (it provides the Postgres superuser password the tests use for SET ROLE)
+.venv/bin/python manage.py migrate --database=migrator
+.venv/bin/python manage.py test tests core
+```
+No test database is created (no role has CREATEDB); every test rolls back. Existing volume: run `db/bootstrap/definer-role.sql` once first.
+
+## 8. Demo snippets (run as the superuser in psql, inside `BEGIN; … ROLLBACK;`)
+```sql
+-- Public sees only validated rows
+BEGIN; SET LOCAL ROLE envdb_web; SELECT set_config('app.user_id','',true);
+SELECT status, count(*) FROM core_observation GROUP BY 1; ROLLBACK;
+
+-- A Steward is refused outside their town (SQLSTATE 42501)
+BEGIN; SET LOCAL ROLE envdb_web; SELECT set_config('app.user_id','<steward id>',true);
+UPDATE core_observation SET value = value WHERE site_id = <site in another town>;   -- 0 rows
+INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, status, reject_reason, entered_by_id)
+VALUES (<other-town site>, 1, now(), 1, 1, 'provisional', '', <steward id>); ROLLBACK;  -- RLS refusal
+
+-- The owner sees nothing (D41)
+BEGIN; SET LOCAL ROLE envdb_owner; SELECT count(*) FROM core_observation; ROLLBACK;     -- 0
+
+-- Nobody edits the audit log
+BEGIN; SET LOCAL ROLE envdb_migrator; DELETE FROM audit.audit_log; ROLLBACK;             -- permission denied
+```

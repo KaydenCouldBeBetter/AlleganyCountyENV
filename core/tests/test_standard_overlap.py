@@ -1,6 +1,6 @@
 from datetime import date
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connections, transaction
 from django.test import TestCase
 
 from core.models import Parameter, Standard, Unit, WaterClass
@@ -11,6 +11,9 @@ class StandardOverlapTests(TestCase):
 
     @classmethod
     def setUpTestData(cls):
+        # The migrator connection starts as envdb_owner, which RLS gives no policy (D41).
+        # Dropping to the login role envdb_migrator is what the permissive migrator policy covers.
+        connections['migrator'].cursor().execute('SET LOCAL ROLE NONE')
         unit = Unit.objects.using('migrator').create(name='pH units', symbol='pH')
         cls.ph = Parameter.objects.using('migrator').create(
             code='PH', name='pH', canonical_unit=unit, plausible_min=0, plausible_max=14)

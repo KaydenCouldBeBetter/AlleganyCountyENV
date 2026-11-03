@@ -463,3 +463,20 @@ class BackupLog(models.Model):
             ),
         ]
         indexes = [models.Index(fields=['-started_at'], name='backup_log_started_idx')]
+
+
+class AuditLog(models.Model):
+    """Append-only. Created by SQL (core/sql/0007_audit.sql); only the audit.log_change() trigger writes it."""
+    occurred_at = models.DateTimeField()
+    user_id = models.BigIntegerField(null=True)
+    db_role = models.TextField()
+    table_name = models.TextField()
+    row_pk = models.TextField()
+    action = models.TextField()
+    old_row = models.JSONField(null=True)
+    new_row = models.JSONField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = '"audit"."audit_log"'
+        ordering = ['-occurred_at']

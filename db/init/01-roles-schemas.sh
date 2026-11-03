@@ -20,6 +20,11 @@ CREATE ROLE envdb_web      LOGIN PASSWORD :'web_pw'      NOSUPERUSER NOCREATEDB 
 CREATE ROLE envdb_import   LOGIN PASSWORD :'import_pw'   NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 CREATE ROLE envdb_readonly LOGIN PASSWORD :'readonly_pw' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
 CREATE ROLE envdb_backup   LOGIN PASSWORD :'backup_pw'   NOSUPERUSER NOCREATEDB NOCREATEROLE BYPASSRLS;
+-- Owns the SECURITY DEFINER functions (RLS helpers, audit trigger). NOLOGIN, NOBYPASSRLS: it only sees
+-- what narrow policies give it. The owner may switch to it (to hand over function ownership) but
+-- does not inherit its policies (D41). Same statements as db/bootstrap/definer-role.sql.
+CREATE ROLE envdb_definer  NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+GRANT envdb_definer TO envdb_owner WITH INHERIT FALSE, SET TRUE;
 
 -- Schemas
 ALTER SCHEMA public OWNER TO envdb_owner;
@@ -33,6 +38,7 @@ GRANT CREATE  ON DATABASE :"DBNAME" TO envdb_migrator;
 
 -- public no longer reachable by everyone; PostGIS lives here, so only named roles get in
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public, audit TO envdb_definer;
 GRANT USAGE ON SCHEMA public, analysis TO envdb_web, envdb_import, envdb_readonly, envdb_backup;
 -- web reads the audit log (Admin only, enforced by RLS); writes happen through trigger functions only
 GRANT USAGE ON SCHEMA audit TO envdb_web, envdb_backup;

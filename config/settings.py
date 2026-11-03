@@ -53,6 +53,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'core.middleware.DatabaseIdentityMiddleware',  # must follow authentication; see its docstring
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -90,6 +91,7 @@ DATABASES = {
         'PASSWORD': os.environ['ENVDB_WEB_PASSWORD'],
         'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+        'ATOMIC_REQUESTS': True,
     },
     'migrator': {
         'ENGINE': 'django.contrib.gis.db.backends.postgis',
@@ -102,6 +104,19 @@ DATABASES = {
         'OPTIONS': {'options': '-c role=envdb_owner'},
     },
 }
+
+# Test-only: the security tests log in as the Postgres superuser and SET ROLE to
+# each envdb role, so fixtures and role switching share one rolled-back transaction.
+# The app never uses this alias; it exists only where the superuser password is known.
+if os.environ.get('POSTGRES_PASSWORD'):
+    DATABASES['superuser'] = {
+        'ENGINE': 'django.contrib.gis.db.backends.postgis',
+        'NAME': os.environ['POSTGRES_DB'],
+        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
+        'PASSWORD': os.environ['POSTGRES_PASSWORD'],
+        'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
+        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+    }
 
 
 # Password validation

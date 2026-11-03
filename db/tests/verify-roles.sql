@@ -11,6 +11,12 @@ BEGIN
   IF (SELECT array_agg(rolname::text ORDER BY rolname) FROM pg_roles WHERE rolname LIKE 'envdb\_%' AND rolbypassrls) <> ARRAY['envdb_backup'] THEN
     RAISE EXCEPTION 'BYPASSRLS must be envdb_backup only';
   END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'envdb_definer' AND (rolcanlogin OR rolbypassrls OR rolsuper)) THEN
+    RAISE EXCEPTION 'envdb_definer must be NOLOGIN, NOBYPASSRLS, not superuser';
+  END IF;
+  IF pg_has_role('envdb_owner', 'envdb_definer', 'USAGE') OR NOT pg_has_role('envdb_owner', 'envdb_definer', 'MEMBER') THEN
+    RAISE EXCEPTION 'owner must be a non-inheriting member of envdb_definer (D41)';
+  END IF;
   IF (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'envdb_owner') THEN
     RAISE EXCEPTION 'envdb_owner must be NOLOGIN';
   END IF;
