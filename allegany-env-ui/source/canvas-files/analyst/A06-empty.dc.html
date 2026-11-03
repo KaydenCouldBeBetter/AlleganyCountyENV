@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Saved comparisons</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface);">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<dc-import name="SiteHeader" role="analyst" current="Analyze" unread="{{n3}}" hint-size="100%,64px"></dc-import>
+<main id="main" tabindex="-1" style="flex: 1;">
+<div style="max-width: var(--content-max); margin: 0 auto; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px;"><nav class="ae-crumbs" aria-label="Breadcrumb"><ol><li><a href="#">Home</a></li><li><a href="#">My account</a></li><li><span aria-current="page">Saved comparisons</span></li></ol></nav><div style="display: grid; gap: 4px;"><h1>Saved comparisons</h1><p class="ae-muted">Only you can see these.</p></div><div class="ae-empty"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"></path></svg><h2>No saved comparisons yet</h2><p>Compare 2–5 towns, then choose “Save comparison” to come back to the same towns, measure and period later.</p><a class="ae-btn ae-btn--primary" href="#" >Compare towns</a></div></div>
+</main>
+<div style="margin-top: 48px;"><dc-import name="SiteFooter" hint-size="100%,240px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

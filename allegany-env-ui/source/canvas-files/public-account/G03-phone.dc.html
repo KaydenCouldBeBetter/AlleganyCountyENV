@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Create an account</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface);">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<dc-import name="SiteHeader" role="public" current="none" unread="{{n3}}" hint-size="100%,56px"></dc-import>
+<main id="main" tabindex="-1" style="flex: 1;">
+<div style="max-width: var(--content-max); margin: 0 auto; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 24px;"><div style="display: flex; justify-content: center; padding-top: 8px;"><div style="width: 100%; max-width: 480px; display: grid; gap: 16px;"><section class="ae-panel" style="display: grid; gap: 16px; padding: 24px; "><div style="display: grid; gap: 6px;"><h1 style="font-size: 28px; line-height: 36px;">Create an Analyst account</h1><p class="ae-muted">Free. For officials, researchers and students who want the analysis tools.</p></div><div class="ae-banner ae-banner--info" role="status"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><div><strong>New accounts are Analyst accounts.</strong> You’ll see provisional data, flagged, and the analysis tools. Staff roles are given by an Admin.</div></div><form style="display: grid; gap: 16px;" novalidate=""><div class="ae-field"><label class="ae-label" for="r-name">Full name <span class="ae-req" aria-hidden="true">*</span></label><input class="ae-input" id="r-name" type="text" required="" autocomplete="name" ></div><div class="ae-field"><label class="ae-label" for="r-email">Email <span class="ae-req" aria-hidden="true">*</span></label><span class="ae-help" id="r-email-h">We’ll send a link to confirm it.</span><input class="ae-input" id="r-email" type="email" aria-describedby="r-email-h" required="" autocomplete="email" ></div><div class="ae-field"><label class="ae-label" for="r-org">Organization <span class="ae-opt">(optional)</span></label><input class="ae-input" id="r-org" type="text" autocomplete="organization" ></div><div style="display: grid; gap: 8px;"><div class="ae-field"><label class="ae-label" for="r-pw">Password</label><span class="ae-help" id="r-pw-h">Your password must meet these rules:</span><div style="position: relative;"><input class="ae-input" id="r-pw" type="password" aria-describedby="r-pw-h" autocomplete="new-password" style="padding-right: 72px;"><button class="ae-btn ae-btn--link" style="position: absolute; right: 6px; top: 8px;" aria-pressed="false" aria-label="Show password">Show</button></div></div><ul class="ae-small" aria-live="polite" style="list-style: none; margin: 0; padding: 0; display: grid; gap: 4px;"><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>At least 12 characters<span class="ae-visually-hidden">: not met yet</span></span></li><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>Not a commonly used password<span class="ae-visually-hidden">: not met yet</span></span></li><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>Not too similar to your name or email<span class="ae-visually-hidden">: not met yet</span></span></li><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>Not only numbers<span class="ae-visually-hidden">: not met yet</span></span></li></ul></div><div class="ae-field"><label class="ae-label" for="r-pw2">Confirm password</label><div style="position: relative;"><input class="ae-input" id="r-pw2" type="password" autocomplete="new-password" style="padding-right: 72px;"><button class="ae-btn ae-btn--link" style="position: absolute; right: 6px; top: 8px;" aria-pressed="false" aria-label="Show password">Show</button></div></div><div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;"><button class="ae-btn ae-btn--primary" >Create account</button><a class="ae-btn ae-btn--secondary" href="#" >Cancel</a></div></form></section><p style="text-align: center;">Already have an account? <a href="#" style="font-weight: 600;">Sign in</a></p></div></div></div>
+</main>
+<div style="margin-top: 48px;"><dc-import name="SiteFooter" hint-size="100%,520px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

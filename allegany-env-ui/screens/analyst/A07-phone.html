@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A-07 Exceedances</title>
+<!-- A-07 · exported from the Claude Design canvas "Allegany Env — Analyst" · sample data, not real measurements -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="../../design-system/tokens.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+<style>
+body{margin:0;background:var(--surface)}
+body{margin:0}
+</style>
+</head>
+<body>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface); position: relative;"><div class="ae-scrim is-static" style="position: absolute; inset: 0; z-index: 90; align-items: start; padding-top: 40px;"><div class="ae-modal" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="ae-modal-head"><h2 id="dlg-t" style="font-size: 20px; line-height: 28px;">Export 31 exceedances as CSV</h2><button class="ae-icon-btn" aria-label="Close"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div><div class="ae-modal-body"><p>The file will contain the rows shown with your current filters:</p><ul class="ae-small" style="margin: 0; padding-left: 20px; display: grid; gap: 4px;"><li><b>Filters:</b> Wellsville, Scio · all measures · 2016-01-01 to 2026-10-31 · validated data only</li><li><b>Columns:</b> date, site, USGS or WQP site ID, town, FIPS, measure, value, unit, standard, comparator, citation, difference, data status</li><li><b>Provenance:</b> source, source record ID, retrieval date and import run for every row</li><li><b>Attribution:</b> each source’s required credit line in the file header</li></ul><div class="ae-banner ae-banner--info" role="status"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><div><strong>Exports are logged.</strong> Your name, the time, the tool, the filters and the row count are recorded, and Admins can see that log.</div></div></div><div class="ae-modal-foot"><button class="ae-btn ae-btn--secondary" >Cancel</button><button class="ae-btn ae-btn--primary" ><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Download CSV</button></div></div></div>
+<a class="ae-skip" href="#main">Skip to main content</a>
+<div class="ae" style="background: var(--brand);">
+<header class="ae-header">
+<div class="ae-header-inner">
+<a class="ae-brand" href="#"><b>Allegany Env Data</b><span>Allegany County, NY</span></a>
+<nav class="ae-nav" aria-label="Main">
+<a href="#">Map</a><a href="#">Towns</a><a href="#" aria-current="page">Analyze</a><a href="#">Methods</a>
+</nav>
+<div class="ae-tools">
+
+
+
+<button class="ae-bell" aria-label="Notifications, 3 unread"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span class="ae-bell-count" aria-hidden="true">3</span></button>
+<button class="ae-account ae-hide-sm" aria-haspopup="menu"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Jordan Reyes<span class="ae-role">Analyst</span><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+
+<button class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
+</div>
+</div>
+</header>
+</div>
+<main id="main" tabindex="-1" style="flex: 1;">
+<div style="max-width: var(--content-max); margin: 0 auto; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 24px;"><nav class="ae-crumbs" aria-label="Breadcrumb"><ol><li><a href="#">Home</a></li><li><a href="#">Analyze</a></li><li><span aria-current="page">Exceedances</span></li></ol></nav><div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-end;"><div style="display: grid; gap: 4px;"><h1>Exceedances</h1><p class="ae-muted" style="max-width: 720px;">Readings beyond their standards. These are screening comparisons, not findings of a violation.</p></div><div class="ae-row"></div></div><nav class="ae-tabs" aria-label="Analysis tools"><a class="ae-tab" href="#">Overview</a><a class="ae-tab" href="#" aria-current="page">Exceedances</a><a class="ae-tab" href="#">Proximity</a><a class="ae-tab" href="#">Trends</a><a class="ae-tab" href="#">Compare towns</a></nav><div class="ae-disclaimer"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><p>Indicative only: shows proximity and screening comparisons, not cause. <a href="#">Read the methods</a></p></div><form class="ae-filterbar" method="get" style="align-items: flex-end;"><div style="flex: 2 1 320px;"><div class="ae-spot" style="gap: 6px;"><div class="ae-spot-head"><label class="ae-label" for="x-towns">Towns</label><span class="ae-caption"><kbd class="ae-kbd">/</kbd> to search</span></div><span class="ae-help">Type a town name, then press Enter. Up to 5 towns.</span><div class="ae-spot-field"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input id="x-towns" class="ae-input ae-spot-input" role="combobox" aria-expanded="false" autocomplete="off" style="min-height: 44px; font-size: 16px;"></div><div class="ae-chips"><span class="ae-chip"><b>Wellsville</b><button class="ae-chip-x" aria-label="Remove Wellsville"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span><span class="ae-chip"><b>Scio</b><button class="ae-chip-x" aria-label="Remove Scio"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span></div></div></div><div class="ae-field"><label class="ae-label" for="x-param">Measure</label><div class="ae-select-wrap"><select class="ae-select" id="x-param"><option>All measures</option></select><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></div></div><div class="ae-field"><label class="ae-label" for="x-from">From</label><input class="ae-input" id="x-from" type="date" value="2016-01-01" ></div><div class="ae-field"><label class="ae-label" for="x-to">To</label><input class="ae-input" id="x-to" type="date" value="2026-10-31" ></div><div style="display: grid; gap: 8px;"><button class="ae-toggle" role="switch" aria-checked="false"><span class="ae-toggle-track"></span>Include provisional data <span class="ae-toggle-state">Off</span></button><button class="ae-btn ae-btn--primary" >Run</button></div></form><div class="ae-chips"><span class="ae-chips-label">Active filters:</span><span class="ae-chip">Towns: <b>Wellsville, Scio</b><button class="ae-chip-x" aria-label="Remove filter Towns: Wellsville, Scio"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span><span class="ae-chip">Period: <b>2016–2026</b><button class="ae-chip-x" aria-label="Remove filter Period: 2016–2026"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span><button class="ae-btn ae-btn--link" >Clear all</button></div><div style="display: flex; flex-wrap: wrap; gap: 32px;"><div class="ae-stat"><b>31</b><span>exceedances</span></div><div class="ae-stat"><b>3</b><span>sites</span></div><div class="ae-stat"><b>4</b><span>measures</span></div><div class="ae-stat"><b>2,388</b><span>readings checked</span></div></div><div class="ae-table-meta"><span role="status" style="color: var(--ink); font-weight: 600;">31 results, newest first</span><div class="ae-row"><button class="ae-btn ae-btn--secondary ae-btn--sm" ><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Export CSV</button></div></div><div class="ae-table-wrap"><table class="ae-table ae-table--rich"><caption class="ae-visually-hidden">Exceedances</caption><thead><tr><th scope="col" aria-sort="descending"><button class="ae-sort">Date<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg></button></th><th scope="col">Site</th><th scope="col">Measure</th><th scope="col" class="ae-num">Value</th><th scope="col">Standard (sample limits)</th><th scope="col" class="ae-num">By how much</th><th scope="col">Data status</th></tr></thead><tbody><tr><td class="ae-tnum">2026-09-18</td><td><div class="ae-cell-main"><span class="ae-spot-ico"><svg class="mk" viewBox="-9 -9 18 18" aria-hidden="true"><circle class="m-monitor" r="6"></circle></svg></span><span class="ae-spot-text"><a href="#">Dyke Creek near Wellsville</a><span class="ae-caption">Town of Wellsville</span></span></div></td><td>Chloride</td><td class="ae-num">268 mg/L</td><td><span class="ae-small">Max 250 mg/L</span><br><span class="ae-caption">6 NYCRR Part 703, Class C</span></td><td class="ae-num" style="font-weight: 600;">+18 mg/L (1.07×)</td><td><span class="ae-badge ae-badge--validated"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Validated</span></td></tr><tr><td class="ae-tnum">2026-01-21</td><td><div class="ae-cell-main"><span class="ae-spot-ico"><svg class="mk" viewBox="-9 -9 18 18" aria-hidden="true"><circle class="m-monitor" r="6"></circle></svg></span><span class="ae-spot-text"><a href="#">Dyke Creek near Wellsville</a><span class="ae-caption">Town of Wellsville</span></span></div></td><td>Chloride</td><td class="ae-num">265 mg/L</td><td><span class="ae-small">Max 250 mg/L</span><br><span class="ae-caption">6 NYCRR Part 703, Class C</span></td><td class="ae-num" style="font-weight: 600;">+15 mg/L (1.06×)</td><td><span class="ae-badge ae-badge--validated"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Validated</span></td></tr><tr><td class="ae-tnum">2025-08-12</td><td><div class="ae-cell-main"><span class="ae-spot-ico"><svg class="mk" viewBox="-9 -9 18 18" aria-hidden="true"><polygon class="m-gage" points="0,-8 7,5 -7,5"></polygon></svg></span><span class="ae-spot-text"><a href="#">Genesee R. below Vandermark Cr. at Scio</a><span class="ae-caption">Town of Scio</span></span></div></td><td>Water temperature</td><td class="ae-num">26.4 °C</td><td><span class="ae-small">Max 25.0 °C</span><br><span class="ae-caption">6 NYCRR Part 703, Class C</span></td><td class="ae-num" style="font-weight: 600;">+1.4 °C</td><td><span class="ae-badge ae-badge--validated"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Validated</span></td></tr><tr><td class="ae-tnum">2025-08-05</td><td><div class="ae-cell-main"><span class="ae-spot-ico"><svg class="mk" viewBox="-9 -9 18 18" aria-hidden="true"><polygon class="m-gage" points="0,-8 7,5 -7,5"></polygon></svg></span><span class="ae-spot-text"><a href="#">Genesee R. below Vandermark Cr. at Scio</a><span class="ae-caption">Town of Scio</span></span></div></td><td>Dissolved oxygen</td><td class="ae-num">4.6 mg/L</td><td><span class="ae-small">Min 5.0 mg/L</span><br><span class="ae-caption">6 NYCRR Part 703, Class C</span></td><td class="ae-num" style="font-weight: 600;">−0.4 mg/L</td><td><span class="ae-badge ae-badge--validated"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Validated</span></td></tr><tr><td class="ae-tnum">2024-07-30</td><td><div class="ae-cell-main"><span class="ae-spot-ico"><svg class="mk" viewBox="-9 -9 18 18" aria-hidden="true"><circle class="m-monitor" r="6"></circle></svg></span><span class="ae-spot-text"><a href="#">Dyke Creek near Wellsville</a><span class="ae-caption">Town of Wellsville</span></span></div></td><td>pH</td><td class="ae-num">8.9</td><td><span class="ae-small">Range 6.5–8.5</span><br><span class="ae-caption">6 NYCRR Part 703, Class C</span></td><td class="ae-num" style="font-weight: 600;">+0.4 above range</td><td><span class="ae-badge ae-badge--validated"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Validated</span></td></tr></tbody><tfoot><tr><td colspan="7">Showing 1–5 of 31 · 3 sites · 4 measures · <a href="#">Next page</a></td></tr></tfoot></table></div><p class="ae-caption">Totals are computed by the database view analysis.exceedance; the same query by hand gives the same counts. Sources: Water Quality Portal, USGS Water Data. Standards: 6 NYCRR Part 703 (sample limits shown).</p></div>
+</main>
+<div style="margin-top: 48px;"><div class="ae" style="background: var(--surface-alt);">
+<footer class="ae-footer" style="margin-top: 0;">
+<div class="ae-footer-inner">
+<div>
+<h2>About this site</h2>
+<p>Public environmental data for Allegany County, NY, shown by town. Results are screening comparisons, not regulatory determinations, and never show cause.</p>
+<p style="margin-top: 8px;"><a href="#">Methods and disclaimer</a></p>
+</div>
+<div>
+<h2>Data sources</h2>
+<ul>
+<li><a href="#">USGS Water Data</a></li>
+<li><a href="#">Water Quality Portal</a></li>
+<li><a href="#">NYS DEC Oil, Gas &amp; Other Regulated Wells</a></li>
+<li><a href="#">Census TIGER/Line 2025</a></li>
+<li><a href="#">All sources, terms and attribution</a></li>
+</ul>
+</div>
+<div>
+<h2>Help</h2>
+<ul>
+<li><a href="#">Methods</a></li>
+<li><a href="#">Data sources</a></li>
+<li><a href="#">Towns list</a></li>
+</ul>
+</div>
+</div>
+<div class="ae-footer-base">
+<div>
+<span>Map data © OpenStreetMap contributors. Data courtesy of the sources listed; not endorsed by them.</span>
+<span>CISY 8503 course project, Alfred State College · <span class="ae-sample-label">Sample data — not real measurements</span></span>
+</div>
+</div>
+</footer>
+</div></div>
+</div>
+</body>
+</html>

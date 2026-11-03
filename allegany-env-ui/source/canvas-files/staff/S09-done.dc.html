@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run import</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae ae-admin" style="min-height: 100%; background: var(--surface);"><a class="ae-skip" href="#content">Skip to main content</a><header id="header"><div id="branding"><a href="#">Allegany Env — Staff</a><span>Steward</span></div><div id="user-tools">Welcome, <strong>Sam Okafor</strong>. <a href="#">View site</a> / <a href="#">Change password</a> / <button>Log out</button></div></header><div class="breadcrumbs" style="display: flex; align-items: center;"><span><a href="#">Staff home</a> › <a href="#">Imports</a> › Run import</span></div><div class="ae-admin-body"><nav id="nav-sidebar" aria-label="Sidebar"><div class="module"><h2>Core</h2><ul><li class=""><a href="#">Observations<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Sites<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Import runs</a></li></ul></div><div class="module"><h2>Imports</h2><ul><li class="current-model"><a href="#" aria-current="page">Run import</a></li></ul></div></nav><main id="content" tabindex="-1"><ul class="messagelist"><li class="success"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg><span>Import #215 finished in 48 seconds. 412 added, 1,208 updated, 3 rejected.</span></li></ul><div class="ae-content-head"><h1>Import finished</h1></div><fieldset class="module aligned"><h2>Import #215</h2><div class="form-row"><span class="ae-row-label">Source</span><div class="readonly">USGS Water Data</div></div><div class="form-row"><span class="ae-row-label">Area</span><div class="readonly">Alfred, Almond, Wellsville</div></div><div class="form-row"><span class="ae-row-label">Started</span><div class="readonly">2026-11-02 14:05:11 ET by Sam Okafor</div></div><div class="form-row"><span class="ae-row-label">Finished</span><div class="readonly">2026-11-02 14:05:59 ET</div></div><div class="form-row"><span class="ae-row-label">Retrieved file</span><div class="readonly"><span class="ae-code">sha256 9f2c…a71e</span> · 2.4 MB</div></div></fieldset><div class="results"><table id="result_list"><thead><tr><th scope="col">Result</th><th scope="col" class="ae-num">Rows</th><th scope="col">What it means</th></tr></thead><tbody><tr><td>Added</td><td class="ae-num">412</td><td class="ae-small">New readings, saved as provisional</td></tr><tr><td>Updated</td><td class="ae-num">1,208</td><td class="ae-small">Same source record seen before; values refreshed (re-runs never duplicate)</td></tr><tr><td>Rejected</td><td class="ae-num">3</td><td class="ae-small">Failed unit or range checks; <a href="#">see the 3 rows</a></td></tr><tr><td>Skipped</td><td class="ae-num">5,880</td><td class="ae-small">Outside your towns</td></tr></tbody></table></div><div class="submit-row"><a class="button default" href="#">Review the 412 new readings</a><a class="button" href="#">All import runs</a></div></main></div><div style="padding: 12px 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;" class="ae-caption"><span>Staff site · changes are recorded in the audit log</span><span class="ae-sample-label">Sample data — not real measurements</span></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

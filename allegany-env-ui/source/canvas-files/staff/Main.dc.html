@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Staff home</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae ae-admin" style="min-height: 100%; background: var(--surface);"><a class="ae-skip" href="#content">Skip to main content</a><header id="header"><div id="branding"><a href="#">Allegany Env — Staff</a><span>Steward</span></div><div id="user-tools">Welcome, <strong>Sam Okafor</strong>. <a href="#">View site</a> / <a href="#">Change password</a> / <button>Log out</button></div></header><div class="breadcrumbs" style="display: flex; align-items: center;"><span>Staff home</span></div><div class="ae-admin-body"><nav id="nav-sidebar" aria-label="Sidebar"><div class="module"><h2>Core</h2><ul><li class=""><a href="#">Observations<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Sites<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Import runs</a></li></ul></div><div class="module"><h2>Imports</h2><ul><li class=""><a href="#">Run import</a></li></ul></div></nav><main id="content" tabindex="-1"><div class="ae-content-head"><h1>Staff home</h1></div><div class="ae-dash"><div class="module"><h2>Review queue</h2><div><p class="ae-stat"><b>14</b><span>provisional observations in your towns</span></p><p class="ae-small">Oldest waiting: 2026-10-14 (Dyke Creek, chloride).</p><div><a class="button default" href="#">Review now</a></div></div></div><div class="module"><h2>Your towns</h2><div><ul style="margin: 0; padding-left: 18px;" class="ae-small"><li>Town of Alfred</li><li>Town of Almond</li><li>Town of Wellsville</li></ul><p class="ae-caption">You can import, enter, review and correct data only in these towns. Ask an Admin to change them.</p></div></div><div class="module"><h2>Latest import</h2><div><p class="ae-small"><b>USGS Water Data · Allegany County</b><br>2026-10-27 06:00 ET · <span class="ae-badge ae-badge--validated"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Succeeded</span></p><p class="ae-small ae-tnum">412 added · 1,208 updated · 3 rejected</p><a href="#" class="ae-small">All import runs</a></div></div></div><div class="ae-dash"><div class="module"><h2>Core</h2><div><table style="width: 100%; font-size: 14px;"><tbody><tr><th scope="row" style="text-align: left;"><a href="#">Observations</a></th><td style="text-align: right;"><a href="#" class="ae-addlink">+ Add</a> · <a href="#" class="ae-addlink">Change</a></td></tr><tr><th scope="row" style="text-align: left;"><a href="#">Sites</a></th><td style="text-align: right;"><a href="#" class="ae-addlink">+ Add</a> · <a href="#" class="ae-addlink">Change</a></td></tr><tr><th scope="row" style="text-align: left;"><a href="#">Import runs</a></th><td style="text-align: right;"><a href="#" class="ae-addlink">View</a></td></tr></tbody></table></div></div><div class="module"><h2>Recent actions</h2><div><ul style="list-style: none; margin: 0; padding: 0; display: grid; gap: 8px;" class="ae-small"><li>Validated 12 observations · Wellsville · 2026-10-28</li><li>Rejected observation 47990 · reason: sensor fouled · 2026-10-28</li><li>Changed site “Canacadea Cr. at Almond” · water class C → C(T) · 2026-10-26</li></ul></div></div></div></main></div><div style="padding: 12px 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;" class="ae-caption"><span>Staff site · changes are recorded in the audit log</span><span class="ae-sample-label">Sample data — not real measurements</span></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watchlist</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface);">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<dc-import name="SiteHeader" role="analyst" current="Analyze" unread="{{n3}}" hint-size="100%,56px"></dc-import>
+<main id="main" tabindex="-1" style="flex: 1;">
+<div style="max-width: var(--content-max); margin: 0 auto; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 24px;"><nav class="ae-crumbs" aria-label="Breadcrumb"><ol><li><a href="#">Home</a></li><li><a href="#">My account</a></li><li><span aria-current="page">Watchlist</span></li></ol></nav><div style="display: grid; gap: 4px;"><h1>Watchlist</h1><p class="ae-muted">Towns and sites you follow. 5 followed.</p></div><div style="position: relative; z-index: 20; max-width: 560px;"><dc-import name="Spotlight" mode="rest" label="Follow a town or monitoring site" hint-size="100%,120px"></dc-import></div><div class="ae-table-wrap"><table class="ae-table ae-table--rich"><caption class="ae-visually-hidden">Following</caption><thead><tr><th scope="col">Following</th><th scope="col">Latest status</th><th scope="col">Last alert</th><th scope="col"><span class="ae-visually-hidden">Actions</span></th></tr></thead><tbody><tr><td><div class="ae-cell-main"><span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg></span><span class="ae-spot-text"><a href="#">Town of Wellsville</a><span class="ae-caption">Town · 3 monitoring sites</span></span></div></td><td><span class="ae-badge ae-badge--exceeds"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>1 exceeds</span></td><td class="ae-small">2026-09-18 · chloride at Dyke Creek</td><td><button class="ae-btn ae-btn--secondary ae-btn--sm" >Unfollow</button></td></tr><tr><td><div class="ae-cell-main"><span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg></span><span class="ae-spot-text"><a href="#">Town of Scio</a><span class="ae-caption">Town · 1 monitoring site</span></span></div></td><td><span class="ae-badge ae-badge--exceeds"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>1 exceeds</span></td><td class="ae-small">2025-08-12 · water temperature</td><td><button class="ae-btn ae-btn--secondary ae-btn--sm" >Unfollow</button></td></tr><tr><td><div class="ae-cell-main"><span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg></span><span class="ae-spot-text"><a href="#">Town of Alfred</a><span class="ae-caption">Town · 2 monitoring sites</span></span></div></td><td><span class="ae-badge ae-badge--meets"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Meets standards</span></td><td class="ae-small">No alerts yet</td><td><button class="ae-btn ae-btn--secondary ae-btn--sm" >Unfollow</button></td></tr><tr><td><div class="ae-cell-main"><span class="ae-spot-ico"><svg class="mk" viewBox="-9 -9 18 18" aria-hidden="true"><polygon class="m-gage" points="0,-8 7,5 -7,5"></polygon></svg></span><span class="ae-spot-text"><a href="#">Genesee River at Wellsville</a><span class="ae-caption">Stream gage · USGS 04221000</span></span></div></td><td><span class="ae-badge ae-badge--nostd"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>Normal flow</span></td><td class="ae-small">No standard; no alerts</td><td><button class="ae-btn ae-btn--secondary ae-btn--sm" >Unfollow</button></td></tr><tr><td><div class="ae-cell-main"><span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg></span><span class="ae-spot-text"><a href="#">Town of Bolivar</a><span class="ae-caption">Town · no monitoring site</span></span></div></td><td><span class="ae-caption">No site</span></td><td class="ae-small">Alerts for nearest site at Scio</td><td><button class="ae-btn ae-btn--secondary ae-btn--sm" >Unfollow</button></td></tr></tbody></table></div><p class="ae-caption">Alerts are in-app only (the bell). An alert is created by the database when a new validated reading at a followed place exceeds its standard. RSS per town is planned (Could).</p></div>
+</main>
+<div style="margin-top: 48px;"><dc-import name="SiteFooter" hint-size="100%,520px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1700}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

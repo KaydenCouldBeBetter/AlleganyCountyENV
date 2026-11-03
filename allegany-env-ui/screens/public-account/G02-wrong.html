@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G-02 Sign in</title>
+<!-- G-02 · exported from the Claude Design canvas "Allegany Env — Public & Account" · sample data, not real measurements -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="../../design-system/tokens.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+<style>
+body{margin:0;background:var(--surface)}
+body{margin:0}
+</style>
+</head>
+<body>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface);">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<div class="ae" style="background: var(--brand);">
+<header class="ae-header">
+<div class="ae-header-inner">
+<a class="ae-brand" href="#"><b>Allegany Env Data</b><span>Allegany County, NY</span></a>
+<nav class="ae-nav" aria-label="Main">
+<a href="#">Map</a><a href="#">Towns</a><a href="#">Methods</a>
+</nav>
+<div class="ae-tools">
+
+<a href="#" class="ae-hide-sm">Sign in</a>
+<a href="#" class="ae-btn ae-btn--onbrand ae-btn--sm ae-hide-sm">Register</a>
+
+
+
+<button class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
+</div>
+</div>
+</header>
+</div>
+<main id="main" tabindex="-1" style="flex: 1;">
+<div style="max-width: var(--content-max); margin: 0 auto; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px;"><div style="display: flex; justify-content: center; padding-top: 24px;"><div style="width: 100%; max-width: 480px; display: grid; gap: 16px;"><section class="ae-panel" style="display: grid; gap: 16px; padding: 24px; "><div style="display: grid; gap: 6px;"><h1 style="font-size: 28px; line-height: 36px;">Sign in</h1><p class="ae-muted">Analysts, Stewards and Admins all sign in here. Browsing the map doesn’t need an account.</p></div><div class="ae-banner ae-banner--error" role="alert"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg><div><strong>The email or password is wrong.</strong> Check both and try again. You have 3 tries left before sign-in pauses for 15 minutes.</div></div><form style="display: grid; gap: 16px;" method="post" novalidate=""><div class="ae-field"><label class="ae-label" for="email">Email</label><input class="ae-input" id="email" type="email" value="j.reyes@alfredstate.edu" autocomplete="username" ></div><div class="ae-field"><label class="ae-label" for="password">Password</label><p class="ae-error-text" id="password-e"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>Enter your password again.</p><div style="position: relative;"><input class="ae-input is-invalid" id="password" type="password" aria-describedby="password-e" aria-invalid="true" autocomplete="current-password" style="padding-right: 72px;"><button class="ae-btn ae-btn--link" style="position: absolute; right: 6px; top: 8px;" aria-pressed="false" aria-label="Show password">Show</button></div></div><button class="ae-btn ae-btn--primary" style="width: 100%;" >Sign in</button></form><div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;"><a href="#" style="font-weight: 600;">Forgot your password?</a></div></section><p style="text-align: center;">New here? <a href="#" style="font-weight: 600;">Create an Analyst account</a></p></div></div></div>
+</main>
+<div style="margin-top: 48px;"><div class="ae" style="background: var(--surface-alt);">
+<footer class="ae-footer" style="margin-top: 0;">
+<div class="ae-footer-inner">
+<div>
+<h2>About this site</h2>
+<p>Public environmental data for Allegany County, NY, shown by town. Results are screening comparisons, not regulatory determinations, and never show cause.</p>
+<p style="margin-top: 8px;"><a href="#">Methods and disclaimer</a></p>
+</div>
+<div>
+<h2>Data sources</h2>
+<ul>
+<li><a href="#">USGS Water Data</a></li>
+<li><a href="#">Water Quality Portal</a></li>
+<li><a href="#">NYS DEC Oil, Gas &amp; Other Regulated Wells</a></li>
+<li><a href="#">Census TIGER/Line 2025</a></li>
+<li><a href="#">All sources, terms and attribution</a></li>
+</ul>
+</div>
+<div>
+<h2>Help</h2>
+<ul>
+<li><a href="#">Methods</a></li>
+<li><a href="#">Data sources</a></li>
+<li><a href="#">Towns list</a></li>
+</ul>
+</div>
+</div>
+<div class="ae-footer-base">
+<div>
+<span>Map data © OpenStreetMap contributors. Data courtesy of the sources listed; not endorsed by them.</span>
+<span>CISY 8503 course project, Alfred State College · <span class="ae-sample-label">Sample data — not real measurements</span></span>
+</div>
+</div>
+</footer>
+</div></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run import</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae ae-admin" style="min-height: 100%; background: var(--surface);"><a class="ae-skip" href="#content">Skip to main content</a><header id="header"><div id="branding"><a href="#">Allegany Env — Staff</a><span>Steward</span></div><div id="user-tools">Welcome, <strong>Sam Okafor</strong>. <a href="#">View site</a> / <a href="#">Change password</a> / <button>Log out</button></div></header><div class="breadcrumbs" style="display: flex; align-items: center;"><button class="ae-btn ae-btn--secondary ae-btn--sm ae-toggle-nav" aria-expanded="false" style="margin-right: 8px;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button><span><a href="#">Staff home</a> › <a href="#">Imports</a> › Run import</span></div><div class="ae-admin-body"><nav id="nav-sidebar" aria-label="Sidebar"><div class="module"><h2>Core</h2><ul><li class=""><a href="#">Observations<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Sites<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Import runs</a></li></ul></div><div class="module"><h2>Imports</h2><ul><li class="current-model"><a href="#" aria-current="page">Run import</a></li></ul></div></nav><main id="content" tabindex="-1"><div class="ae-content-head"><h1>Run import</h1></div><p class="ae-small">Fetch new data from a source for one of your towns or the whole county. The run is all-or-nothing: if anything fails, nothing changes.</p><fieldset class="module aligned"><h2>Import</h2><div class="form-row"><label for="i-src" class="required">Source</label><div><select id="i-src"><option>USGS Water Data (stream flow, groundwater)</option></select></div></div><div class="form-row"><label for="i-loc" class="required">Area</label><div><div style="position: relative; max-width: 480px;"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 12px; top: 10px; color: var(--ink-muted);"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input class="vTextField" id="i-loc" role="combobox" aria-expanded="false" value="Allegany County (your towns only)" style="width: 100%; min-height: 40px; padding-left: 38px; border-width: 2px;"></div><div class="help" id="i-loc-help">Your towns: Alfred, Almond, Wellsville. Records are filtered by FIPS code or location, never by name.</div></div></div><div class="form-row"><label for="i-from">From</label><div><input class="vDateField" id="i-from" type="date" value="2026-10-27" ><div class="help" id="i-from-help">Last successful run for this source ended 2026-10-27 06:00 ET.</div></div></div></fieldset><div class="submit-row"><input type="submit" class="default" value="Run import"><span class="ae-spacer"></span><a href="#">Cancel</a></div></main></div><div style="padding: 12px 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;" class="ae-caption"><span>Staff site · changes are recorded in the audit log</span><span class="ae-sample-label">Sample data — not real measurements</span></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

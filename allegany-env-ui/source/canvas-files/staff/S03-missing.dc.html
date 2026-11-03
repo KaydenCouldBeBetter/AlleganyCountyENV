@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reject observations</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae ae-admin" style="min-height: 100%; background: var(--surface);"><a class="ae-skip" href="#content">Skip to main content</a><header id="header"><div id="branding"><a href="#">Allegany Env — Staff</a><span>Steward</span></div><div id="user-tools">Welcome, <strong>Sam Okafor</strong>. <a href="#">View site</a> / <a href="#">Change password</a> / <button>Log out</button></div></header><div class="breadcrumbs" style="display: flex; align-items: center;"><span><a href="#">Staff home</a> › <a href="#">Core</a> › <a href="#">Observations</a> › Reject</span></div><div class="ae-admin-body"><nav id="nav-sidebar" aria-label="Sidebar"><div class="module"><h2>Core</h2><ul><li class="current-model"><a href="#" aria-current="page">Observations<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Sites<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Import runs</a></li></ul></div><div class="module"><h2>Imports</h2><ul><li class=""><a href="#">Run import</a></li></ul></div></nav><main id="content" tabindex="-1"><div class="ae-content-head"><h1>Reject 3 observations</h1></div><p class="errornote" role="alert"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg><span>Please correct the error below.</span></p><p>You’re rejecting <b>3 observations</b>. Rejected observations stay in the database for the record, are left out of every analysis, and are hidden from Public and Analysts. You can validate them again later.</p><ul class="ae-small"><li>48213 · Genesee R. at Wellsville · Water temperature · 14.2 °C · 2026-10-21 09:00</li><li>48214 · Genesee R. at Wellsville · Specific conductance · 412 µS/cm · 2026-10-21 09:00</li><li>48230 · Ag-261 at Alfred · Depth to water · 6.81 ft · 2026-10-22 00:00</li></ul><fieldset class="module aligned"><h2>Reason (required)</h2><div class="form-row errors"><label for="rj-code" class="required">Reason</label><div><ul class="errorlist" id="rj-code-err"><li>Choose a reason for rejecting.</li></ul><select id="rj-code"><option>Choose a reason</option></select></div></div><div class="form-row errors"><label for="rj-text" class="required">Details</label><div><ul class="errorlist" id="rj-text-err"><li>Explain why in a sentence or two (at least 10 characters).</li></ul><textarea class="vLargeTextField" id="rj-text"></textarea><div class="help" id="rj-text-help">Shown in the audit log and on the observation’s history. At least 10 characters.</div></div></div></fieldset><div class="submit-row"><input type="submit" class="button danger" value="Reject 3 observations"><span class="ae-spacer"></span><a href="#">Cancel, go back to the queue</a></div></main></div><div style="padding: 12px 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;" class="ae-caption"><span>Staff site · changes are recorded in the audit log</span><span class="ae-sample-label">Sample data — not real measurements</span></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

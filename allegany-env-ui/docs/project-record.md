@@ -1,0 +1,76 @@
+# Project Record — Allegany County Environmental Data System
+
+*As of Mon Nov 2, 2026. Source of truth for status and decisions; details live in requirements.md and design.md.*
+
+## Project
+- **Course:** CISY 8503 Applied Database Management, Alfred State College — Prof. Evan Enke
+- **Assignment:** Open Source Database Lab 1 (100 points). Build an RDBMS that stores and manipulates environmental data for a locality, with location-based analysis of environmental impact, a web-hosted interface, and a variety of user and administrative roles. Demo and discuss with Enke, then submit via Blackboard with a cover page.
+- **Student:** Kayden Streiff
+- **Locality:** Allegany County, NY (FIPS 36003), analyzed by town; locality is modeled as data so more counties can be added by FIPS code.
+
+## Status
+| Phase | Status |
+|---|---|
+| 0 Kickoff | Approved |
+| 1 Planning | Approved (Stack A) |
+| 2 Requirements gathering | Approved |
+| 3 Analysis & specification, Needs Assessment, approval packet | Approved |
+| 4 Design | Complete; awaiting Enke's approval + 3 security quiz answers. High-fidelity mockups done in Claude Design (Nov 2): design system "Allegany Env — Civic" + three canvases (Public & Account, Analyst, Staff), all 46 screens at 1440 and 390 with their states; index in screen-index.md. Kayden accepted the mockups as the starting point for the build (Nov 2). |
+| 5–9 | Not started (5 Implementation, 6 Testing, 7 Deployment, 8 Security & recovery plan, 9 Demo & submission) |
+
+**Budget:** ~13 of 40 hours used. Phase 5 has ~15.5 hours. No due date (two-hand-ins-per-week rule still applies; this lab can't be submitted before the week of Nov 9).
+
+## Stack
+PostgreSQL 18 + PostGIS (DBMS approved by Enke; PostGIS and hand-written SQL accepted) · Django 5.2 LTS (server-rendered templates; Django admin site restyled for Stewards/Admins) · Leaflet maps · Chart.js charts · Caddy (provisional, confirmed in Phase 7) · Gunicorn · Docker Compose · hosted on Kayden's own hardware (Oracle Always Free VM fallback). All open source.
+
+## Decisions
+| # | Decision |
+|---|---|
+| D1 | Locality modeled as data; Allegany County first |
+| D2/D7 | PostgreSQL 18 + PostGIS; Django 5.2 LTS, Leaflet, Docker Compose — DBMS approved by Enke |
+| D8 | Own hardware; Oracle Always Free VM fallback |
+| D9 | Analysis logic in SQL views/functions; Django reads them |
+| D10/D29 | Build a full vertical slice first; Should items only after Musts work end to end |
+| D11 | Four roles: Public (no login), Analyst (self-registered), Steward (locality-scoped staff), Admin |
+| D12 | Self-registration only ever creates Analysts; first Admin via `create_admin` command |
+| D13 | Data from imports and manual entry; statuses provisional/validated/rejected; Public sees validated only |
+| D14 | RLS reads: Public validated; Analyst & Steward validated+provisional everywhere; rejected only for that locality's Stewards and Admins. Steward writes limited to assigned localities. FORCE RLS; app role doesn't own tables |
+| D15 | Impact framework: pressures vs conditions; indicative, never causal |
+| D16 | Must data: USGS water, Water Quality Portal, DEC oil & gas wells. Should: air, climate, remediation sites, spills. Could: TRI, ECHO |
+| D17 | Unit of analysis = towns (TIGER county subdivisions); villages excluded (overlap → double counting) |
+| D18 | Observations 2016–present; full history for wells/sites |
+| D19 | Standards per water class (assigned by Steward with citation); site percentile baselines where no standard |
+| D20 | Filter imports by FIPS or geometry, never by name (Allegheny PA / Town of Allegany, Cattaraugus Co. collide) |
+| D21 | Distances with PostGIS geography (county straddles UTM 17/18) |
+| D22 | Alerts: in-app via DB trigger (Should), RSS (Could), email (Won't) |
+| D23 | Email verification (Should, console backend); TOTP 2FA for Admins (Should) |
+| D24 | WCAG 2.2 AA; RPO 24 h / RTO 1 h |
+| D25 | Citizen-science submissions (Could) |
+| D26 | RLS also scopes saved comparisons, watches, notifications to owner |
+| D27 | Django admin site (restyled, role-restricted) is the Steward/Admin UI |
+| D28 | MoSCoW as in requirements.md |
+| D30 | Restore is command-line only; nobody can delete audit rows or validated observations |
+| D31 | Caddy replaces Nginx (provisional until Phase 7) |
+| D32 | Documentation lives in the repo as Markdown; README carries cover-page details |
+| D33 | No due date; one county to start |
+| D34 | `standard.compare_statistic` says which observation statistic a standard is checked against |
+| D35 | All analysis views `security_invoker = true`; materialized baseline built from validated data only |
+| D36 | Server-rendered pages; four Docker Compose services (caddy, web, db, backup) |
+| D37 | Identity passed as transaction-local `app.user_id`; DB derives role; no identity = Public (fail closed) |
+| D38 | No Django superusers (CHECK `is_superuser = false`) |
+| D39 | RLS on `auth_user_groups`: anyone may join Analyst; Steward/Admin grants Admin-only |
+| D40 | Policies call helper functions wrapped in `(SELECT …)` |
+| D41 | Migrator role has a permissive policy; owner has none → app misconfigured as owner fails closed |
+| D42 | Documented limitation: RLS guards against app bugs, not full compromise of the web role |
+| D43 | Visual direction: civic and trustworthy, fully tokenized so an Alfred State theme can be swapped in; desktop (1440) and phone (390) artboards for every screen |
+| D44 | Town/site search = "Spotlight search" (chosen Nov 2 from four options): large search field with "/" shortcut; dropdown of rich result rows grouped Towns / Monitoring sites (icon tile, matched letters bold + underlined, counts caption, status badge); active row = accent tint + 3 px inset focus outline; full-screen sheet on phone. Used everywhere a town or site is found or picked. Spec: design system component "Spotlight" |
+| D45 | Town and site lists (home Table view, Towns page, site lists) use the "rich table" styled like Spotlight rows, with a Spotlight filter field above. Spec: design system DataTable, rich variant |
+| D46 | "Include provisional data" starts Off on every visit; the choice lasts only for the current page/URL (?provisional=1) and is never saved per user |
+
+## Open items
+- Phase 4 approval + quiz answers (owner without FORCE; why backup role needs BYPASSRLS; views without security_invoker).
+- Request AQS Data Mart key and NCEI CDO token (Should items only).
+- Import-time checks: AQS monitor in county? Alfred GHCN station ID? County well count? Any TRI facilities?
+- Confirm sign-in throttling and OTP packages (versions, licenses) in Phase 5; OTP most likely django-otp.
+- Mockup question: request IDs in logging so the 500 page can show a reference.
+- Small mockup gaps, optional: phone 500 page, the "rejected" confirmation message, 2FA recovery-code setup screen.

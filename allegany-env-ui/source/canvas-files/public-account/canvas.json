@@ -1,0 +1,893 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-02T18:20:00Z"
+  },
+  "title": "Allegany Env — Public & Account",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 600,
+      "w": 1440,
+      "h": 1200,
+      "title": "P-01 Home · desktop 1440",
+      "expand": "fill"
+    },
+    "P01-phone.dc.html": {
+      "x": 1520,
+      "y": 600,
+      "w": 390,
+      "h": 1900,
+      "title": "P-01 Home · phone 390"
+    },
+    "P01-table.dc.html": {
+      "x": 1990,
+      "y": 600,
+      "w": 1440,
+      "h": 2300,
+      "title": "P-01 State: table view · desktop",
+      "expand": "fill"
+    },
+    "P01-table-phone.dc.html": {
+      "x": 3510,
+      "y": 600,
+      "w": 390,
+      "h": 2500,
+      "title": "P-01 State: table view · phone"
+    },
+    "P01-layer-off.dc.html": {
+      "x": 3980,
+      "y": 600,
+      "w": 1440,
+      "h": 1200,
+      "title": "P-01 State: wells layer switched off · desktop",
+      "expand": "fill"
+    },
+    "SiteHeader.dc.html": {
+      "x": 0,
+      "y": 3460,
+      "w": 1440,
+      "h": 64,
+      "title": "Shared part: SiteHeader (imported by every page)"
+    },
+    "SiteFooter.dc.html": {
+      "x": 0,
+      "y": 3644,
+      "w": 1440,
+      "h": 240,
+      "title": "Shared part: SiteFooter (imported by every page)"
+    },
+    "CountyMap.dc.html": {
+      "x": 1520,
+      "y": 3460,
+      "w": 640,
+      "h": 680,
+      "title": "Shared part: CountyMap placeholder (imported by map screens)"
+    },
+    "P01-search-open.dc.html": {
+      "x": 5500,
+      "y": 600,
+      "w": 1440,
+      "h": 1200,
+      "title": "P-01 State: Spotlight search open · desktop",
+      "expand": "fill"
+    },
+    "P01-search-phone.dc.html": {
+      "x": 7020,
+      "y": 600,
+      "w": 390,
+      "h": 844,
+      "title": "P-01 State: Spotlight search sheet · phone"
+    },
+    "Spotlight.dc.html": {
+      "x": 2240,
+      "y": 3460,
+      "w": 380,
+      "h": 480,
+      "title": "Shared part: Spotlight search (D44)"
+    },
+    "G01-desktop.dc.html": {
+      "x": 0,
+      "y": 4400,
+      "w": 1440,
+      "h": 1000,
+      "title": "G-01 Header and footer · desktop",
+      "expand": "fill"
+    },
+    "G01-phone.dc.html": {
+      "x": 1520,
+      "y": 4400,
+      "w": 390,
+      "h": 1700,
+      "title": "G-01 Header and footer · phone"
+    },
+    "G02-desktop.dc.html": {
+      "x": 0,
+      "y": 6520,
+      "w": 1440,
+      "h": 900,
+      "title": "G-02 Sign in · desktop",
+      "expand": "fill"
+    },
+    "G02-phone.dc.html": {
+      "x": 1520,
+      "y": 6520,
+      "w": 390,
+      "h": 1250,
+      "title": "G-02 Sign in · phone"
+    },
+    "G02-wrong.dc.html": {
+      "x": 1990,
+      "y": 6520,
+      "w": 1440,
+      "h": 900,
+      "title": "G-02 State: wrong password",
+      "expand": "fill"
+    },
+    "G02-locked.dc.html": {
+      "x": 3510,
+      "y": 6520,
+      "w": 1440,
+      "h": 900,
+      "title": "G-02 State: locked out",
+      "expand": "fill"
+    },
+    "G03-desktop.dc.html": {
+      "x": 0,
+      "y": 8190,
+      "w": 1440,
+      "h": 1300,
+      "title": "G-03 Register · desktop",
+      "expand": "fill"
+    },
+    "G03-phone.dc.html": {
+      "x": 1520,
+      "y": 8190,
+      "w": 390,
+      "h": 1700,
+      "title": "G-03 Register · phone"
+    },
+    "G03-errors.dc.html": {
+      "x": 1990,
+      "y": 8190,
+      "w": 1440,
+      "h": 1500,
+      "title": "G-03 State: field errors",
+      "expand": "fill"
+    },
+    "G03-rules.dc.html": {
+      "x": 3510,
+      "y": 8190,
+      "w": 1440,
+      "h": 1300,
+      "title": "G-03 State: password rules while typing",
+      "expand": "fill"
+    },
+    "G04-desktop.dc.html": {
+      "x": 0,
+      "y": 10310,
+      "w": 1440,
+      "h": 800,
+      "title": "G-04 Check your email · desktop",
+      "expand": "fill"
+    },
+    "G04-phone.dc.html": {
+      "x": 1520,
+      "y": 10310,
+      "w": 390,
+      "h": 1150,
+      "title": "G-04 Check your email · phone"
+    },
+    "G04-resent.dc.html": {
+      "x": 1990,
+      "y": 10310,
+      "w": 1440,
+      "h": 860,
+      "title": "G-04 State: link sent again",
+      "expand": "fill"
+    },
+    "G05-desktop.dc.html": {
+      "x": 0,
+      "y": 11880,
+      "w": 1440,
+      "h": 760,
+      "title": "G-05 Email confirmed · desktop",
+      "expand": "fill"
+    },
+    "G05-phone.dc.html": {
+      "x": 1520,
+      "y": 11880,
+      "w": 390,
+      "h": 1100,
+      "title": "G-05 Email confirmed · phone"
+    },
+    "G05-expired.dc.html": {
+      "x": 1990,
+      "y": 11880,
+      "w": 1440,
+      "h": 760,
+      "title": "G-05 State: link expired",
+      "expand": "fill"
+    },
+    "G06-request.dc.html": {
+      "x": 0,
+      "y": 13400,
+      "w": 1440,
+      "h": 800,
+      "title": "G-06 Request · desktop",
+      "expand": "fill"
+    },
+    "G06-phone.dc.html": {
+      "x": 1520,
+      "y": 13400,
+      "w": 390,
+      "h": 1100,
+      "title": "G-06 Request · phone"
+    },
+    "G06-sent.dc.html": {
+      "x": 1990,
+      "y": 13400,
+      "w": 1440,
+      "h": 800,
+      "title": "G-06 Email sent",
+      "expand": "fill"
+    },
+    "G06-set.dc.html": {
+      "x": 3510,
+      "y": 13400,
+      "w": 1440,
+      "h": 1000,
+      "title": "G-06 Set new password",
+      "expand": "fill"
+    },
+    "G06-set-phone.dc.html": {
+      "x": 5030,
+      "y": 13400,
+      "w": 390,
+      "h": 1300,
+      "title": "G-06 Set new password · phone"
+    },
+    "G06-done.dc.html": {
+      "x": 5500,
+      "y": 13400,
+      "w": 1440,
+      "h": 760,
+      "title": "G-06 Done",
+      "expand": "fill"
+    },
+    "G06-invalid.dc.html": {
+      "x": 7020,
+      "y": 13400,
+      "w": 1440,
+      "h": 760,
+      "title": "G-06 State: invalid or expired link",
+      "expand": "fill"
+    },
+    "G07-setup.dc.html": {
+      "x": 0,
+      "y": 15120,
+      "w": 1440,
+      "h": 1000,
+      "title": "G-07 Setup · desktop",
+      "expand": "fill"
+    },
+    "G07-setup-phone.dc.html": {
+      "x": 1520,
+      "y": 15120,
+      "w": 390,
+      "h": 1400,
+      "title": "G-07 Setup · phone"
+    },
+    "G07-verify.dc.html": {
+      "x": 1990,
+      "y": 15120,
+      "w": 1440,
+      "h": 760,
+      "title": "G-07 Code at sign-in · desktop",
+      "expand": "fill"
+    },
+    "G07-verify-phone.dc.html": {
+      "x": 3510,
+      "y": 15120,
+      "w": 390,
+      "h": 1100,
+      "title": "G-07 Code at sign-in · phone"
+    },
+    "G07-wrong.dc.html": {
+      "x": 3980,
+      "y": 15120,
+      "w": 1440,
+      "h": 800,
+      "title": "G-07 State: wrong code",
+      "expand": "fill"
+    },
+    "G08-desktop.dc.html": {
+      "x": 0,
+      "y": 16940,
+      "w": 1440,
+      "h": 1500,
+      "title": "G-08 My account · desktop",
+      "expand": "fill"
+    },
+    "G08-phone.dc.html": {
+      "x": 1520,
+      "y": 16940,
+      "w": 390,
+      "h": 2600,
+      "title": "G-08 My account · phone"
+    },
+    "G09-desktop.dc.html": {
+      "x": 0,
+      "y": 19960,
+      "w": 1440,
+      "h": 900,
+      "title": "G-09 Session expired · desktop",
+      "expand": "fill"
+    },
+    "G09-phone.dc.html": {
+      "x": 1520,
+      "y": 19960,
+      "w": 390,
+      "h": 1250,
+      "title": "G-09 Session expired · phone"
+    },
+    "G10-403.dc.html": {
+      "x": 0,
+      "y": 21630,
+      "w": 1440,
+      "h": 900,
+      "title": "G-10 403 · desktop",
+      "expand": "fill"
+    },
+    "G10-404.dc.html": {
+      "x": 1520,
+      "y": 21630,
+      "w": 1440,
+      "h": 900,
+      "title": "G-10 404 · desktop",
+      "expand": "fill"
+    },
+    "G10-phone.dc.html": {
+      "x": 3040,
+      "y": 21630,
+      "w": 390,
+      "h": 1300,
+      "title": "G-10 404 · phone"
+    },
+    "G10-500.dc.html": {
+      "x": 3510,
+      "y": 21630,
+      "w": 1440,
+      "h": 900,
+      "title": "G-10 500 · desktop",
+      "expand": "fill"
+    },
+    "G11-desktop.dc.html": {
+      "x": 0,
+      "y": 23350,
+      "w": 1440,
+      "h": 3000,
+      "title": "G-11 Methods · desktop",
+      "expand": "fill"
+    },
+    "G11-phone.dc.html": {
+      "x": 1520,
+      "y": 23350,
+      "w": 390,
+      "h": 4600,
+      "title": "G-11 Methods · phone"
+    },
+    "G12-desktop.dc.html": {
+      "x": 0,
+      "y": 28370,
+      "w": 1440,
+      "h": 1300,
+      "title": "G-12 Data sources · desktop",
+      "expand": "fill"
+    },
+    "G12-phone.dc.html": {
+      "x": 1520,
+      "y": 28370,
+      "w": 390,
+      "h": 2600,
+      "title": "G-12 Data sources · phone"
+    },
+    "P02-desktop.dc.html": {
+      "x": 0,
+      "y": 31390,
+      "w": 1440,
+      "h": 2500,
+      "title": "P-02 Towns · desktop",
+      "expand": "fill"
+    },
+    "P02-phone.dc.html": {
+      "x": 1520,
+      "y": 31390,
+      "w": 390,
+      "h": 3200,
+      "title": "P-02 Towns · phone"
+    },
+    "P03-desktop.dc.html": {
+      "x": 0,
+      "y": 35010,
+      "w": 1440,
+      "h": 1900,
+      "title": "P-03 Town of Wellsville · desktop",
+      "expand": "fill"
+    },
+    "P03-phone.dc.html": {
+      "x": 1520,
+      "y": 35010,
+      "w": 390,
+      "h": 3300,
+      "title": "P-03 Town of Wellsville · phone"
+    },
+    "P03-nosite.dc.html": {
+      "x": 1990,
+      "y": 35010,
+      "w": 1440,
+      "h": 1700,
+      "title": "P-03 State: town with no monitoring site",
+      "expand": "fill"
+    },
+    "P04-desktop.dc.html": {
+      "x": 0,
+      "y": 38730,
+      "w": 1440,
+      "h": 1250,
+      "title": "P-04 Dyke Creek · desktop",
+      "expand": "fill"
+    },
+    "P04-phone.dc.html": {
+      "x": 1520,
+      "y": 38730,
+      "w": 390,
+      "h": 2400,
+      "title": "P-04 Dyke Creek · phone"
+    },
+    "P04-analyst.dc.html": {
+      "x": 1990,
+      "y": 38730,
+      "w": 1440,
+      "h": 1350,
+      "title": "P-04 State: Analyst, provisional shown",
+      "expand": "fill"
+    },
+    "P04-empty.dc.html": {
+      "x": 3510,
+      "y": 38730,
+      "w": 1440,
+      "h": 1150,
+      "title": "P-04 State: no data for the period",
+      "expand": "fill"
+    },
+    "P05-desktop.dc.html": {
+      "x": 0,
+      "y": 41550,
+      "w": 1440,
+      "h": 1300,
+      "title": "P-05 Genesee River at Wellsville · desktop",
+      "expand": "fill"
+    },
+    "P05-phone.dc.html": {
+      "x": 1520,
+      "y": 41550,
+      "w": 390,
+      "h": 2500,
+      "title": "P-05 Genesee River at Wellsville · phone"
+    },
+    "P06-desktop.dc.html": {
+      "x": 0,
+      "y": 44470,
+      "w": 1440,
+      "h": 1250,
+      "title": "P-06 Oil well · desktop",
+      "expand": "fill"
+    },
+    "P06-phone.dc.html": {
+      "x": 1520,
+      "y": 44470,
+      "w": 390,
+      "h": 2500,
+      "title": "P-06 Oil well · phone"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "P01-phone.dc.html",
+    "P01-table.dc.html",
+    "P01-table-phone.dc.html",
+    "P01-layer-off.dc.html",
+    "P01-search-open.dc.html",
+    "P01-search-phone.dc.html",
+    "SiteHeader.dc.html",
+    "SiteFooter.dc.html",
+    "CountyMap.dc.html",
+    "Spotlight.dc.html",
+    "G01-desktop.dc.html",
+    "G01-phone.dc.html",
+    "G02-desktop.dc.html",
+    "G02-phone.dc.html",
+    "G02-wrong.dc.html",
+    "G02-locked.dc.html",
+    "G03-desktop.dc.html",
+    "G03-phone.dc.html",
+    "G03-errors.dc.html",
+    "G03-rules.dc.html",
+    "G04-desktop.dc.html",
+    "G04-phone.dc.html",
+    "G04-resent.dc.html",
+    "G05-desktop.dc.html",
+    "G05-phone.dc.html",
+    "G05-expired.dc.html",
+    "G06-request.dc.html",
+    "G06-phone.dc.html",
+    "G06-sent.dc.html",
+    "G06-set.dc.html",
+    "G06-set-phone.dc.html",
+    "G06-done.dc.html",
+    "G06-invalid.dc.html",
+    "G07-setup.dc.html",
+    "G07-setup-phone.dc.html",
+    "G07-verify.dc.html",
+    "G07-verify-phone.dc.html",
+    "G07-wrong.dc.html",
+    "G08-desktop.dc.html",
+    "G08-phone.dc.html",
+    "G09-desktop.dc.html",
+    "G09-phone.dc.html",
+    "G10-403.dc.html",
+    "G10-404.dc.html",
+    "G10-phone.dc.html",
+    "G10-500.dc.html",
+    "G11-desktop.dc.html",
+    "G11-phone.dc.html",
+    "G12-desktop.dc.html",
+    "G12-phone.dc.html",
+    "P02-desktop.dc.html",
+    "P02-phone.dc.html",
+    "P03-desktop.dc.html",
+    "P03-phone.dc.html",
+    "P03-nosite.dc.html",
+    "P04-desktop.dc.html",
+    "P04-phone.dc.html",
+    "P04-analyst.dc.html",
+    "P04-empty.dc.html",
+    "P05-desktop.dc.html",
+    "P05-phone.dc.html",
+    "P06-desktop.dc.html",
+    "P06-phone.dc.html"
+  ],
+  "notes": {
+    "canvasTitle": {
+      "x": 0,
+      "y": 0,
+      "text": "Public & Account screens — Sample data, not real measurements",
+      "kind": "title1",
+      "maxW": 7410
+    },
+    "sample": {
+      "x": -560,
+      "y": 0,
+      "w": 480,
+      "text": "SAMPLE DATA — NOT REAL MEASUREMENTS. Every value, count, limit and date on this canvas is invented for layout. Regulatory limits are placeholders, not real figures. Built on the design system “Allegany Env — Civic”: tokens.css + components/bundle.css; every color is a token.",
+      "fill": "orange",
+      "size": "m"
+    },
+    "p01Title": {
+      "x": 0,
+      "y": 330,
+      "text": "P-01 Home with map",
+      "kind": "title1",
+      "maxW": 7410
+    },
+    "p01Note": {
+      "x": -560,
+      "y": 600,
+      "w": 480,
+      "text": "P-01 Home with map\nRoute / · template pages/home.html\nRoles: all (Public sees validated only)\nStories: US-01, NFR-U1 (town status ≤ 3 clicks)\nStates: default (town popup open), table view (desktop + phone, rich table D45), oil and gas wells layer off, Spotlight search open (desktop) and search sheet (phone).\n\nDev notes:\n• Map has a table alternative: Map/Table toggle keeps ?view=table in the URL.\n• Town search is the Spotlight component (D44): combobox over towns and sites, “/” shortcut, active result = tint + 3 px inset outline and outlined on the map; Enter opens /towns/<fips>/ or /sites/<id>/. On phone it opens full screen. Click town on map → popup → View town summary = 2 clicks.\n• Table view swaps the map for the rich table (D45) with a Spotlight filter field (?q=).\n• Layer checkboxes toggle Leaflet layers instantly and write ?layers= to the URL; legend lists only visible layers.\n• Popup is Leaflet’s, restyled (ae-popup); also opens with Enter on a focused town.\n• Spills and cleanup-site layers are Should items: hide their rows until those imports exist.\n• Map art is schematic; build uses TIGER/Line towns over OSM tiles.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "sharedTitle": {
+      "x": 0,
+      "y": 3200,
+      "text": "Shared parts (imported by the screens above)",
+      "kind": "title1",
+      "maxW": 2620
+    },
+    "sharedNote": {
+      "x": -560,
+      "y": 3460,
+      "w": 480,
+      "text": "Shared parts. Edit once, every screen updates.\n• SiteHeader — props: role (public | analyst | steward | admin), current (Map | Towns | Analyze | Methods | none), unread (count). Django: templates/includes/header.html.\n• SiteFooter — templates/includes/footer.html.\n• CountyMap — Leaflet placeholder. Props: height, layers on/off, legend, focus town (outline), zoom town (viewBox).\n• Spotlight — props: mode (rest | open | filter), query, label.",
+      "fill": "gray",
+      "size": "s"
+    },
+    "gGroup": {
+      "x": -560,
+      "y": 4000,
+      "text": "SHARED AND ACCOUNT SCREENS (G-01 – G-12)",
+      "fill": "gray",
+      "size": "l",
+      "w": 480
+    },
+    "g01Title": {
+      "x": 0,
+      "y": 4130,
+      "text": "G-01 Header and footer, all role variants",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "g01Note": {
+      "x": -560,
+      "y": 4400,
+      "w": 480,
+      "text": "G-01 Header and footer\nTemplate base.html (+ includes/header.html, includes/footer.html) · all pages · roles: all\nStories: US-04 (Methods link everywhere), US-25 (alert bell)\nShows: signed out, Analyst with 3 unread, Analyst with none unread (count hidden, label still says “none unread”), Steward and Admin with Staff link, skip link on focus, phone menu open, footer.\nDev: nav order is fixed (Map, Towns, Analyze, Methods) on every page (WCAG 3.2.3). Bell label “Notifications, 3 unread”. Phone ≤ 900 px collapses nav behind Menu (aria-expanded). Focus ring in the header is amber (focus-on-brand).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g02Title": {
+      "x": 0,
+      "y": 6250,
+      "text": "G-02 Sign in",
+      "kind": "title1",
+      "maxW": 4950
+    },
+    "g02Note": {
+      "x": -560,
+      "y": 6520,
+      "w": 480,
+      "text": "G-02 Sign in\nRoute /accounts/login/ · accounts/login.html · roles: all\nStories: US-05, NFR-S4\nStates: wrong password (attempts left), locked out after 5 failed attempts in 15 min.\nDev: autocomplete=\"username\" / \"current-password\"; paste allowed; Show toggles type. Error wording never says which of email or password was wrong. Lockout message comes from the throttling backend; time shown in ET. Keep the email the person typed (3.3.7).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g03Title": {
+      "x": 0,
+      "y": 7920,
+      "text": "G-03 Register",
+      "kind": "title1",
+      "maxW": 4950
+    },
+    "g03Note": {
+      "x": -560,
+      "y": 8190,
+      "w": 480,
+      "text": "G-03 Register\nRoute /accounts/register/ · accounts/register.html · roles: Public\nStories: US-05 (always Analyst; any submitted role ignored)\nStates: field errors (summary at top + inline), password rules shown while typing.\nDev: rules list is aria-live and reflects Django’s validators (MinimumLength 12, CommonPassword, UserAttributeSimilarity, NumericPassword). Don’t reveal whether an email is already registered: send the “already have an account” notice by email instead.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g04Title": {
+      "x": 0,
+      "y": 10040,
+      "text": "G-04 Check your email",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "g04Note": {
+      "x": -560,
+      "y": 10310,
+      "w": 480,
+      "text": "G-04 Check your email (verification sent)\nRoute /accounts/verify/sent/ · accounts/verify_sent.html · new user\nStories: US-05b (Should)\nStates: resend confirmation (button cools down 60 s).\nDev: console email backend in development (D23). Newest link invalidates older ones.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g05Title": {
+      "x": 0,
+      "y": 11610,
+      "text": "G-05 Email verified / link expired",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "g05Note": {
+      "x": -560,
+      "y": 11880,
+      "w": 480,
+      "text": "G-05 Email verified / link expired\nRoute /accounts/verify/<token>/ · accounts/verify_result.html · new user\nStories: US-05b (Should)\nStates: success, expired link (24 h).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g06Title": {
+      "x": 0,
+      "y": 13130,
+      "text": "G-06 Password reset",
+      "kind": "title1",
+      "maxW": 8460
+    },
+    "g06Note": {
+      "x": -560,
+      "y": 13400,
+      "w": 480,
+      "text": "G-06 Password reset: request, email sent, set new password, done\nRoutes /accounts/password-reset/, …/done/, /accounts/reset/<uidb64>/<token>/, /accounts/reset/done/ · registration/password_reset_*.html (Django built-ins)\nRoles: all · NFR-S1\nStates: invalid or expired link.\nDev: “sent” page is the same whether or not the email exists (no account enumeration). Reset signs out other sessions.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g07Title": {
+      "x": 0,
+      "y": 14850,
+      "text": "G-07 Two-factor setup and sign-in code",
+      "kind": "title1",
+      "maxW": 5420
+    },
+    "g07Note": {
+      "x": -560,
+      "y": 15120,
+      "w": 480,
+      "text": "G-07 Two-factor (Admins)\nRoutes /accounts/2fa/setup/, /accounts/2fa/verify/ · accounts/2fa_setup.html, accounts/2fa_verify.html · Admin\nStories: NFR-S10 (Should, D23)\nStates: wrong code.\nDev: TOTP (django-otp, version and license confirmed in Phase 5). Code field: autocomplete=\"one-time-code\", inputmode numeric, paste allowed, spaces ignored. QR shown is a placeholder.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g08Title": {
+      "x": 0,
+      "y": 16670,
+      "text": "G-08 My account",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "g08Note": {
+      "x": -560,
+      "y": 16940,
+      "w": 480,
+      "text": "G-08 My account\nRoute /account/ · accounts/profile.html · Analyst and above\nStories: US-05, US-12, US-25\nShows: “Profile saved” feedback, role badge with what it allows, change password, links to saved comparisons, watchlist, notifications and exports.\nDev: role is read-only here; only Admins change roles (staff site).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g09Title": {
+      "x": 0,
+      "y": 19690,
+      "text": "G-09 Session expired",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "g09Note": {
+      "x": -560,
+      "y": 19960,
+      "w": 480,
+      "text": "G-09 Session expired notice\nRoute /accounts/login/?expired=1 · variant of accounts/login.html · Steward, Admin\nStories: NFR-S3 (30-minute idle timeout for staff)\nDev: email prefilled; after sign-in, return to ?next= (the page they were on). Info banner, not an error.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g10Title": {
+      "x": 0,
+      "y": 21360,
+      "text": "G-10 Error pages",
+      "kind": "title1",
+      "maxW": 4950
+    },
+    "g10Note": {
+      "x": -560,
+      "y": 21630,
+      "w": 480,
+      "text": "G-10 Error pages 403, 404, 500\nTemplates 403.html, 404.html, 500.html · all roles · heuristic 9\nDev: 403 names the reason and who can help. 404 offers Spotlight search. 500 renders without request context (Django passes none), so it uses the signed-out header and static links; the reference is the request ID from the logs.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g11Title": {
+      "x": 0,
+      "y": 23080,
+      "text": "G-11 Methods and disclaimer",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "g11Note": {
+      "x": -560,
+      "y": 23350,
+      "w": 480,
+      "text": "G-11 Methods and disclaimer\nRoute /methods/ · pages/methods.html · all\nStories: US-04 (linked from every analysis page; disclaimer visible)\nDev: section anchors (#m0…) are the targets of “What does this mean?” links across the site. Plain language; regulations cited by name.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "g12Title": {
+      "x": 0,
+      "y": 28100,
+      "text": "G-12 Data sources and attribution",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "g12Note": {
+      "x": -560,
+      "y": 28370,
+      "w": 480,
+      "text": "G-12 Data sources and attribution\nRoute /sources/ · pages/sources.html · all\nStories: US-20 (sources with terms and attribution), NFR-U2\nDev: rows come from data_source; attribution text is the same string shown beside that source’s data. “Planned” = Should items not yet imported.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "pGroup": {
+      "x": -560,
+      "y": 30990,
+      "text": "PUBLIC SCREENS (P-02 – P-06). P-01 is at the top of this canvas.",
+      "fill": "gray",
+      "size": "l",
+      "w": 480
+    },
+    "p02Title": {
+      "x": 0,
+      "y": 31120,
+      "text": "P-02 Towns list",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "p02Note": {
+      "x": -560,
+      "y": 31390,
+      "w": 480,
+      "text": "P-02 Towns list\nRoute /towns/ · towns/list.html · all\nStories: US-02\nDev: rich table (D45) with Spotlight filter (?q=), server-side sort links (?sort=), Download CSV is public (validated data only; not logged — logging applies to Analyst exports). First column sticky on phone.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "p03Title": {
+      "x": 0,
+      "y": 34740,
+      "text": "P-03 Town summary",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "p03Note": {
+      "x": -560,
+      "y": 35010,
+      "w": 480,
+      "text": "P-03 Town summary\nRoute /towns/<fips>/ · towns/detail.html · all\nStories: US-02, US-04, US-25b (RSS, Could)\nStates: town with no monitoring site (Alma: nearest site and distance).\nDev: pressures from town_pressure_density; status from town_latest_status (screening only, citation per row); nearest from nearest_monitoring_site (geography distance). Signed-in Analysts also see Follow and Analyze this town. Limits shown are sample values.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "p04Title": {
+      "x": 0,
+      "y": 38460,
+      "text": "P-04 Site detail — water quality",
+      "kind": "title1",
+      "maxW": 4950
+    },
+    "p04Note": {
+      "x": -560,
+      "y": 38730,
+      "w": 480,
+      "text": "P-04 Site detail, water-quality site\nRoute /sites/<id>/ · sites/detail.html · all\nStories: US-03, US-10\nStates: Analyst view with provisional toggle and hollow flagged points; no data for the chosen period.\nDev: Chart.js line; standard as annotation line with its citation in the legend; Chart/Table toggle (table lists date, value, status). Provisional toggle hidden for Public (impossible action hidden); for Analysts it starts Off on every visit and isn’t saved (D46), only kept in the URL (?provisional=1). Measure and period in the URL.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "p05Title": {
+      "x": 0,
+      "y": 41280,
+      "text": "P-05 Site detail — stream gage",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "p05Note": {
+      "x": -560,
+      "y": 41550,
+      "w": 480,
+      "text": "P-05 Site detail, stream gage\nRoute /sites/<id>/ · sites/detail.html (gage variant) · all\nStories: US-03, US-07\nDev: band from flow_baseline (materialized, validated only, p10/p90 ±7 days); classes from flow_condition: below p10 lower than usual, p10–p90 normal, above p90 higher than usual. No standard applies; badge says so.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "p06Title": {
+      "x": 0,
+      "y": 44200,
+      "text": "P-06 Pressure site detail — oil and gas well",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "p06Note": {
+      "x": -560,
+      "y": 44470,
+      "w": 480,
+      "text": "P-06 Pressure site detail (well)\nRoute /sites/<id>/ · sites/pressure_detail.html · all\nStories: US-01, US-09\nDev: facts from well_detail; nearest sites from pressures_near / nearest_monitoring_site using geography distance (within 1% of PostGIS). Operator name comes from DEC data.",
+      "fill": "yellow",
+      "size": "s"
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Allegany Env — Civic",
+      "namespace": "allegany-env",
+      "artifact": "https://claude.ai/artifact/PiFcKC2XHb1xXqkREYhMk3",
+      "version": "1793643346-2711",
+      "copiedAt": "2026-11-02T18:25:00Z"
+    }
+  ]
+}

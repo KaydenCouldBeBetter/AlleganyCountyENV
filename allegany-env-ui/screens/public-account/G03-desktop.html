@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G-03 Create an account</title>
+<!-- G-03 · exported from the Claude Design canvas "Allegany Env — Public & Account" · sample data, not real measurements -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="../../design-system/tokens.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+<style>
+body{margin:0;background:var(--surface)}
+body{margin:0}
+</style>
+</head>
+<body>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface);">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<div class="ae" style="background: var(--brand);">
+<header class="ae-header">
+<div class="ae-header-inner">
+<a class="ae-brand" href="#"><b>Allegany Env Data</b><span>Allegany County, NY</span></a>
+<nav class="ae-nav" aria-label="Main">
+<a href="#">Map</a><a href="#">Towns</a><a href="#">Methods</a>
+</nav>
+<div class="ae-tools">
+
+<a href="#" class="ae-hide-sm">Sign in</a>
+<a href="#" class="ae-btn ae-btn--onbrand ae-btn--sm ae-hide-sm">Register</a>
+
+
+
+<button class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
+</div>
+</div>
+</header>
+</div>
+<main id="main" tabindex="-1" style="flex: 1;">
+<div style="max-width: var(--content-max); margin: 0 auto; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px;"><div style="display: flex; justify-content: center; padding-top: 24px;"><div style="width: 100%; max-width: 480px; display: grid; gap: 16px;"><section class="ae-panel" style="display: grid; gap: 16px; padding: 24px; "><div style="display: grid; gap: 6px;"><h1 style="font-size: 28px; line-height: 36px;">Create an Analyst account</h1><p class="ae-muted">Free. For officials, researchers and students who want the analysis tools.</p></div><div class="ae-banner ae-banner--info" role="status"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><div><strong>New accounts are Analyst accounts.</strong> You’ll see provisional data, flagged, and the analysis tools. Staff roles are given by an Admin.</div></div><form style="display: grid; gap: 16px;" novalidate=""><div class="ae-field"><label class="ae-label" for="r-name">Full name <span class="ae-req" aria-hidden="true">*</span></label><input class="ae-input" id="r-name" type="text" required="" autocomplete="name" ></div><div class="ae-field"><label class="ae-label" for="r-email">Email <span class="ae-req" aria-hidden="true">*</span></label><span class="ae-help" id="r-email-h">We’ll send a link to confirm it.</span><input class="ae-input" id="r-email" type="email" aria-describedby="r-email-h" required="" autocomplete="email" ></div><div class="ae-field"><label class="ae-label" for="r-org">Organization <span class="ae-opt">(optional)</span></label><input class="ae-input" id="r-org" type="text" autocomplete="organization" ></div><div style="display: grid; gap: 8px;"><div class="ae-field"><label class="ae-label" for="r-pw">Password</label><span class="ae-help" id="r-pw-h">Your password must meet these rules:</span><div style="position: relative;"><input class="ae-input" id="r-pw" type="password" aria-describedby="r-pw-h" autocomplete="new-password" style="padding-right: 72px;"><button class="ae-btn ae-btn--link" style="position: absolute; right: 6px; top: 8px;" aria-pressed="false" aria-label="Show password">Show</button></div></div><ul class="ae-small" aria-live="polite" style="list-style: none; margin: 0; padding: 0; display: grid; gap: 4px;"><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>At least 12 characters<span class="ae-visually-hidden">: not met yet</span></span></li><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>Not a commonly used password<span class="ae-visually-hidden">: not met yet</span></span></li><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>Not too similar to your name or email<span class="ae-visually-hidden">: not met yet</span></span></li><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>Not only numbers<span class="ae-visually-hidden">: not met yet</span></span></li></ul></div><div class="ae-field"><label class="ae-label" for="r-pw2">Confirm password</label><div style="position: relative;"><input class="ae-input" id="r-pw2" type="password" autocomplete="new-password" style="padding-right: 72px;"><button class="ae-btn ae-btn--link" style="position: absolute; right: 6px; top: 8px;" aria-pressed="false" aria-label="Show password">Show</button></div></div><div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center;"><button class="ae-btn ae-btn--primary" >Create account</button><a class="ae-btn ae-btn--secondary" href="#" >Cancel</a></div></form></section><p style="text-align: center;">Already have an account? <a href="#" style="font-weight: 600;">Sign in</a></p></div></div></div>
+</main>
+<div style="margin-top: 48px;"><div class="ae" style="background: var(--surface-alt);">
+<footer class="ae-footer" style="margin-top: 0;">
+<div class="ae-footer-inner">
+<div>
+<h2>About this site</h2>
+<p>Public environmental data for Allegany County, NY, shown by town. Results are screening comparisons, not regulatory determinations, and never show cause.</p>
+<p style="margin-top: 8px;"><a href="#">Methods and disclaimer</a></p>
+</div>
+<div>
+<h2>Data sources</h2>
+<ul>
+<li><a href="#">USGS Water Data</a></li>
+<li><a href="#">Water Quality Portal</a></li>
+<li><a href="#">NYS DEC Oil, Gas &amp; Other Regulated Wells</a></li>
+<li><a href="#">Census TIGER/Line 2025</a></li>
+<li><a href="#">All sources, terms and attribution</a></li>
+</ul>
+</div>
+<div>
+<h2>Help</h2>
+<ul>
+<li><a href="#">Methods</a></li>
+<li><a href="#">Data sources</a></li>
+<li><a href="#">Towns list</a></li>
+</ul>
+</div>
+</div>
+<div class="ae-footer-base">
+<div>
+<span>Map data © OpenStreetMap contributors. Data courtesy of the sources listed; not endorsed by them.</span>
+<span>CISY 8503 course project, Alfred State College · <span class="ae-sample-label">Sample data — not real measurements</span></span>
+</div>
+</div>
+</footer>
+</div></div>
+</div>
+</body>
+</html>

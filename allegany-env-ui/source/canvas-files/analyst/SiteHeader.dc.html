@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site header</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ae" style="background: var(--brand);">
+<header class="ae-header">
+<div class="ae-header-inner">
+<a class="ae-brand" href="#"><b>Allegany Env Data</b><span>Allegany County, NY</span></a>
+<nav class="ae-nav" aria-label="Main">
+<sc-for list="{{nav}}" as="item" hint-placeholder-count="4"><a href="#" aria-current="{{item.ac}}">{{item.label}}</a></sc-for>
+</nav>
+<div class="ae-tools">
+<sc-if value="{{isPublic}}" hint-placeholder-val="{{true}}">
+<a href="#" class="ae-hide-sm">Sign in</a>
+<a href="#" class="ae-btn ae-btn--onbrand ae-btn--sm ae-hide-sm">Register</a>
+</sc-if>
+<sc-if value="{{isStaff}}" hint-placeholder-val="{{false}}">
+<a href="#" class="ae-staff-link ae-hide-sm"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"></path></svg>Staff</a>
+</sc-if>
+<sc-if value="{{isSigned}}" hint-placeholder-val="{{false}}">
+<button class="ae-bell" aria-label="{{bellLabel}}"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><sc-if value="{{hasUnread}}" hint-placeholder-val="{{true}}"><span class="ae-bell-count" aria-hidden="true">{{unread}}</span></sc-if></button>
+<button class="ae-account ae-hide-sm" aria-haspopup="menu"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>{{person}}<span class="ae-role">{{roleLabel}}</span><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+</sc-if>
+<button class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
+</div>
+</div>
+</header>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"role":{"editor":"enum","options":["public","analyst","steward","admin"],"default":"public"},"current":{"editor":"enum","options":["Map","Towns","Analyze","Methods","none"],"default":"Map"},"unread":{"editor":"int","default":3,"min":0,"max":99},"$preview":{"width":1440,"height":64}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const role = this.props.role ?? 'public';
+    const current = this.props.current ?? 'Map';
+    const unread = this.props.unread ?? 3;
+    const signed = role !== 'public';
+    const labels = signed ? ['Map', 'Towns', 'Analyze', 'Methods'] : ['Map', 'Towns', 'Methods'];
+    const people = { analyst: 'Jordan Reyes', steward: 'Sam Okafor', admin: 'Kayden Streiff' };
+    return {
+      nav: labels.map((l) => ({ label: l, ac: l === current ? 'page' : undefined })),
+      isPublic: !signed,
+      isSigned: signed,
+      isStaff: role === 'steward' || role === 'admin',
+      person: people[role] || '',
+      roleLabel: role.charAt(0).toUpperCase() + role.slice(1),
+      unread: unread,
+      hasUnread: unread > 0,
+      bellLabel: unread > 0 ? 'Notifications, ' + unread + ' unread' : 'Notifications, none unread'
+    };
+  }
+}
+</script>
+</body>
+</html>

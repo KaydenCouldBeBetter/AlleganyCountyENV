@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Site footer</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ae" style="background: var(--surface-alt);">
+<footer class="ae-footer" style="margin-top: 0;">
+<div class="ae-footer-inner">
+<div>
+<h2>About this site</h2>
+<p>Public environmental data for Allegany County, NY, shown by town. Results are screening comparisons, not regulatory determinations, and never show cause.</p>
+<p style="margin-top: 8px;"><a href="#">Methods and disclaimer</a></p>
+</div>
+<div>
+<h2>Data sources</h2>
+<ul>
+<li><a href="#">USGS Water Data</a></li>
+<li><a href="#">Water Quality Portal</a></li>
+<li><a href="#">NYS DEC Oil, Gas &amp; Other Regulated Wells</a></li>
+<li><a href="#">Census TIGER/Line 2025</a></li>
+<li><a href="#">All sources, terms and attribution</a></li>
+</ul>
+</div>
+<div>
+<h2>Help</h2>
+<ul>
+<li><a href="#">Methods</a></li>
+<li><a href="#">Data sources</a></li>
+<li><a href="#">Towns list</a></li>
+</ul>
+</div>
+</div>
+<div class="ae-footer-base">
+<div>
+<span>Map data © OpenStreetMap contributors. Data courtesy of the sources listed; not endorsed by them.</span>
+<span>CISY 8503 course project, Alfred State College · <span class="ae-sample-label">Sample data — not real measurements</span></span>
+</div>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":240}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

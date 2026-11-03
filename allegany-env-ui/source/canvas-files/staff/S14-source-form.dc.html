@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Change data source</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae ae-admin" style="min-height: 100%; background: var(--surface);"><a class="ae-skip" href="#content">Skip to main content</a><header id="header"><div id="branding"><a href="#">Allegany Env — Staff</a><span>Admin</span></div><div id="user-tools">Welcome, <strong>Kayden Streiff</strong>. <a href="#">View site</a> / <a href="#">Change password</a> / <button>Log out</button></div></header><div class="breadcrumbs" style="display: flex; align-items: center;"><span><a href="#">Staff home</a> › <a href="#">Reference data</a> › <a href="#">Data sources</a> › Water Quality Portal</span></div><div class="ae-admin-body"><nav id="nav-sidebar" aria-label="Sidebar"><div class="module"><h2>Core</h2><ul><li class=""><a href="#">Observations<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Sites<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Import runs</a></li><li class=""><a href="#">Localities</a></li></ul></div><div class="module"><h2>Reference data</h2><ul><li class=""><a href="#">Parameters<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Units<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Standards<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Water classes<span class="ae-addlink">+ Add</span></a></li><li class="current-model"><a href="#" aria-current="page">Data sources<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Site types<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Qualifiers<span class="ae-addlink">+ Add</span></a></li></ul></div><div class="module"><h2>People</h2><ul><li class=""><a href="#">Users<span class="ae-addlink">+ Add</span></a></li></ul></div><div class="module"><h2>Logs</h2><ul><li class=""><a href="#">Audit log</a></li><li class=""><a href="#">Export log</a></li></ul></div><div class="module"><h2>System</h2><ul><li class=""><a href="#">Run import</a></li><li class=""><a href="#">Backups</a></li></ul></div></nav><main id="content" tabindex="-1"><div class="ae-content-head"><h1>Change data source: Water Quality Portal</h1><ul class="object-tools"><li><a href="#" class=""><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg>History</a></li></ul></div><fieldset class="module aligned"><h2>Data source</h2><div class="form-row"><label for="ds-n" class="required">Name</label><div><input class="vTextField" id="ds-n" type="text" value="Water Quality Portal" ></div></div><div class="form-row"><label for="ds-u">Home page</label><div><input class="vTextField" id="ds-u" type="text" value="https://www.waterqualitydata.us/" ></div></div><div class="form-row"><label for="ds-t" class="required">Terms</label><div><input class="vTextField" id="ds-t" type="text" value="Public domain" ></div></div><div class="form-row"><label for="ds-tl">Terms link</label><div><input class="vTextField" id="ds-tl" type="text" value="https://www.waterqualitydata.us/portal_userguide/" ></div></div><div class="form-row"><label for="ds-a" class="required">Attribution text</label><div><textarea class="vLargeTextField" id="ds-a">Data: Water Quality Portal, National Water Quality Monitoring Council (USGS, EPA, NWQMC).</textarea><div class="help" id="ds-a-help">Shown exactly like this wherever this source’s data appears, and in CSV exports.</div></div></div></fieldset><div class="submit-row"><input type="submit" class="default" value="Save"><input type="submit" value="Save and add another"><input type="submit" value="Save and continue editing"><span class="ae-spacer"></span><a href="#">Cancel</a></div></main></div><div style="padding: 12px 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;" class="ae-caption"><span>Staff site · changes are recorded in the audit log</span><span class="ae-sample-label">Sample data — not real measurements</span></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

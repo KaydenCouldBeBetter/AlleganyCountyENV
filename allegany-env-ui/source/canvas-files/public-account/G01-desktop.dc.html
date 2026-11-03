@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Header and footer variants</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae" style="display: grid; gap: 10px; padding: 16px 0 32px; background: var(--surface);"><div style="padding: 0 16px;"><p class="ae-layer-group" style="margin: 0;">Signed out (Public)</p></div><dc-import name="SiteHeader" role="public" current="Map" hint-size="100%,64px"></dc-import><div style="padding: 0 16px;"><p class="ae-layer-group" style="margin: 0;">Analyst — alert bell with unread count</p></div><dc-import name="SiteHeader" role="analyst" current="Analyze" unread="{{n3}}" hint-size="100%,64px"></dc-import><div style="padding: 0 16px;"><p class="ae-layer-group" style="margin: 0;">Analyst — nothing unread (no count shown)</p></div><dc-import name="SiteHeader" role="analyst" current="Towns" unread="{{n0}}" hint-size="100%,64px"></dc-import><div style="padding: 0 16px;"><p class="ae-layer-group" style="margin: 0;">Steward — Staff link</p></div><dc-import name="SiteHeader" role="steward" current="Map" unread="{{n1}}" hint-size="100%,64px"></dc-import><div style="padding: 0 16px;"><p class="ae-layer-group" style="margin: 0;">Admin — Staff link</p></div><dc-import name="SiteHeader" role="admin" current="Methods" unread="{{n0}}" hint-size="100%,64px"></dc-import><div style="padding: 0 16px;"><p class="ae-layer-group" style="margin: 0;">Skip link, shown on first Tab</p></div><div style="position: relative;"><dc-import name="SiteHeader" role="public" current="Map" hint-size="100%,64px"></dc-import><a class="ae-skip is-visible" href="#main">Skip to main content</a></div><div style="padding: 0 16px;"><p class="ae-layer-group" style="margin: 0;">Footer</p></div><dc-import name="SiteFooter" hint-size="100%,240px"></dc-import></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Email confirmation</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface);">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<dc-import name="SiteHeader" role="public" current="none" unread="{{n3}}" hint-size="100%,56px"></dc-import>
+<main id="main" tabindex="-1" style="flex: 1;">
+<div style="max-width: var(--content-max); margin: 0 auto; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 24px;"><div style="display: flex; justify-content: center; padding-top: 8px;"><div style="width: 100%; max-width: 480px; display: grid; gap: 16px;"><section class="ae-panel" style="display: grid; gap: 16px; padding: 24px; "><div style="color: var(--success);"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg></div><div style="display: grid; gap: 6px;"><h1 style="font-size: 28px; line-height: 36px;">Email confirmed</h1></div><p>Your Analyst account is ready. You can now include provisional data, run analyses and save comparisons.</p><div style="display: flex; flex-wrap: wrap; gap: 12px;"><a class="ae-btn ae-btn--primary" href="#" >Go to Analyze</a><a class="ae-btn ae-btn--secondary" href="#" >Back to the map</a></div></section></div></div></div>
+</main>
+<div style="margin-top: 48px;"><dc-import name="SiteFooter" hint-size="100%,520px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

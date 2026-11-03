@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A-10 Submit a reading</title>
+<!-- A-10 · exported from the Claude Design canvas "Allegany Env — Analyst" · sample data, not real measurements -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="../../design-system/tokens.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+<style>
+body{margin:0;background:var(--surface)}
+body{margin:0}
+</style>
+</head>
+<body>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface);">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<div class="ae" style="background: var(--brand);">
+<header class="ae-header">
+<div class="ae-header-inner">
+<a class="ae-brand" href="#"><b>Allegany Env Data</b><span>Allegany County, NY</span></a>
+<nav class="ae-nav" aria-label="Main">
+<a href="#">Map</a><a href="#">Towns</a><a href="#" aria-current="page">Analyze</a><a href="#">Methods</a>
+</nav>
+<div class="ae-tools">
+
+
+
+<button class="ae-bell" aria-label="Notifications, 3 unread"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span class="ae-bell-count" aria-hidden="true">3</span></button>
+<button class="ae-account ae-hide-sm" aria-haspopup="menu"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Jordan Reyes<span class="ae-role">Analyst</span><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+
+<button class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
+</div>
+</div>
+</header>
+</div>
+<main id="main" tabindex="-1" style="flex: 1;">
+<div style="max-width: var(--content-max); margin: 0 auto; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px;"><nav class="ae-crumbs" aria-label="Breadcrumb"><ol><li><a href="#">Home</a></li><li><span aria-current="page">Submit a reading</span></li></ol></nav><div style="display: grid; gap: 4px;"><h1>Submit a reading</h1><p class="ae-muted">Share a field measurement you took at a monitoring site.</p></div><div style="max-width: 720px;"><section class="ae-panel" style="display: grid; gap: 16px; padding: 24px; "><div class="ae-error-summary" role="alert"><h2><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>2 things to fix</h2><ul><li><a href="#ob-v">Value: 91 mg/L is outside the plausible range</a></li><li><a href="#ob-d">Date: the date can’t be in the future</a></li></ul></div><div class="ae-banner ae-banner--info" role="status"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><div><strong>Readings you submit are saved as provisional.</strong> A data steward checks each one before it can appear on public pages. Your name is recorded with it.</div></div><form style="display: grid; gap: 16px;" novalidate=""><div class="ae-spot" style="gap: 6px;"><div class="ae-spot-head"><label class="ae-label" for="ob-site">Monitoring site</label><span class="ae-caption"><kbd class="ae-kbd">/</kbd> to search</span></div><div class="ae-spot-field"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input id="ob-site" class="ae-input ae-spot-input" role="combobox" aria-expanded="false" autocomplete="off" value="Dyke Creek near Wellsville" style="min-height: 44px; font-size: 16px;"><button class="ae-icon-btn ae-spot-clear" aria-label="Clear"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div></div><div class="ae-field"><label class="ae-label" for="ob-p">Measure</label><span class="ae-help" id="ob-p-h">The unit is set by the measure.</span><div class="ae-select-wrap"><select class="ae-select" id="ob-p" aria-describedby="ob-p-h"><option>Dissolved oxygen (mg/L)</option></select><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></div></div><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px;"><div class="ae-field"><label class="ae-label" for="ob-d">Date sampled</label><p class="ae-error-text" id="ob-d-e"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>2026-11-12 is in the future. Enter the date you took the sample.</p><input class="ae-input is-invalid" id="ob-d" type="date" value="2026-11-12" aria-describedby="ob-d-e" aria-invalid="true" ></div><div class="ae-field"><label class="ae-label" for="ob-t">Time</label><span class="ae-help" id="ob-t-h">Eastern time</span><input class="ae-input" id="ob-t" type="time" value="09:40" aria-describedby="ob-t-h" ></div></div><div class="ae-field"><label class="ae-label" for="ob-v">Value</label><span class="ae-help" id="ob-v-h">Plausible range 0–20 mg/L.</span><p class="ae-error-text" id="ob-v-e"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>91 mg/L is outside the plausible range (0–20 mg/L). Check the decimal point.</p><div class="ae-input-group"><input class="ae-input is-invalid" id="ob-v" type="text" value="91" aria-describedby="ob-v-h ob-v-e" aria-invalid="true" inputmode="decimal"><span class="ae-suffix">mg/L</span></div></div><div class="ae-field"><label class="ae-label" for="ob-m">How you measured it <span class="ae-opt">(optional)</span></label><textarea class="ae-input" id="ob-m">Handheld optical DO meter, calibrated that morning</textarea></div><div class="ae-row"><button class="ae-btn ae-btn--primary" >Submit reading</button><a class="ae-btn ae-btn--secondary" href="#" >Cancel</a></div></form></section></div></div>
+</main>
+<div style="margin-top: 48px;"><div class="ae" style="background: var(--surface-alt);">
+<footer class="ae-footer" style="margin-top: 0;">
+<div class="ae-footer-inner">
+<div>
+<h2>About this site</h2>
+<p>Public environmental data for Allegany County, NY, shown by town. Results are screening comparisons, not regulatory determinations, and never show cause.</p>
+<p style="margin-top: 8px;"><a href="#">Methods and disclaimer</a></p>
+</div>
+<div>
+<h2>Data sources</h2>
+<ul>
+<li><a href="#">USGS Water Data</a></li>
+<li><a href="#">Water Quality Portal</a></li>
+<li><a href="#">NYS DEC Oil, Gas &amp; Other Regulated Wells</a></li>
+<li><a href="#">Census TIGER/Line 2025</a></li>
+<li><a href="#">All sources, terms and attribution</a></li>
+</ul>
+</div>
+<div>
+<h2>Help</h2>
+<ul>
+<li><a href="#">Methods</a></li>
+<li><a href="#">Data sources</a></li>
+<li><a href="#">Towns list</a></li>
+</ul>
+</div>
+</div>
+<div class="ae-footer-base">
+<div>
+<span>Map data © OpenStreetMap contributors. Data courtesy of the sources listed; not endorsed by them.</span>
+<span>CISY 8503 course project, Alfred State College · <span class="ae-sample-label">Sample data — not real measurements</span></span>
+</div>
+</div>
+</footer>
+</div></div>
+</div>
+</body>
+</html>

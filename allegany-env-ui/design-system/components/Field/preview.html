@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="../../tokens.css"><link rel="stylesheet" href="../bundle.css"><title>Field — preview</title><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&display=swap">
+<style>body{margin:0;background:var(--surface)} .pv{padding:16px;display:grid;gap:16px} .pv-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center} .pv-h{font:700 12px/16px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-muted)}</style></head>
+<body>
+<div class="ae"><div class="pv">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px">
+<div class="ae-field"><label class="ae-label" for="f1">Site name <span class="ae-req">*</span></label><span class="ae-help" id="f1h">As USGS or the source names it.</span><input class="ae-input" id="f1" aria-describedby="f1h" value="Genesee River at Wellsville"></div>
+<div class="ae-field"><label class="ae-label" for="f2">Parameter</label><span class="ae-help">Units follow the parameter.</span><div class="ae-select-wrap"><select class="ae-select" id="f2"><option>Dissolved oxygen</option></select><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></div></div>
+<div class="ae-field"><label class="ae-label" for="f3">Observed on</label><span class="ae-help">Format yyyy-mm-dd, local time.</span><input class="ae-input" id="f3" type="date" value="2026-10-14"></div>
+<div class="ae-field"><label class="ae-label" for="f4">Value</label><span class="ae-help">Plausible range 0–20 mg/L.</span><div class="ae-input-group"><input class="ae-input" id="f4" inputmode="decimal" value="7.4"><span class="ae-suffix">mg/L</span></div></div>
+<div class="ae-field"><label class="ae-label" for="f5">Value</label><span class="ae-help">Plausible range 0–20 mg/L.</span><p class="ae-error-text" id="f5e"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>74 mg/L is outside the plausible range. Check the decimal point; values above 20 mg/L are not accepted.</p><div class="ae-input-group"><input class="ae-input is-invalid" id="f5" aria-invalid="true" aria-describedby="f5e" value="74"><span class="ae-suffix">mg/L</span></div></div>
+<div class="ae-field"><label class="ae-label" for="f6">Search radius</label><span class="ae-help">Between 0.5 and 25 km.</span><div class="ae-input-group"><input class="ae-input is-focus" id="f6" value="5"><span class="ae-suffix">km</span></div></div>
+</div>
+<div class="ae-error-summary" role="alert"><h2><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>2 problems to fix</h2><ul><li><a href="#f5">Value: 74 mg/L is outside the plausible range</a></li><li><a href="#f3">Observed on: enter a date</a></li></ul></div>
+</div></div>
+</body>
+</html>

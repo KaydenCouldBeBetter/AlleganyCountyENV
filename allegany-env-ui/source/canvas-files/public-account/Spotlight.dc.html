@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spotlight search</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div class="ae" style="background: transparent;">
+<div class="{{rootCls}}">
+<div class="ae-spot-head"><label class="ae-label" for="spot-q">{{label}}</label><span class="ae-caption">Press <kbd class="ae-kbd">/</kbd>{{hintTail}}</span></div>
+<div class="ae-spot-field">
+<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<input id="spot-q" class="ae-input ae-spot-input" role="combobox" aria-expanded="{{expanded}}" aria-controls="spot-list" aria-autocomplete="list" autocomplete="off" value="{{query}}">
+<sc-if value="{{hasQuery}}" hint-placeholder-val="{{false}}"><button class="ae-icon-btn ae-spot-clear" aria-label="Clear search"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></sc-if>
+<sc-if value="{{isOpen}}" hint-placeholder-val="{{false}}">
+<div class="ae-spot-panel">
+<ul class="ae-spot-list" id="spot-list" role="listbox" aria-label="Search results">
+<li class="ae-spot-group" role="presentation">Towns · 2</li>
+<li class="ae-spot-opt" role="option" id="spot-wellsville" aria-selected="true"><span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg></span><span class="ae-spot-text"><span class="ae-spot-name"><span class="ae-match">We</span>llsville</span><span class="ae-caption">Town · 3 monitoring sites · 1.25 wells per km²</span></span><span class="ae-badge ae-badge--exceeds"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>1 exceeds</span></li>
+<li class="ae-spot-opt" role="option" aria-selected="false"><span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg></span><span class="ae-spot-text"><span class="ae-spot-name"><span class="ae-match">We</span>st Almond</span><span class="ae-caption">Town · no monitoring site · 0.03 wells per km²</span></span><span class="ae-caption">Nearest site 6.2 km</span></li>
+<li class="ae-spot-group is-sep" role="presentation">Monitoring sites · 2</li>
+<li class="ae-spot-opt" role="option" aria-selected="false"><span class="ae-spot-ico"><svg class="mk" viewBox="-9 -9 18 18" aria-hidden="true"><polygon class="m-gage" points="0,-8 7,5 -7,5"></polygon></svg></span><span class="ae-spot-text"><span class="ae-spot-name">Genesee River at <span class="ae-match">We</span>llsville</span><span class="ae-caption">Stream gage · <span class="ae-code">USGS 04221000</span></span></span></li>
+<li class="ae-spot-opt" role="option" aria-selected="false"><span class="ae-spot-ico"><svg class="mk" viewBox="-9 -9 18 18" aria-hidden="true"><circle class="m-monitor" r="6"></circle></svg></span><span class="ae-spot-text"><span class="ae-spot-name">Dyke Creek near <span class="ae-match">We</span>llsville</span><span class="ae-caption">Water-quality site · Town of Wellsville</span></span></li>
+</ul>
+<div class="ae-spot-foot"><span class="ae-caption"><kbd class="ae-kbd">↑</kbd> <kbd class="ae-kbd">↓</kbd> move · <kbd class="ae-kbd">Enter</kbd> open · <kbd class="ae-kbd">Esc</kbd> close</span><a href="#" class="ae-small" style="font-weight: 600;">All 29 towns</a></div>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{isRest}}" hint-placeholder-val="{{true}}">
+<div class="ae-spot-recent"><span class="ae-caption">Recent:</span><a href="#"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg>Alfred</a><a href="#"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg>Wellsville</a></div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["rest","open","filter"],"default":"rest"},"query":{"editor":"text","default":""},"label":{"editor":"text","default":"Find a town or monitoring site"},"$preview":{"width":380,"height":480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const mode = this.props.mode ?? 'rest';
+    const query = this.props.query ?? (mode === 'open' ? 'we' : '');
+    return {
+      rootCls: mode === 'open' ? 'ae-spot is-open' : 'ae-spot',
+      label: this.props.label ?? (mode === 'filter' ? 'Filter towns' : 'Find a town or monitoring site'),
+      hintTail: mode === 'filter' ? ' to filter' : ' to search',
+      query: query,
+      hasQuery: query.length > 0,
+      isOpen: mode === 'open',
+      isRest: mode === 'rest',
+      expanded: mode === 'open' ? 'true' : 'false'
+    };
+  }
+}
+</script>
+</body>
+</html>

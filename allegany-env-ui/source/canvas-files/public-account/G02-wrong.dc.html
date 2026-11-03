@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface);">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<dc-import name="SiteHeader" role="public" current="none" unread="{{n3}}" hint-size="100%,64px"></dc-import>
+<main id="main" tabindex="-1" style="flex: 1;">
+<div style="max-width: var(--content-max); margin: 0 auto; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px;"><div style="display: flex; justify-content: center; padding-top: 24px;"><div style="width: 100%; max-width: 480px; display: grid; gap: 16px;"><section class="ae-panel" style="display: grid; gap: 16px; padding: 24px; "><div style="display: grid; gap: 6px;"><h1 style="font-size: 28px; line-height: 36px;">Sign in</h1><p class="ae-muted">Analysts, Stewards and Admins all sign in here. Browsing the map doesn’t need an account.</p></div><div class="ae-banner ae-banner--error" role="alert"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg><div><strong>The email or password is wrong.</strong> Check both and try again. You have 3 tries left before sign-in pauses for 15 minutes.</div></div><form style="display: grid; gap: 16px;" method="post" novalidate=""><div class="ae-field"><label class="ae-label" for="email">Email</label><input class="ae-input" id="email" type="email" value="j.reyes@alfredstate.edu" autocomplete="username" ></div><div class="ae-field"><label class="ae-label" for="password">Password</label><p class="ae-error-text" id="password-e"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>Enter your password again.</p><div style="position: relative;"><input class="ae-input is-invalid" id="password" type="password" aria-describedby="password-e" aria-invalid="true" autocomplete="current-password" style="padding-right: 72px;"><button class="ae-btn ae-btn--link" style="position: absolute; right: 6px; top: 8px;" aria-pressed="false" aria-label="Show password">Show</button></div></div><button class="ae-btn ae-btn--primary" style="width: 100%;" >Sign in</button></form><div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;"><a href="#" style="font-weight: 600;">Forgot your password?</a></div></section><p style="text-align: center;">New here? <a href="#" style="font-weight: 600;">Create an Analyst account</a></p></div></div></div>
+</main>
+<div style="margin-top: 48px;"><dc-import name="SiteFooter" hint-size="100%,240px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

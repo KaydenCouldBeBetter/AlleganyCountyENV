@@ -1,0 +1,819 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-02T19:00:00Z"
+  },
+  "title": "Allegany Env — Staff",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 600,
+      "w": 1440,
+      "h": 900,
+      "title": "S-01 Steward home · desktop",
+      "expand": "fill"
+    },
+    "S01-phone.dc.html": {
+      "x": 1520,
+      "y": 600,
+      "w": 390,
+      "h": 1500,
+      "title": "S-01 Steward home · phone"
+    },
+    "S02-desktop.dc.html": {
+      "x": 0,
+      "y": 2520,
+      "w": 1440,
+      "h": 980,
+      "title": "S-02 Review queue · desktop",
+      "expand": "fill"
+    },
+    "S02-phone.dc.html": {
+      "x": 1520,
+      "y": 2520,
+      "w": 390,
+      "h": 1700,
+      "title": "S-02 Review queue · phone"
+    },
+    "S02-empty.dc.html": {
+      "x": 1990,
+      "y": 2520,
+      "w": 1440,
+      "h": 800,
+      "title": "S-02 State: empty queue",
+      "expand": "fill"
+    },
+    "S02-validated.dc.html": {
+      "x": 3510,
+      "y": 2520,
+      "w": 1440,
+      "h": 900,
+      "title": "S-02 State: after bulk validate",
+      "expand": "fill"
+    },
+    "S03-desktop.dc.html": {
+      "x": 0,
+      "y": 4640,
+      "w": 1440,
+      "h": 900,
+      "title": "S-03 Reject · desktop",
+      "expand": "fill"
+    },
+    "S03-phone.dc.html": {
+      "x": 1520,
+      "y": 4640,
+      "w": 390,
+      "h": 1500,
+      "title": "S-03 Reject · phone"
+    },
+    "S03-missing.dc.html": {
+      "x": 1990,
+      "y": 4640,
+      "w": 1440,
+      "h": 980,
+      "title": "S-03 State: reason missing",
+      "expand": "fill"
+    },
+    "S04-desktop.dc.html": {
+      "x": 0,
+      "y": 6560,
+      "w": 1440,
+      "h": 1150,
+      "title": "S-04 Add observation · desktop",
+      "expand": "fill"
+    },
+    "S04-phone.dc.html": {
+      "x": 1520,
+      "y": 6560,
+      "w": 390,
+      "h": 1900,
+      "title": "S-04 Add observation · phone"
+    },
+    "S04-range.dc.html": {
+      "x": 1990,
+      "y": 6560,
+      "w": 1440,
+      "h": 1250,
+      "title": "S-04 State: value out of range",
+      "expand": "fill"
+    },
+    "S05-desktop.dc.html": {
+      "x": 0,
+      "y": 8880,
+      "w": 1440,
+      "h": 1150,
+      "title": "S-05 Change observation · desktop",
+      "expand": "fill"
+    },
+    "S05-phone.dc.html": {
+      "x": 1520,
+      "y": 8880,
+      "w": 390,
+      "h": 1900,
+      "title": "S-05 Change observation · phone"
+    },
+    "S05-refused.dc.html": {
+      "x": 1990,
+      "y": 8880,
+      "w": 1440,
+      "h": 1250,
+      "title": "S-05 State: refused (other town)",
+      "expand": "fill"
+    },
+    "S06-desktop.dc.html": {
+      "x": 0,
+      "y": 11200,
+      "w": 1440,
+      "h": 800,
+      "title": "S-06 History · desktop",
+      "expand": "fill"
+    },
+    "S06-phone.dc.html": {
+      "x": 1520,
+      "y": 11200,
+      "w": 390,
+      "h": 1300,
+      "title": "S-06 History · phone"
+    },
+    "S07-desktop.dc.html": {
+      "x": 0,
+      "y": 12920,
+      "w": 1440,
+      "h": 860,
+      "title": "S-07 Sites · desktop",
+      "expand": "fill"
+    },
+    "S07-phone.dc.html": {
+      "x": 1520,
+      "y": 12920,
+      "w": 390,
+      "h": 1500,
+      "title": "S-07 Sites · phone"
+    },
+    "S08-desktop.dc.html": {
+      "x": 0,
+      "y": 14840,
+      "w": 1440,
+      "h": 1400,
+      "title": "S-08 Add site · desktop",
+      "expand": "fill"
+    },
+    "S08-phone.dc.html": {
+      "x": 1520,
+      "y": 14840,
+      "w": 390,
+      "h": 2100,
+      "title": "S-08 Add site · phone"
+    },
+    "S08-refused.dc.html": {
+      "x": 1990,
+      "y": 14840,
+      "w": 1440,
+      "h": 1500,
+      "title": "S-08 State: outside your towns",
+      "expand": "fill"
+    },
+    "S09-form.dc.html": {
+      "x": 0,
+      "y": 17360,
+      "w": 1440,
+      "h": 900,
+      "title": "S-09 Run import · desktop",
+      "expand": "fill"
+    },
+    "S09-phone.dc.html": {
+      "x": 1520,
+      "y": 17360,
+      "w": 390,
+      "h": 1500,
+      "title": "S-09 Run import · phone"
+    },
+    "S09-done.dc.html": {
+      "x": 1990,
+      "y": 17360,
+      "w": 1440,
+      "h": 1000,
+      "title": "S-09 Import result",
+      "expand": "fill"
+    },
+    "S09-failed.dc.html": {
+      "x": 3510,
+      "y": 17360,
+      "w": 1440,
+      "h": 900,
+      "title": "S-09 State: source unreachable",
+      "expand": "fill"
+    },
+    "S10-desktop.dc.html": {
+      "x": 0,
+      "y": 19280,
+      "w": 1440,
+      "h": 800,
+      "title": "S-10 Import runs · desktop",
+      "expand": "fill"
+    },
+    "S10-phone.dc.html": {
+      "x": 1520,
+      "y": 19280,
+      "w": 390,
+      "h": 1500,
+      "title": "S-10 Import runs · phone"
+    },
+    "S11-desktop.dc.html": {
+      "x": 0,
+      "y": 21200,
+      "w": 1440,
+      "h": 1150,
+      "title": "S-11 Admin home · desktop",
+      "expand": "fill"
+    },
+    "S11-phone.dc.html": {
+      "x": 1520,
+      "y": 21200,
+      "w": 390,
+      "h": 2300,
+      "title": "S-11 Admin home · phone"
+    },
+    "S11-failed.dc.html": {
+      "x": 1990,
+      "y": 21200,
+      "w": 1440,
+      "h": 1250,
+      "title": "S-11 State: last backup failed",
+      "expand": "fill"
+    },
+    "S12-list.dc.html": {
+      "x": 0,
+      "y": 23920,
+      "w": 1440,
+      "h": 820,
+      "title": "S-12 Users · desktop",
+      "expand": "fill"
+    },
+    "S12-list-phone.dc.html": {
+      "x": 1520,
+      "y": 23920,
+      "w": 390,
+      "h": 1500,
+      "title": "S-12 Users · phone"
+    },
+    "S12-form.dc.html": {
+      "x": 1990,
+      "y": 23920,
+      "w": 1440,
+      "h": 1250,
+      "title": "S-12 User form · desktop",
+      "expand": "fill"
+    },
+    "S12-form-phone.dc.html": {
+      "x": 3510,
+      "y": 23920,
+      "w": 390,
+      "h": 2000,
+      "title": "S-12 User form · phone"
+    },
+    "S12-blocked.dc.html": {
+      "x": 3980,
+      "y": 23920,
+      "w": 1440,
+      "h": 1300,
+      "title": "S-12 State: last Admin protected",
+      "expand": "fill"
+    },
+    "S13-list.dc.html": {
+      "x": 0,
+      "y": 26340,
+      "w": 1440,
+      "h": 860,
+      "title": "S-13 Standards · desktop",
+      "expand": "fill"
+    },
+    "S13-list-phone.dc.html": {
+      "x": 1520,
+      "y": 26340,
+      "w": 390,
+      "h": 1500,
+      "title": "S-13 Standards · phone"
+    },
+    "S13-form.dc.html": {
+      "x": 1990,
+      "y": 26340,
+      "w": 1440,
+      "h": 1200,
+      "title": "S-13 Standard form · desktop",
+      "expand": "fill"
+    },
+    "S13-form-phone.dc.html": {
+      "x": 3510,
+      "y": 26340,
+      "w": 390,
+      "h": 1900,
+      "title": "S-13 Standard form · phone"
+    },
+    "S13-overlap.dc.html": {
+      "x": 3980,
+      "y": 26340,
+      "w": 1440,
+      "h": 1300,
+      "title": "S-13 State: overlapping dates",
+      "expand": "fill"
+    },
+    "S14-params.dc.html": {
+      "x": 0,
+      "y": 28660,
+      "w": 1440,
+      "h": 760,
+      "title": "S-14 Parameters list · desktop",
+      "expand": "fill"
+    },
+    "S14-params-phone.dc.html": {
+      "x": 1520,
+      "y": 28660,
+      "w": 390,
+      "h": 1300,
+      "title": "S-14 Parameters list · phone"
+    },
+    "S14-param-form.dc.html": {
+      "x": 1990,
+      "y": 28660,
+      "w": 1440,
+      "h": 900,
+      "title": "S-14 Parameter form · desktop",
+      "expand": "fill"
+    },
+    "S14-form-phone.dc.html": {
+      "x": 3510,
+      "y": 28660,
+      "w": 390,
+      "h": 1500,
+      "title": "S-14 Parameter form · phone"
+    },
+    "S14-sources.dc.html": {
+      "x": 3980,
+      "y": 28660,
+      "w": 1440,
+      "h": 760,
+      "title": "S-14 Data sources list",
+      "expand": "fill"
+    },
+    "S14-source-form.dc.html": {
+      "x": 5500,
+      "y": 28660,
+      "w": 1440,
+      "h": 900,
+      "title": "S-14 Data source form",
+      "expand": "fill"
+    },
+    "S15-desktop.dc.html": {
+      "x": 0,
+      "y": 30580,
+      "w": 1440,
+      "h": 1150,
+      "title": "S-15 Localities · desktop",
+      "expand": "fill"
+    },
+    "S15-phone.dc.html": {
+      "x": 1520,
+      "y": 30580,
+      "w": 390,
+      "h": 1900,
+      "title": "S-15 Localities · phone"
+    },
+    "S16-desktop.dc.html": {
+      "x": 0,
+      "y": 32900,
+      "w": 1440,
+      "h": 900,
+      "title": "S-16 Audit log · desktop",
+      "expand": "fill"
+    },
+    "S16-phone.dc.html": {
+      "x": 1520,
+      "y": 32900,
+      "w": 390,
+      "h": 1700,
+      "title": "S-16 Audit log · phone"
+    },
+    "S17-desktop.dc.html": {
+      "x": 0,
+      "y": 35020,
+      "w": 1440,
+      "h": 760,
+      "title": "S-17 Export log · desktop",
+      "expand": "fill"
+    },
+    "S17-phone.dc.html": {
+      "x": 1520,
+      "y": 35020,
+      "w": 390,
+      "h": 1300,
+      "title": "S-17 Export log · phone"
+    },
+    "S18-desktop.dc.html": {
+      "x": 0,
+      "y": 36740,
+      "w": 1440,
+      "h": 1000,
+      "title": "S-18 Backups · desktop",
+      "expand": "fill"
+    },
+    "S18-phone.dc.html": {
+      "x": 1520,
+      "y": 36740,
+      "w": 390,
+      "h": 1900,
+      "title": "S-18 Backups · phone"
+    },
+    "S18-running.dc.html": {
+      "x": 1990,
+      "y": 36740,
+      "w": 1440,
+      "h": 1100,
+      "title": "S-18 State: running",
+      "expand": "fill"
+    },
+    "S18-failed.dc.html": {
+      "x": 3510,
+      "y": 36740,
+      "w": 1440,
+      "h": 1100,
+      "title": "S-18 State: failed",
+      "expand": "fill"
+    },
+    "CountyMap.dc.html": {
+      "x": 0,
+      "y": 39320,
+      "w": 640,
+      "h": 680,
+      "title": "Shared part: CountyMap"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "S01-phone.dc.html",
+    "S02-desktop.dc.html",
+    "S02-phone.dc.html",
+    "S02-empty.dc.html",
+    "S02-validated.dc.html",
+    "S03-desktop.dc.html",
+    "S03-phone.dc.html",
+    "S03-missing.dc.html",
+    "S04-desktop.dc.html",
+    "S04-phone.dc.html",
+    "S04-range.dc.html",
+    "S05-desktop.dc.html",
+    "S05-phone.dc.html",
+    "S05-refused.dc.html",
+    "S06-desktop.dc.html",
+    "S06-phone.dc.html",
+    "S07-desktop.dc.html",
+    "S07-phone.dc.html",
+    "S08-desktop.dc.html",
+    "S08-phone.dc.html",
+    "S08-refused.dc.html",
+    "S09-form.dc.html",
+    "S09-phone.dc.html",
+    "S09-done.dc.html",
+    "S09-failed.dc.html",
+    "S10-desktop.dc.html",
+    "S10-phone.dc.html",
+    "S11-desktop.dc.html",
+    "S11-phone.dc.html",
+    "S11-failed.dc.html",
+    "S12-list.dc.html",
+    "S12-list-phone.dc.html",
+    "S12-form.dc.html",
+    "S12-form-phone.dc.html",
+    "S12-blocked.dc.html",
+    "S13-list.dc.html",
+    "S13-list-phone.dc.html",
+    "S13-form.dc.html",
+    "S13-form-phone.dc.html",
+    "S13-overlap.dc.html",
+    "S14-params.dc.html",
+    "S14-params-phone.dc.html",
+    "S14-param-form.dc.html",
+    "S14-form-phone.dc.html",
+    "S14-sources.dc.html",
+    "S14-source-form.dc.html",
+    "S15-desktop.dc.html",
+    "S15-phone.dc.html",
+    "S16-desktop.dc.html",
+    "S16-phone.dc.html",
+    "S17-desktop.dc.html",
+    "S17-phone.dc.html",
+    "S18-desktop.dc.html",
+    "S18-phone.dc.html",
+    "S18-running.dc.html",
+    "S18-failed.dc.html",
+    "CountyMap.dc.html"
+  ],
+  "notes": {
+    "canvasTitle": {
+      "x": 0,
+      "y": 0,
+      "text": "Staff screens (restyled Django admin) — Sample data, not real measurements",
+      "kind": "title1",
+      "maxW": 5000
+    },
+    "sample": {
+      "x": -560,
+      "y": 0,
+      "w": 480,
+      "text": "SAMPLE DATA — NOT REAL MEASUREMENTS. Every value, name, count and date is invented for layout; regulatory limits are placeholders. These are Django admin screens restyled with “Allegany Env — Civic” (AdminChrome + AdminChangeForm components): same templates and structure as Django 5.2 admin (header, breadcrumbs, nav sidebar, changelist with search/actions/filters/paginator, change forms with fieldsets, inlines and submit row, messages). Only CSS and small template overrides. Pickers for sites and localities use Django autocomplete_fields styled as Spotlight (D44). Observations never show Delete.",
+      "fill": "orange",
+      "size": "m"
+    },
+    "s01Title": {
+      "x": 0,
+      "y": 330,
+      "text": "S-01 Staff home — Steward",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "s01Note": {
+      "x": -560,
+      "y": 600,
+      "w": 480,
+      "text": "S-01 Staff home, Steward\nRoute /staff/ · admin/index.html (override) · Steward\nStories: US-15\nDev: index shows only permitted models (has_module_permission), plus three dashboard modules: review-queue count (provisional, RLS-scoped to assigned localities), assigned towns, latest import. Recent actions = Django LogEntry.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s02Title": {
+      "x": 0,
+      "y": 2250,
+      "text": "S-02 Review queue (observations list)",
+      "kind": "title1",
+      "maxW": 4950
+    },
+    "s02Note": {
+      "x": -560,
+      "y": 2520,
+      "w": 480,
+      "text": "S-02 Observations change list = review queue\nRoute /staff/core/observation/?status=provisional · admin/change_list.html · Steward, Admin\nStories: US-15\nStates: empty queue; success message after bulk validate.\nDev: list_filter status / locality (assigned only for Stewards) / parameter / date; search; actions “Validate selected” and “Reject selected…” (intermediate page S-03). Status renders StatusBadge. No delete action (removed from actions).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s03Title": {
+      "x": 0,
+      "y": 4370,
+      "text": "S-03 Reject with reason",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "s03Note": {
+      "x": -560,
+      "y": 4640,
+      "w": 480,
+      "text": "S-03 Reject with reason (intermediate action page)\nTemplate admin/observation_reject.html · Steward, Admin\nStories: US-15 (reason required; audited)\nStates: reason missing.\nDev: action returns TemplateResponse; POST with reason sets status=rejected, reject_reason (DB CHECK requires it). Rejected can be validated again from S-05.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s04Title": {
+      "x": 0,
+      "y": 6290,
+      "text": "S-04 Add observation (manual entry)",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "s04Note": {
+      "x": -560,
+      "y": 6560,
+      "w": 480,
+      "text": "S-04 Add observation\nRoute /staff/core/observation/add/ · admin/change_form.html · Steward, Admin\nStories: US-14 (unit + plausible-range validation; saved provisional with manual provenance)\nStates: value outside the plausible range (form clean() mirrors observation_check_range; the DB trigger is the backstop).\nDev: Site is autocomplete_fields styled as Spotlight (D44), limited to assigned towns.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s05Title": {
+      "x": 0,
+      "y": 8610,
+      "text": "S-05 Change observation (correction)",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "s05Note": {
+      "x": -560,
+      "y": 8880,
+      "w": 480,
+      "text": "S-05 Change observation\nRoute /staff/core/observation/<id>/change/ · admin/change_form.html · Steward, Admin\nStories: US-17 (old/new, who, when in audit; no delete)\nStates: refused because the site isn’t in an assigned locality — message built from the RLS refusal (exact text on the artboard).\nDev: has_delete_permission → False; reason for correction required when value changes; Validate / Reject… buttons call the same actions.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s06Title": {
+      "x": 0,
+      "y": 10930,
+      "text": "S-06 Object history",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "s06Note": {
+      "x": -560,
+      "y": 11200,
+      "w": 480,
+      "text": "S-06 Object history\nRoute …/<id>/history/ · admin/object_history.html (override) · Steward, Admin\nStories: US-17, US-22\nDev: reads audit.audit_log for (table, row_pk) instead of LogEntry, so imports and DB-side changes show too. Old values struck through, new values bold — not color alone.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s07Title": {
+      "x": 0,
+      "y": 12650,
+      "text": "S-07 Sites list",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "s07Note": {
+      "x": -560,
+      "y": 12920,
+      "w": 480,
+      "text": "S-07 Sites list\nRoute /staff/core/site/ · admin/change_list.html · Steward, Admin\nStories: US-16\nDev: queryset filtered to assigned localities for Stewards (convenience; RLS enforces).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s08Title": {
+      "x": 0,
+      "y": 14570,
+      "text": "S-08 Add or change a site",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "s08Note": {
+      "x": -560,
+      "y": 14840,
+      "w": 480,
+      "text": "S-08 Add / change site\nRoute /staff/core/site/add/ · admin/change_form.html · Steward, Admin\nStories: US-16 (location must fall in an assigned locality, DB-enforced; water class needs citation)\nStates: location outside assigned towns (refused).\nDev: map widget (Leaflet, drag pin) + latitude/longitude fields as the non-drag alternative (WCAG 2.5.7); town set by trigger site_set_locality.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s09Title": {
+      "x": 0,
+      "y": 17090,
+      "text": "S-09 Run import and result",
+      "kind": "title1",
+      "maxW": 4950
+    },
+    "s09Note": {
+      "x": -560,
+      "y": 17360,
+      "w": 480,
+      "text": "S-09 Run import\nRoute /staff/imports/run/ · admin/import_run.html · Steward, Admin\nStories: US-13 (re-runs never duplicate; counts; source + retrieval date; failed run changes nothing)\nStates: result, source unreachable.\nDev: whole run in one transaction; upsert on (data_source, source_record_id); file checksum stored on import_run.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s10Title": {
+      "x": 0,
+      "y": 19010,
+      "text": "S-10 Import runs list",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "s10Note": {
+      "x": -560,
+      "y": 19280,
+      "w": 480,
+      "text": "S-10 Import runs\nRoute /staff/core/importrun/ · admin/change_list.html · Steward, Admin\nStories: US-13\nDev: read-only model admin; Stewards see their own runs and scheduled runs for their localities.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s11Title": {
+      "x": 0,
+      "y": 20930,
+      "text": "S-11 Staff home — Admin",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "s11Note": {
+      "x": -560,
+      "y": 21200,
+      "w": 480,
+      "text": "S-11 Staff home, Admin\nRoute /staff/ · admin/index.html · Admin\nStories: US-19 to US-23\nStates: last backup failed.\nDev: dashboard modules from backup_log, observation (pending, all localities), audit.audit_log (latest 4).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s12Title": {
+      "x": 0,
+      "y": 23650,
+      "text": "S-12 Users list and user form",
+      "kind": "title1",
+      "maxW": 5420
+    },
+    "s12Note": {
+      "x": -560,
+      "y": 23920,
+      "w": 480,
+      "text": "S-12 Users\nRoutes /staff/auth/user/, …/<id>/change/ · change_list.html, change_form.html · Admin\nStories: US-19 (promote/demote, assign localities, deactivate; last Admin protected; audited)\nStates: blocked: removing the last Admin.\nDev: Role is a radio over the three groups (D39 RLS on auth_user_groups); steward_assignment inline with a Spotlight-style locality picker (D44). No delete; deactivate instead.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s13Title": {
+      "x": 0,
+      "y": 26070,
+      "text": "S-13 Standards list and form",
+      "kind": "title1",
+      "maxW": 5420
+    },
+    "s13Note": {
+      "x": -560,
+      "y": 26340,
+      "w": 480,
+      "text": "S-13 Standards\nRoutes /staff/core/standard/… · Admin\nStories: US-20 (value, comparator, compare statistic, averaging period, class, citation, effective dates; no overlaps)\nStates: overlapping effective dates refused (EXCLUDE constraint → plain message naming the other standard).\nDev: limits shown are sample values.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s14Title": {
+      "x": 0,
+      "y": 28390,
+      "text": "S-14 Other reference data",
+      "kind": "title1",
+      "maxW": 6940
+    },
+    "s14Note": {
+      "x": -560,
+      "y": 28660,
+      "w": 480,
+      "text": "S-14 Reference data — one shared list + form pattern\nRoutes /staff/core/<model>/ · Admin\nStories: US-20\nShown: Parameters (plausible range) and Data sources (terms, attribution). Same pattern for Units (name, symbol), Water classes (code, description, citation), Site types (code, kind: monitoring | pressure), Qualifiers (code, meaning).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s15Title": {
+      "x": 0,
+      "y": 30310,
+      "text": "S-15 Localities list",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "s15Note": {
+      "x": -560,
+      "y": 30580,
+      "w": 480,
+      "text": "S-15 Localities\nRoute /staff/core/locality/ · admin/change_list.html · Admin\nStories: US-21 (add by FIPS via management command)\nDev: read-only admin with a map preview; add permission off; the CLI note names the exact command.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s16Title": {
+      "x": 0,
+      "y": 32630,
+      "text": "S-16 Audit log",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "s16Note": {
+      "x": -560,
+      "y": 32900,
+      "w": 480,
+      "text": "S-16 Audit log\nRoute /staff/audit/auditlog/ · admin/change_list.html · Admin\nStories: US-22 (filter by user/action/table/date; append-only)\nDev: read-only admin over audit.audit_log; before/after from JSON snapshots, side by side; no add/change/delete permissions (also revoked in the DB).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s17Title": {
+      "x": 0,
+      "y": 34750,
+      "text": "S-17 Export log",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "s17Note": {
+      "x": -560,
+      "y": 35020,
+      "w": 480,
+      "text": "S-17 Export log\nRoute /staff/core/exportlog/ · admin/change_list.html · Admin\nStories: US-11\nDev: read-only; filters by tool and date.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "s18Title": {
+      "x": 0,
+      "y": 36470,
+      "text": "S-18 Backups",
+      "kind": "title1",
+      "maxW": 4950
+    },
+    "s18Note": {
+      "x": -560,
+      "y": 36740,
+      "w": 480,
+      "text": "S-18 Backups\nRoute /staff/backups/ · admin/backups.html · Admin\nStories: US-23 (file + checksum + history; restore by CLI only)\nStates: backup running; backup failed.\nDev: Run backup now posts to a view that triggers the backup service script; progress polls backup_log. No restore button anywhere (D30).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "sharedTitle": {
+      "x": 0,
+      "y": 39060,
+      "text": "Shared parts",
+      "kind": "title1",
+      "maxW": 1910
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Allegany Env — Civic",
+      "namespace": "allegany-env",
+      "artifact": "https://claude.ai/artifact/PiFcKC2XHb1xXqkREYhMk3",
+      "version": "1793643346-2711",
+      "copiedAt": "2026-11-02T19:00:00Z"
+    }
+  ]
+}

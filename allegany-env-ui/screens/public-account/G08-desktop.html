@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G-08 My account</title>
+<!-- G-08 · exported from the Claude Design canvas "Allegany Env — Public & Account" · sample data, not real measurements -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="../../design-system/tokens.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+<style>
+body{margin:0;background:var(--surface)}
+body{margin:0}
+</style>
+</head>
+<body>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface);">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<div class="ae" style="background: var(--brand);">
+<header class="ae-header">
+<div class="ae-header-inner">
+<a class="ae-brand" href="#"><b>Allegany Env Data</b><span>Allegany County, NY</span></a>
+<nav class="ae-nav" aria-label="Main">
+<a href="#">Map</a><a href="#">Towns</a><a href="#">Analyze</a><a href="#">Methods</a>
+</nav>
+<div class="ae-tools">
+
+
+
+<button class="ae-bell" aria-label="Notifications, 3 unread"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg><span class="ae-bell-count" aria-hidden="true">3</span></button>
+<button class="ae-account ae-hide-sm" aria-haspopup="menu"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Jordan Reyes<span class="ae-role">Analyst</span><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+
+<button class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
+</div>
+</div>
+</header>
+</div>
+<main id="main" tabindex="-1" style="flex: 1;">
+<div style="max-width: var(--content-max); margin: 0 auto; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px;"><nav class="ae-crumbs" aria-label="Breadcrumb"><ol><li><a href="#">Home</a></li><li><span aria-current="page">My account</span></li></ol></nav><h1>My account</h1><div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;"><div style="flex: 999 1 520px; min-width: 0; display: grid; gap: 24px;"><section class="ae-panel" style="display: grid; gap: 16px; padding: 24px; "><h2 style="font-size: 20px;">Profile</h2><div class="ae-banner ae-banner--success" role="status"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg><div><strong>Profile saved.</strong> Your changes are live.</div><button class="ae-icon-btn" aria-label="Dismiss"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div><form style="display: grid; gap: 16px;"><div class="ae-field"><label class="ae-label" for="a-name">Full name</label><input class="ae-input" id="a-name" type="text" value="Jordan Reyes" autocomplete="name" ></div><div class="ae-field"><label class="ae-label" for="a-email">Email</label><span class="ae-help" id="a-email-h">Changing it sends a confirmation link to the new address.</span><input class="ae-input" id="a-email" type="email" value="j.reyes@alfredstate.edu" aria-describedby="a-email-h" autocomplete="email" ></div><div class="ae-field"><label class="ae-label" for="a-org">Organization <span class="ae-opt">(optional)</span></label><input class="ae-input" id="a-org" type="text" value="Alfred State College" ></div><div><button class="ae-btn ae-btn--primary" >Save profile</button></div></form></section><section class="ae-panel" style="display: grid; gap: 16px; padding: 24px; "><h2 style="font-size: 20px;">Change password</h2><form style="display: grid; gap: 16px;"><div class="ae-field"><label class="ae-label" for="a-pw0">Current password</label><div style="position: relative;"><input class="ae-input" id="a-pw0" type="password" autocomplete="current-password" style="padding-right: 72px;"><button class="ae-btn ae-btn--link" style="position: absolute; right: 6px; top: 8px;" aria-pressed="false" aria-label="Show password">Show</button></div></div><div style="display: grid; gap: 8px;"><div class="ae-field"><label class="ae-label" for="a-pw1">New password</label><span class="ae-help" id="a-pw1-h">Your password must meet these rules:</span><div style="position: relative;"><input class="ae-input" id="a-pw1" type="password" aria-describedby="a-pw1-h" autocomplete="new-password" style="padding-right: 72px;"><button class="ae-btn ae-btn--link" style="position: absolute; right: 6px; top: 8px;" aria-pressed="false" aria-label="Show password">Show</button></div></div><ul class="ae-small" aria-live="polite" style="list-style: none; margin: 0; padding: 0; display: grid; gap: 4px;"><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>At least 12 characters<span class="ae-visually-hidden">: not met yet</span></span></li><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>Not a commonly used password<span class="ae-visually-hidden">: not met yet</span></span></li><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>Not too similar to your name or email<span class="ae-visually-hidden">: not met yet</span></span></li><li style="display: flex; gap: 6px; align-items: center;"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true" style="color: var(--ink-muted);"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg><span>Not only numbers<span class="ae-visually-hidden">: not met yet</span></span></li></ul></div><div class="ae-field"><label class="ae-label" for="a-pw2">Confirm new password</label><div style="position: relative;"><input class="ae-input" id="a-pw2" type="password" autocomplete="new-password" style="padding-right: 72px;"><button class="ae-btn ae-btn--link" style="position: absolute; right: 6px; top: 8px;" aria-pressed="false" aria-label="Show password">Show</button></div></div><div><button class="ae-btn ae-btn--secondary" >Change password</button></div></form></section></div><div style="flex: 1 1 320px; min-width: 0; display: grid; gap: 24px;"><section class="ae-panel" style="display: grid; gap: 16px; padding: 24px; "><h2 style="font-size: 20px;">Your role</h2><div style="display: flex; gap: 8px; align-items: center;"><span class="ae-badge ae-badge--neutral"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Analyst</span><span class="ae-caption">since 2026-10-30</span></div><ul class="ae-small" style="margin: 0; padding-left: 20px; display: grid; gap: 4px;"><li>See provisional data, always flagged</li><li>Run exceedance, proximity, trend and comparison tools</li><li>Export results as CSV (each export is logged)</li><li>Save comparisons and follow towns and sites</li></ul><p class="ae-caption">Staff roles (Steward, Admin) are given by an Admin.</p></section><section class="ae-panel" style="display: grid; gap: 16px; padding: 24px; "><h2 style="font-size: 20px;">Your items</h2><ul style="list-style: none; margin: 0 -24px -24px; padding: 0;"><li><a href="#" class="ae-spot-opt" style="border-bottom: 1px solid var(--border);"><span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"></path></svg></span><span class="ae-spot-text"><span class="ae-spot-name">Saved comparisons</span><span class="ae-caption">3 saved</span></span><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></li><li><a href="#" class="ae-spot-opt" style="border-bottom: 1px solid var(--border);"><span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg></span><span class="ae-spot-text"><span class="ae-spot-name">Watchlist</span><span class="ae-caption">4 towns and 1 site</span></span><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></li><li><a href="#" class="ae-spot-opt" style="border-bottom: 1px solid var(--border);"><span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg></span><span class="ae-spot-text"><span class="ae-spot-name">Notifications</span><span class="ae-caption">3 unread</span></span><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></li><li><a href="#" class="ae-spot-opt" style="border-bottom: 1px solid var(--border);"><span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg></span><span class="ae-spot-text"><span class="ae-spot-name">Your CSV exports</span><span class="ae-caption">7 this year · every export is logged</span></span><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></li></ul></section></div></div></div>
+</main>
+<div style="margin-top: 48px;"><div class="ae" style="background: var(--surface-alt);">
+<footer class="ae-footer" style="margin-top: 0;">
+<div class="ae-footer-inner">
+<div>
+<h2>About this site</h2>
+<p>Public environmental data for Allegany County, NY, shown by town. Results are screening comparisons, not regulatory determinations, and never show cause.</p>
+<p style="margin-top: 8px;"><a href="#">Methods and disclaimer</a></p>
+</div>
+<div>
+<h2>Data sources</h2>
+<ul>
+<li><a href="#">USGS Water Data</a></li>
+<li><a href="#">Water Quality Portal</a></li>
+<li><a href="#">NYS DEC Oil, Gas &amp; Other Regulated Wells</a></li>
+<li><a href="#">Census TIGER/Line 2025</a></li>
+<li><a href="#">All sources, terms and attribution</a></li>
+</ul>
+</div>
+<div>
+<h2>Help</h2>
+<ul>
+<li><a href="#">Methods</a></li>
+<li><a href="#">Data sources</a></li>
+<li><a href="#">Towns list</a></li>
+</ul>
+</div>
+</div>
+<div class="ae-footer-base">
+<div>
+<span>Map data © OpenStreetMap contributors. Data courtesy of the sources listed; not endorsed by them.</span>
+<span>CISY 8503 course project, Alfred State College · <span class="ae-sample-label">Sample data — not real measurements</span></span>
+</div>
+</div>
+</footer>
+</div></div>
+</div>
+</body>
+</html>

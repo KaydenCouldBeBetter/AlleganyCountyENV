@@ -1,0 +1,525 @@
+{
+  "v": 3,
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-11-02T18:45:00Z"
+  },
+  "title": "Allegany Env — Analyst",
+  "launch": {
+    "view": "canvas"
+  },
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {
+      "x": 0,
+      "y": 600,
+      "w": 1440,
+      "h": 1300,
+      "title": "A-01 Analyze · desktop",
+      "expand": "fill"
+    },
+    "A01-phone.dc.html": {
+      "x": 1520,
+      "y": 600,
+      "w": 390,
+      "h": 2400,
+      "title": "A-01 Analyze · phone"
+    },
+    "A02-desktop.dc.html": {
+      "x": 0,
+      "y": 3420,
+      "w": 1440,
+      "h": 1500,
+      "title": "A-02 Exceedances · desktop",
+      "expand": "fill"
+    },
+    "A02-phone.dc.html": {
+      "x": 1520,
+      "y": 3420,
+      "w": 390,
+      "h": 2600,
+      "title": "A-02 Exceedances · phone"
+    },
+    "A02-empty.dc.html": {
+      "x": 1990,
+      "y": 3420,
+      "w": 1440,
+      "h": 1100,
+      "title": "A-02 State: no results",
+      "expand": "fill"
+    },
+    "A02-provisional.dc.html": {
+      "x": 3510,
+      "y": 3420,
+      "w": 1440,
+      "h": 1600,
+      "title": "A-02 State: including provisional",
+      "expand": "fill"
+    },
+    "A03-desktop.dc.html": {
+      "x": 0,
+      "y": 6440,
+      "w": 1440,
+      "h": 1500,
+      "title": "A-03 Proximity · desktop",
+      "expand": "fill"
+    },
+    "A03-phone.dc.html": {
+      "x": 1520,
+      "y": 6440,
+      "w": 390,
+      "h": 2900,
+      "title": "A-03 Proximity · phone"
+    },
+    "A03-invalid.dc.html": {
+      "x": 1990,
+      "y": 6440,
+      "w": 1440,
+      "h": 1200,
+      "title": "A-03 State: invalid radius",
+      "expand": "fill"
+    },
+    "A04-desktop.dc.html": {
+      "x": 0,
+      "y": 9760,
+      "w": 1440,
+      "h": 1450,
+      "title": "A-04 Trends · desktop",
+      "expand": "fill"
+    },
+    "A04-phone.dc.html": {
+      "x": 1520,
+      "y": 9760,
+      "w": 390,
+      "h": 2900,
+      "title": "A-04 Trends · phone"
+    },
+    "A05-desktop.dc.html": {
+      "x": 0,
+      "y": 13080,
+      "w": 1440,
+      "h": 1350,
+      "title": "A-05 Compare · desktop",
+      "expand": "fill"
+    },
+    "A05-phone.dc.html": {
+      "x": 1520,
+      "y": 13080,
+      "w": 390,
+      "h": 2500,
+      "title": "A-05 Compare · phone"
+    },
+    "A05-few.dc.html": {
+      "x": 1990,
+      "y": 13080,
+      "w": 1440,
+      "h": 1000,
+      "title": "A-05 State: fewer than 2 towns",
+      "expand": "fill"
+    },
+    "A06-dialog.dc.html": {
+      "x": 0,
+      "y": 16000,
+      "w": 1440,
+      "h": 1350,
+      "title": "A-06 Save dialog · desktop",
+      "expand": "fill"
+    },
+    "A06-dialog-phone.dc.html": {
+      "x": 1520,
+      "y": 16000,
+      "w": 390,
+      "h": 2500,
+      "title": "A-06 Save dialog · phone"
+    },
+    "A06-list.dc.html": {
+      "x": 1990,
+      "y": 16000,
+      "w": 1440,
+      "h": 900,
+      "title": "A-06 Saved comparisons · desktop",
+      "expand": "fill"
+    },
+    "A06-list-phone.dc.html": {
+      "x": 3510,
+      "y": 16000,
+      "w": 390,
+      "h": 1500,
+      "title": "A-06 Saved comparisons · phone"
+    },
+    "A06-empty.dc.html": {
+      "x": 3980,
+      "y": 16000,
+      "w": 1440,
+      "h": 800,
+      "title": "A-06 State: empty list",
+      "expand": "fill"
+    },
+    "A07-dialog.dc.html": {
+      "x": 0,
+      "y": 18920,
+      "w": 1440,
+      "h": 1500,
+      "title": "A-07 Export dialog · desktop",
+      "expand": "fill"
+    },
+    "A07-phone.dc.html": {
+      "x": 1520,
+      "y": 18920,
+      "w": 390,
+      "h": 2600,
+      "title": "A-07 Export dialog · phone"
+    },
+    "A08-desktop.dc.html": {
+      "x": 0,
+      "y": 21940,
+      "w": 1440,
+      "h": 1000,
+      "title": "A-08 Watchlist · desktop",
+      "expand": "fill"
+    },
+    "A08-phone.dc.html": {
+      "x": 1520,
+      "y": 21940,
+      "w": 390,
+      "h": 1700,
+      "title": "A-08 Watchlist · phone"
+    },
+    "A08-empty.dc.html": {
+      "x": 1990,
+      "y": 21940,
+      "w": 1440,
+      "h": 900,
+      "title": "A-08 State: empty",
+      "expand": "fill"
+    },
+    "A09-bell.dc.html": {
+      "x": 0,
+      "y": 24060,
+      "w": 1440,
+      "h": 1300,
+      "title": "A-09 Bell dropdown · desktop",
+      "expand": "fill"
+    },
+    "A09-bell-phone.dc.html": {
+      "x": 1520,
+      "y": 24060,
+      "w": 390,
+      "h": 2400,
+      "title": "A-09 Bell dropdown · phone"
+    },
+    "A09-page.dc.html": {
+      "x": 1990,
+      "y": 24060,
+      "w": 1440,
+      "h": 900,
+      "title": "A-09 Notifications page · desktop",
+      "expand": "fill"
+    },
+    "A09-page-phone.dc.html": {
+      "x": 3510,
+      "y": 24060,
+      "w": 390,
+      "h": 1300,
+      "title": "A-09 Notifications page · phone"
+    },
+    "A09-none.dc.html": {
+      "x": 3980,
+      "y": 24060,
+      "w": 1440,
+      "h": 800,
+      "title": "A-09 State: nothing unread (page)",
+      "expand": "fill"
+    },
+    "A09-bell-none.dc.html": {
+      "x": 5500,
+      "y": 24060,
+      "w": 1440,
+      "h": 1300,
+      "title": "A-09 State: nothing unread (bell)",
+      "expand": "fill"
+    },
+    "A10-desktop.dc.html": {
+      "x": 0,
+      "y": 26880,
+      "w": 1440,
+      "h": 1250,
+      "title": "A-10 Submit · desktop",
+      "expand": "fill"
+    },
+    "A10-phone.dc.html": {
+      "x": 1520,
+      "y": 26880,
+      "w": 390,
+      "h": 2000,
+      "title": "A-10 Submit · phone"
+    },
+    "A10-error.dc.html": {
+      "x": 1990,
+      "y": 26880,
+      "w": 1440,
+      "h": 1400,
+      "title": "A-10 State: validation error",
+      "expand": "fill"
+    },
+    "A10-done.dc.html": {
+      "x": 3510,
+      "y": 26880,
+      "w": 1440,
+      "h": 800,
+      "title": "A-10 Confirmation",
+      "expand": "fill"
+    },
+    "SiteHeader.dc.html": {
+      "x": 0,
+      "y": 29560,
+      "w": 1440,
+      "h": 64,
+      "title": "Shared part: SiteHeader"
+    },
+    "SiteFooter.dc.html": {
+      "x": 0,
+      "y": 29744,
+      "w": 1440,
+      "h": 240,
+      "title": "Shared part: SiteFooter"
+    },
+    "CountyMap.dc.html": {
+      "x": 1520,
+      "y": 29560,
+      "w": 640,
+      "h": 680,
+      "title": "Shared part: CountyMap"
+    },
+    "Spotlight.dc.html": {
+      "x": 2240,
+      "y": 29560,
+      "w": 380,
+      "h": 480,
+      "title": "Shared part: Spotlight"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "A01-phone.dc.html",
+    "A02-desktop.dc.html",
+    "A02-phone.dc.html",
+    "A02-empty.dc.html",
+    "A02-provisional.dc.html",
+    "A03-desktop.dc.html",
+    "A03-phone.dc.html",
+    "A03-invalid.dc.html",
+    "A04-desktop.dc.html",
+    "A04-phone.dc.html",
+    "A05-desktop.dc.html",
+    "A05-phone.dc.html",
+    "A05-few.dc.html",
+    "A06-dialog.dc.html",
+    "A06-dialog-phone.dc.html",
+    "A06-list.dc.html",
+    "A06-list-phone.dc.html",
+    "A06-empty.dc.html",
+    "A07-dialog.dc.html",
+    "A07-phone.dc.html",
+    "A08-desktop.dc.html",
+    "A08-phone.dc.html",
+    "A08-empty.dc.html",
+    "A09-bell.dc.html",
+    "A09-bell-phone.dc.html",
+    "A09-page.dc.html",
+    "A09-page-phone.dc.html",
+    "A09-none.dc.html",
+    "A09-bell-none.dc.html",
+    "A10-desktop.dc.html",
+    "A10-phone.dc.html",
+    "A10-error.dc.html",
+    "A10-done.dc.html",
+    "SiteHeader.dc.html",
+    "SiteFooter.dc.html",
+    "CountyMap.dc.html",
+    "Spotlight.dc.html"
+  ],
+  "notes": {
+    "canvasTitle": {
+      "x": 0,
+      "y": 0,
+      "text": "Analyst screens — Sample data, not real measurements",
+      "kind": "title1",
+      "maxW": 5000
+    },
+    "sample": {
+      "x": -560,
+      "y": 0,
+      "w": 480,
+      "text": "SAMPLE DATA — NOT REAL MEASUREMENTS. Every value, count, limit and date here is invented for layout; regulatory limits are placeholders. Built on “Allegany Env — Civic” (tokens.css + components/bundle.css). Town and site pickers use Spotlight (D44); town and site lists use the rich table (D45). Analyst and above only: every page here requires sign-in.",
+      "fill": "orange",
+      "size": "m"
+    },
+    "a01Title": {
+      "x": 0,
+      "y": 330,
+      "text": "A-01 Analyze hub",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "a01Note": {
+      "x": -560,
+      "y": 600,
+      "w": 480,
+      "text": "A-01 Analyze hub\nRoute /analyze/ · analyze/index.html · Analyst and above\nStories: US-06 to US-09\nDev: tabs are links (each tool has its own URL, filters in the query string). Recent exports come from export_log (own rows only, RLS).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "a02Title": {
+      "x": 0,
+      "y": 3150,
+      "text": "A-02 Exceedance report",
+      "kind": "title1",
+      "maxW": 4950
+    },
+    "a02Note": {
+      "x": -560,
+      "y": 3420,
+      "w": 480,
+      "text": "A-02 Exceedance report\nRoute /analyze/exceedances/ · analyze/exceedances.html · Analyst and above\nStories: US-08 (value, standard, magnitude; totals match hand-run SQL), US-10, US-11\nStates: no results; including provisional.\nDev: GET form → shareable URL; town picker is Spotlight (D44) with chips; results are the rich table (D45). “By how much” = value − limit (and ratio for max limits). Export opens A-07.\n• “Include provisional data” starts Off on every visit (D46); kept only in the URL while you work.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "a03Title": {
+      "x": 0,
+      "y": 6170,
+      "text": "A-03 Proximity",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "a03Note": {
+      "x": -560,
+      "y": 6440,
+      "w": 480,
+      "text": "A-03 Proximity\nRoute /analyze/proximity/ · analyze/proximity.html · Analyst and above\nStories: US-09 (sorted list + map; distances within 1% of PostGIS), US-11\nStates: invalid radius (allowed 0.5–25 km; input also has min/max).\nDev: pressures_near(site, radius) / pressures_near_town; ring drawn with L.circle in metres; table alternative below the map.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "a04Title": {
+      "x": 0,
+      "y": 9490,
+      "text": "A-04 Trends",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "a04Note": {
+      "x": -560,
+      "y": 9760,
+      "w": 480,
+      "text": "A-04 Trends\nRoute /analyze/trends/ · analyze/trends.html · Analyst and above\nStories: US-07 (monthly/annual aggregates, change between periods, slope per decade, flow classes)\nDev: analysis.trend (regr_slope), monthly_summary / annual_summary, flow_condition for the class shares.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "a05Title": {
+      "x": 0,
+      "y": 12810,
+      "text": "A-05 Compare towns",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "a05Note": {
+      "x": -560,
+      "y": 13080,
+      "w": 480,
+      "text": "A-05 Compare towns\nRoute /analyze/compare/ · analyze/compare.html · Analyst and above\nStories: US-06 (2–5 towns; side-by-side table + chart; raw vs per km²)\nStates: fewer than 2 towns.\nDev: bars sorted as picked; Chart/Table toggle; per-km² uses land area from locality.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "a06Title": {
+      "x": 0,
+      "y": 15730,
+      "text": "A-06 Save comparison and Saved comparisons",
+      "kind": "title1",
+      "maxW": 5420
+    },
+    "a06Note": {
+      "x": -560,
+      "y": 16000,
+      "w": 480,
+      "text": "A-06 Save dialog and Saved comparisons list\nRoute /saved/ · analyze/saved_list.html (dialog in analyze/_save_dialog.html) · Analyst and above\nStories: US-12 (save, name, reopen, delete; owner-only via RLS)\nStates: empty list.\nDev: <dialog> with focus trap; “Saved …” success message after redirect. Delete confirms in a dialog.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "a07Title": {
+      "x": 0,
+      "y": 18650,
+      "text": "A-07 Export confirmation",
+      "kind": "title1",
+      "maxW": 1910
+    },
+    "a07Note": {
+      "x": -560,
+      "y": 18920,
+      "w": 480,
+      "text": "A-07 Export confirmation\nDialog analyze/_export_dialog.html · Analyst and above\nStories: US-11 (attribution + provenance columns; every export logged)\nDev: Download is a POST that writes export_log in the same transaction, then streams the CSV built inside the request (identity set). Same dialog for every tool.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "a08Title": {
+      "x": 0,
+      "y": 21670,
+      "text": "A-08 Watchlist",
+      "kind": "title1",
+      "maxW": 3430
+    },
+    "a08Note": {
+      "x": -560,
+      "y": 21940,
+      "w": 480,
+      "text": "A-08 Watchlist\nRoute /watchlist/ · alerts/watchlist.html · Analyst and above\nStories: US-25 (S: in-app alerts via DB trigger; C: RSS; email Won’t)\nStates: empty.\nDev: Spotlight (D44) adds a town or site; rows are the rich table (D45); watch rows owner-only (RLS).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "a09Title": {
+      "x": 0,
+      "y": 23790,
+      "text": "A-09 Notifications",
+      "kind": "title1",
+      "maxW": 6940
+    },
+    "a09Note": {
+      "x": -560,
+      "y": 24060,
+      "w": 480,
+      "text": "A-09 Notifications: bell dropdown and full page\nRoute /notifications/ · alerts/notifications.html · Analyst and above\nStories: US-25\nStates: nothing unread (bell count hidden; label says “none unread”).\nDev: unread rows tinted + bold + visually hidden “Unread:” text; opening one marks it read. Dropdown is a disclosure from the bell button (Esc closes, focus returns to the bell).",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "a10Title": {
+      "x": 0,
+      "y": 26610,
+      "text": "A-10 Submit an observation",
+      "kind": "title1",
+      "maxW": 4950
+    },
+    "a10Note": {
+      "x": -560,
+      "y": 26880,
+      "w": 480,
+      "text": "A-10 Submit an observation (citizen science)\nRoute /submit/ · observations/submit.html · Analyst and above\nStories: US-24 (Could): saved provisional; Steward reviews; submitter recorded\nStates: validation error (range from parameter.plausible range; no future dates), confirmation.\nDev: same range check as the DB trigger observation_check_range, shown before submit.",
+      "fill": "yellow",
+      "size": "s"
+    },
+    "sharedTitle": {
+      "x": 0,
+      "y": 29300,
+      "text": "Shared parts",
+      "kind": "title1",
+      "maxW": 2620
+    }
+  },
+  "designSystems": [
+    {
+      "title": "Allegany Env — Civic",
+      "namespace": "allegany-env",
+      "artifact": "https://claude.ai/artifact/PiFcKC2XHb1xXqkREYhMk3",
+      "version": "1793643346-2711",
+      "copiedAt": "2026-11-02T18:45:00Z"
+    }
+  ]
+}

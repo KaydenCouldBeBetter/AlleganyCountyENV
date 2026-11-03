@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Change history</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ae-tokens.css">
+<link rel="stylesheet" href="ds/allegany-env/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<style>body{margin:0;background:var(--surface)}</style>
+</helmet>
+<div class="ae ae-admin" style="min-height: 100%; background: var(--surface);"><a class="ae-skip" href="#content">Skip to main content</a><header id="header"><div id="branding"><a href="#">Allegany Env — Staff</a><span>Steward</span></div><div id="user-tools">Welcome, <strong>Sam Okafor</strong>. <a href="#">View site</a> / <a href="#">Change password</a> / <button>Log out</button></div></header><div class="breadcrumbs" style="display: flex; align-items: center;"><span><a href="#">Staff home</a> › <a href="#">Core</a> › <a href="#">Observations</a> › <a href="#">48251</a> › History</span></div><div class="ae-admin-body"><nav id="nav-sidebar" aria-label="Sidebar"><div class="module"><h2>Core</h2><ul><li class="current-model"><a href="#" aria-current="page">Observations<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Sites<span class="ae-addlink">+ Add</span></a></li><li class=""><a href="#">Import runs</a></li></ul></div><div class="module"><h2>Imports</h2><ul><li class=""><a href="#">Run import</a></li></ul></div></nav><main id="content" tabindex="-1"><div class="ae-content-head"><h1>Change history: observation 48251</h1></div><p class="ae-small">Every change to observation <a href="#">48251</a> (Dyke Creek near Wellsville · chloride · 2026-10-14), oldest first. From the audit log; read-only.</p><div class="results"><table id="result_list"><thead><tr><th scope="col">When (ET)</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Field</th><th scope="col">Old</th><th scope="col">New</th><th scope="col">Reason</th></tr></thead><tbody><tr><td class="ae-tnum">2026-10-15 06:01</td><td>import (envdb_import)</td><td>Created</td><td><span class="ae-code">—</span></td><td style="color: var(--ink-muted);"><del>—</del></td><td style="font-weight: 600;">281 mg/L · provisional</td><td class="ae-small">Import #209, Water Quality Portal</td></tr><tr><td class="ae-tnum">2026-10-28 09:15</td><td>Sam Okafor</td><td>Rejected</td><td><span class="ae-code">status</span></td><td style="color: var(--ink-muted);"><del>provisional</del></td><td style="font-weight: 600;">rejected</td><td class="ae-small">Value implausible vs. conductance; check lab sheet.</td></tr><tr><td class="ae-tnum">2026-11-02 13:40</td><td>Sam Okafor</td><td>Validated again</td><td><span class="ae-code">status</span></td><td style="color: var(--ink-muted);"><del>rejected</del></td><td style="font-weight: 600;">provisional</td><td class="ae-small">Reopened after lab sheet arrived.</td></tr><tr><td class="ae-tnum">2026-11-02 13:42</td><td>Sam Okafor</td><td>Corrected value</td><td><span class="ae-code">value</span></td><td style="color: var(--ink-muted);"><del>281</del></td><td style="font-weight: 600;">28.1</td><td class="ae-small">Lab report shows 28.1 mg/L; importer read the decimal wrong.</td></tr></tbody></table></div></main></div><div style="padding: 12px 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;" class="ae-caption"><span>Staff site · changes are recorded in the audit log</span><span class="ae-sample-label">Sample data — not real measurements</span></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return { no: false, yes: true, n0: 0, n1: 1, n3: 3, n5: 5 }; }
+}
+</script>
+</body>
+</html>

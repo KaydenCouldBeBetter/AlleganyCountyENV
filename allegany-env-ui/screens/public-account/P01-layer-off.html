@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P-01 Home — wells layer off</title>
+<!-- P-01 · exported from the Claude Design canvas "Allegany Env — Public & Account" · sample data, not real measurements -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="../../design-system/tokens.css">
+<link rel="stylesheet" href="../../design-system/components/bundle.css">
+<style>
+body{margin:0;background:var(--surface)}
+body{margin:0}
+body{margin:0} .is-off{display:none}
+</style>
+</head>
+<body>
+<div class="ae" style="min-height: 100%; display: flex; flex-direction: column; background: var(--surface);">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<div class="ae" style="background: var(--brand);">
+<header class="ae-header">
+<div class="ae-header-inner">
+<a class="ae-brand" href="#"><b>Allegany Env Data</b><span>Allegany County, NY</span></a>
+<nav class="ae-nav" aria-label="Main">
+<a href="#" aria-current="page">Map</a><a href="#">Towns</a><a href="#">Methods</a>
+</nav>
+<div class="ae-tools">
+
+<a href="#" class="ae-hide-sm">Sign in</a>
+<a href="#" class="ae-btn ae-btn--onbrand ae-btn--sm ae-hide-sm">Register</a>
+
+
+
+<button class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
+</div>
+</div>
+</header>
+</div>
+<main id="main" style="padding: 24px 32px 0; display: flex; flex-direction: column; gap: 16px;">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px;">
+<div style="display: grid; gap: 4px; max-width: 760px;">
+<h1>Environmental data for Allegany County, NY</h1>
+<p class="ae-muted">See where pressures such as oil and gas wells are, and how measured stream conditions compare with standards, town by town.</p>
+</div>
+<div class="ae-seg" role="group" aria-label="View"><button aria-pressed="true"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"></path><path d="M9 4v14M15 6v14"></path></svg>Map</button><button aria-pressed="false"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"></rect><path d="M3 10h18M3 15h18M9 4v16"></path></svg>Table</button></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+<aside style="flex: 1 1 340px; max-width: 360px; display: flex; flex-direction: column; gap: 16px;" aria-label="Find a town and choose map layers">
+<div style="position: relative; z-index: 20;"><div class="ae" style="background: transparent;">
+<div class="ae-spot">
+<div class="ae-spot-head"><label class="ae-label" for="spot-q">Find a town or monitoring site</label><span class="ae-caption">Press <kbd class="ae-kbd">/</kbd> to search</span></div>
+<div class="ae-spot-field">
+<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<input id="spot-q" class="ae-input ae-spot-input" role="combobox" aria-expanded="false" aria-controls="spot-list" aria-autocomplete="list" autocomplete="off" value="">
+
+
+</div>
+
+<div class="ae-spot-recent"><span class="ae-caption">Recent:</span><a href="#"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg>Alfred</a><a href="#"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg>Wellsville</a></div>
+
+</div>
+</div></div>
+<section class="ae-panel" style="display: grid; gap: 8px; padding: 20px;">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;"><h2 style="font-size: 18px; line-height: 26px;">Map layers</h2><span class="ae-layer-count" role="status">5 of 6 on</span></div>
+<fieldset class="ae-fieldset ae-layers">
+<legend class="ae-layer-group" style="margin: 0;">Measured conditions</legend>
+<label class="ae-check"><input type="checkbox" class="ae-checkbox" checked><span class="ae-layer-name"><svg viewBox="-8 -8 16 16" aria-hidden="true"><circle class="m-monitor" r="6"></circle></svg>Water-quality sites</span><span class="ae-layer-count">10</span></label>
+<label class="ae-check"><input type="checkbox" class="ae-checkbox" checked><span class="ae-layer-name"><svg viewBox="-8 -8 16 16" aria-hidden="true"><polygon class="m-gage" points="0,-8 7,5 -7,5"></polygon></svg>Stream gages</span><span class="ae-layer-count">2</span></label>
+<label class="ae-check"><input type="checkbox" class="ae-checkbox" checked><span class="ae-layer-name"><svg viewBox="-8 -8 16 16" aria-hidden="true"><circle class="m-gw" r="5.5"></circle><circle class="m-gw-dot" r="2"></circle></svg>Groundwater wells</span><span class="ae-layer-count">1</span></label>
+</fieldset>
+<fieldset class="ae-fieldset ae-layers">
+<legend class="ae-layer-group" style="margin: 0;">Pressures</legend>
+<label class="ae-check"><input type="checkbox" class="ae-checkbox is-focus"><span class="ae-layer-name"><svg viewBox="-8 -8 16 16" aria-hidden="true"><polygon class="m-well" points="0,-6 6,0 0,6 -6,0"></polygon></svg>Oil and gas wells</span><span class="ae-layer-count">hidden</span></label>
+<label class="ae-check"><input type="checkbox" class="ae-checkbox" checked><span class="ae-layer-name"><svg viewBox="-8 -8 16 16" aria-hidden="true"><polygon class="m-spill" points="-7,-5 7,-5 0,7"></polygon></svg>Spills</span><span class="ae-layer-count">63</span></label>
+<label class="ae-check"><input type="checkbox" class="ae-checkbox" checked><span class="ae-layer-name"><svg viewBox="-8 -8 16 16" aria-hidden="true"><rect class="m-remed" x="-6" y="-6" width="12" height="12"></rect></svg>Cleanup sites</span><span class="ae-layer-count">9</span></label>
+</fieldset>
+<a href="#" class="ae-help-link"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"></path></svg>What do pressures and conditions mean?</a>
+</section>
+<div class="ae-disclaimer"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><p>Indicative only: shows proximity and screening comparisons, not cause. <a href="#">Read the methods</a></p></div>
+</aside>
+<section style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 8px;" aria-label="Map">
+<div class="ae" style="background: var(--surface);">
+<div class="ae-map" style="height: 680px;">
+<svg class="ae-map-art" viewBox="0 0 600 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Map of Allegany County towns, monitoring sites. The same features are listed in the Table view.">
+<defs>
+<g id="mk-well"><polygon class="m-well m-ring" points="0,-6 6,0 0,6 -6,0"></polygon></g>
+<g id="mk-monitor"><circle class="m-monitor m-ring" r="6"></circle></g>
+<g id="mk-gage"><polygon class="m-gage m-ring" points="0,-8 7,5 -7,5"></polygon></g>
+<g id="mk-gw"><circle class="m-gw" r="6"></circle><circle class="m-gw-dot" r="2"></circle></g>
+<g id="mk-spill"><polygon class="m-spill m-ring" points="-7,-5 7,-5 0,7"></polygon></g>
+<g id="mk-remed"><rect class="m-remed m-ring" x="-6" y="-6" width="12" height="12"></rect></g>
+</defs>
+<rect class="m-land" x="-600" y="-600" width="1800" height="1840"></rect>
+<g>
+<rect class="m-forest" x="274" y="71" width="51" height="28" rx="14"></rect><rect class="m-forest" x="385" y="157" width="45" height="40" rx="14"></rect><rect class="m-forest" x="389" y="260" width="49" height="36" rx="14"></rect><rect class="m-forest" x="64" y="461" width="41" height="42" rx="14"></rect><rect class="m-forest" x="44" y="570" width="53" height="37" rx="14"></rect><rect class="m-forest" x="378" y="360" width="56" height="38" rx="14"></rect><rect class="m-forest" x="486" y="61" width="53" height="28" rx="14"></rect><rect class="m-forest" x="495" y="506" width="60" height="35" rx="14"></rect><rect class="m-forest" x="64" y="74" width="44" height="26" rx="14"></rect><rect class="m-forest" x="58" y="259" width="50" height="26" rx="14"></rect>
+<ellipse class="m-water" cx="99" cy="365" rx="14" ry="22"></ellipse><ellipse class="m-water" cx="92" cy="180" rx="20" ry="9"></ellipse>
+<polyline class="m-river" points="400,634 410,584 420,483 324,492 301,383 185,282 202,185 186,84 184,34"></polyline>
+<polyline class="m-road-case" points="24,391 194,394 303,393 412,344 520,201 574,191"></polyline><polyline class="m-road-case" points="432,620 430,499 520,382 508,292 514,201"></polyline><polyline class="m-road-case" points="299,488 313,393"></polyline><polyline class="m-road" points="24,391 194,394 303,393 412,344 520,201 574,191"></polyline><polyline class="m-road" points="432,620 430,499 520,382 508,292 514,201"></polyline><polyline class="m-road" points="299,488 313,393"></polyline>
+</g>
+<g>
+<polygon class="m-town" points="24,20 137,20 141,126 24,131"></polygon><polygon class="m-town" points="137,20 242,20 238,114 141,126"></polygon><polygon class="m-town" points="242,20 364,20 349,123 238,114"></polygon><polygon class="m-town" points="364,20 466,20 462,116 349,123"></polygon><polygon class="m-town" points="466,20 574,20 574,121 462,116"></polygon><polygon class="m-town" points="24,131 141,126 131,220 24,211"></polygon><polygon class="m-town" points="141,126 238,114 236,224 131,220"></polygon><polygon class="m-town" points="238,114 349,123 363,212 236,224"></polygon><polygon class="m-town" points="349,123 462,116 471,230 363,212"></polygon><polygon class="m-town" points="462,116 574,121 574,218 471,230"></polygon><polygon class="m-town" points="24,211 131,220 129,313 24,316"></polygon><polygon class="m-town" points="131,220 236,224 244,316 129,313"></polygon><polygon class="m-town" points="236,224 363,212 361,328 244,316"></polygon><polygon class="m-town" points="363,212 471,230 455,331 361,328"></polygon><polygon class="m-town" points="471,230 574,218 574,309 455,331"></polygon><polygon class="m-town" points="24,316 129,313 147,409 24,414"></polygon><polygon class="m-town" points="129,313 244,316 254,417 147,409"></polygon><polygon class="m-town" points="244,316 361,328 353,416 254,417"></polygon><polygon class="m-town" points="361,328 455,331 478,419 353,416"></polygon><polygon class="m-town" points="455,331 574,309 574,431 478,419"></polygon><polygon class="m-town" points="24,414 147,409 137,522 24,511"></polygon><polygon class="m-town" points="147,409 254,417 240,530 137,522"></polygon><polygon class="m-town" points="254,417 353,416 348,509 240,530"></polygon><polygon class="m-town" points="353,416 478,419 475,532 348,509"></polygon><polygon class="m-town" points="478,419 574,431 574,620 466,620"></polygon><polygon class="m-town" points="24,511 137,522 120,620 24,620"></polygon><polygon class="m-town" points="137,522 240,530 247,620 120,620"></polygon><polygon class="m-town" points="240,530 348,509 353,620 247,620"></polygon><polygon class="m-town" points="348,509 475,532 466,620 353,620"></polygon>
+<polygon class="m-county" points="24,20 574,20 574,620 24,620"></polygon>
+<polygon class="is-off" points="353,416 478,419 475,532 348,509"></polygon>
+<polygon class="is-off" points="471,230 574,218 574,309 455,331"></polygon>
+<polygon class="is-off" points="462,116 574,121 574,218 471,230"></polygon>
+<polygon class="is-off" points="254,417 353,416 348,509 240,530"></polygon>
+</g>
+<g>
+<text class="m-label t-mid" x="82" y="52">CENTERVILLE</text><text class="m-label t-mid" x="190" y="48">HUME</text><text class="m-label t-mid" x="298" y="47">GRANGER</text><text class="m-label t-mid" x="410" y="48">GROVE</text><text class="m-label t-mid" x="519" y="47">BURNS</text><text class="m-label t-mid" x="80" y="150">RUSHFORD</text><text class="m-label t-mid" x="186" y="149">CANEADEA</text><text class="m-label t-mid" x="296" y="146">ALLEN</text><text class="m-label t-mid" x="411" y="148">BIRDSALL</text><text class="m-label t-mid" x="520" y="149">ALMOND</text><text class="m-label t-mid" x="77" y="243">NEW HUDSON</text><text class="m-label t-mid" x="185" y="246">BELFAST</text><text class="m-label t-mid" x="301" y="248">ANGELICA</text><text class="m-label t-mid" x="412" y="253">WEST ALMOND</text><text class="m-label t-mid" x="518" y="250">ALFRED</text><text class="m-label t-mid" x="81" y="341">CUBA</text><text class="m-label t-mid" x="194" y="342">FRIENDSHIP</text><text class="m-label t-mid" x="303" y="347">AMITY</text><text class="m-label t-mid" x="412" y="352">WARD</text><text class="m-label t-mid" x="520" y="350">ANDOVER</text><text class="m-label t-mid" x="83" y="442">CLARKSVILLE</text><text class="m-label t-mid" x="194" y="448">WIRT</text><text class="m-label t-mid" x="299" y="446">SCIO</text><text class="m-label t-mid" x="414" y="447">WELLSVILLE</text><text class="m-label t-mid" x="523" y="500">INDEPENDENCE</text><text class="m-label t-mid" x="76" y="546">GENESEE</text><text class="m-label t-mid" x="186" y="551">BOLIVAR</text><text class="m-label t-mid" x="297" y="548">ALMA</text><text class="m-label t-mid" x="410" y="548">WILLING</text>
+</g>
+<g class="is-off">
+<use href="#mk-well" x="219" y="598"></use><use href="#mk-well" x="181" y="567"></use><use href="#mk-well" x="215" y="599"></use><use href="#mk-well" x="183" y="574"></use><use href="#mk-well" x="204" y="571"></use><use href="#mk-well" x="155" y="603"></use><use href="#mk-well" x="175" y="566"></use><use href="#mk-well" x="213" y="565"></use><use href="#mk-well" x="186" y="606"></use><use href="#mk-well" x="186" y="493"></use><use href="#mk-well" x="184" y="497"></use><use href="#mk-well" x="200" y="455"></use><use href="#mk-well" x="205" y="489"></use><use href="#mk-well" x="217" y="468"></use><use href="#mk-well" x="205" y="462"></use><use href="#mk-well" x="306" y="577"></use><use href="#mk-well" x="289" y="584"></use><use href="#mk-well" x="296" y="577"></use><use href="#mk-well" x="293" y="576"></use><use href="#mk-well" x="263" y="565"></use><use href="#mk-well" x="276" y="579"></use><use href="#mk-well" x="303" y="570"></use><use href="#mk-well" x="66" y="561"></use><use href="#mk-well" x="75" y="562"></use><use href="#mk-well" x="70" y="595"></use><use href="#mk-well" x="83" y="558"></use><use href="#mk-well" x="76" y="574"></use><use href="#mk-well" x="67" y="573"></use><use href="#mk-well" x="103" y="457"></use><use href="#mk-well" x="55" y="481"></use><use href="#mk-well" x="73" y="494"></use><use href="#mk-well" x="103" y="444"></use><use href="#mk-well" x="326" y="478"></use><use href="#mk-well" x="275" y="474"></use><use href="#mk-well" x="328" y="491"></use><use href="#mk-well" x="265" y="489"></use><use href="#mk-well" x="328" y="496"></use><use href="#mk-well" x="394" y="562"></use><use href="#mk-well" x="376" y="558"></use><use href="#mk-well" x="418" y="584"></use><use href="#mk-well" x="430" y="577"></use><use href="#mk-well" x="548" y="367"></use><use href="#mk-well" x="539" y="404"></use><use href="#mk-well" x="512" y="401"></use><use href="#mk-well" x="547" y="392"></use><use href="#mk-well" x="510" y="517"></use><use href="#mk-well" x="493" y="544"></use><use href="#mk-well" x="532" y="524"></use><use href="#mk-well" x="225" y="347"></use><use href="#mk-well" x="162" y="359"></use><use href="#mk-well" x="385" y="488"></use><use href="#mk-well" x="401" y="462"></use><use href="#mk-well" x="397" y="451"></use><use href="#mk-well" x="445" y="486"></use><use href="#mk-well" x="303" y="159"></use>
+</g>
+<g class="">
+<use href="#mk-spill" x="415" y="490"></use><use href="#mk-spill" x="78" y="379"></use><use href="#mk-spill" x="156" y="569"></use><use href="#mk-spill" x="284" y="495"></use><use href="#mk-spill" x="172" y="364"></use><use href="#mk-spill" x="535" y="390"></use>
+</g>
+<g class="">
+<use href="#mk-remed" x="440" y="480"></use><use href="#mk-remed" x="75" y="388"></use><use href="#mk-remed" x="502" y="379"></use><use href="#mk-remed" x="493" y="292"></use>
+</g>
+<g class="">
+<use href="#mk-monitor" x="193" y="288"></use><use href="#mk-monitor" x="200" y="193"></use><use href="#mk-monitor" x="61" y="363"></use><use href="#mk-monitor" x="287" y="288"></use><use href="#mk-monitor" x="508" y="302"></use><use href="#mk-monitor" x="496" y="203"></use><use href="#mk-monitor" x="213" y="369"></use><use href="#mk-monitor" x="387" y="495"></use><use href="#mk-monitor" x="325" y="389"></use><use href="#mk-monitor" x="498" y="400"></use>
+<use href="#mk-gage" x="416" y="481"></use><use href="#mk-gage" x="321" y="488"></use>
+<use href="#mk-gw" x="534" y="286"></use>
+</g>
+</svg>
+<div class="ae-map-zoom"><button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button></div>
+
+<div class="ae-map-legend">
+<h3>Legend</h3>
+
+<div class="ae-legend-item"><svg viewBox="-8 -8 16 16" aria-hidden="true"><circle class="m-monitor" r="6"></circle></svg>Water-quality site</div>
+<div class="ae-legend-item"><svg viewBox="-8 -8 16 16" aria-hidden="true"><polygon class="m-gage" points="0,-8 7,5 -7,5"></polygon></svg>Stream gage</div>
+<div class="ae-legend-item"><svg viewBox="-8 -8 16 16" aria-hidden="true"><circle class="m-gw" r="5.5"></circle><circle class="m-gw-dot" r="2"></circle></svg>Groundwater well</div>
+
+
+
+<div class="ae-legend-item"><svg viewBox="-8 -8 16 16" aria-hidden="true"><polygon class="m-spill" points="-7,-5 7,-5 0,7"></polygon></svg>Spill</div>
+
+
+<div class="ae-legend-item"><svg viewBox="-8 -8 16 16" aria-hidden="true"><rect class="m-remed" x="-6" y="-6" width="12" height="12"></rect></svg>Cleanup site</div>
+
+<div class="ae-legend-item"><svg viewBox="0 0 16 16" aria-hidden="true"><line class="m-town" x1="0" y1="8" x2="16" y2="8"></line></svg>Town boundary</div>
+</div>
+
+<div class="ae-map-scale">10 km</div>
+<div class="ae-map-attrib">Leaflet | © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors</div>
+</div>
+</div>
+<p class="ae-caption">Oil and gas wells are hidden. Sources: Census TIGER/Line 2025 (town boundaries) · USGS Water Data · Water Quality Portal · NYS DEC Spill Incidents and Environmental Remediation Sites. Showing validated data only. Last import 2026-10-27. <a href="#">Sources and terms</a></p>
+</section>
+</div>
+</main>
+<div style="margin-top: 48px;"><div class="ae" style="background: var(--surface-alt);">
+<footer class="ae-footer" style="margin-top: 0;">
+<div class="ae-footer-inner">
+<div>
+<h2>About this site</h2>
+<p>Public environmental data for Allegany County, NY, shown by town. Results are screening comparisons, not regulatory determinations, and never show cause.</p>
+<p style="margin-top: 8px;"><a href="#">Methods and disclaimer</a></p>
+</div>
+<div>
+<h2>Data sources</h2>
+<ul>
+<li><a href="#">USGS Water Data</a></li>
+<li><a href="#">Water Quality Portal</a></li>
+<li><a href="#">NYS DEC Oil, Gas &amp; Other Regulated Wells</a></li>
+<li><a href="#">Census TIGER/Line 2025</a></li>
+<li><a href="#">All sources, terms and attribution</a></li>
+</ul>
+</div>
+<div>
+<h2>Help</h2>
+<ul>
+<li><a href="#">Methods</a></li>
+<li><a href="#">Data sources</a></li>
+<li><a href="#">Towns list</a></li>
+</ul>
+</div>
+</div>
+<div class="ae-footer-base">
+<div>
+<span>Map data © OpenStreetMap contributors. Data courtesy of the sources listed; not endorsed by them.</span>
+<span>CISY 8503 course project, Alfred State College · <span class="ae-sample-label">Sample data — not real measurements</span></span>
+</div>
+</div>
+</footer>
+</div></div>
+</div>
+</body>
+</html>
