@@ -42,6 +42,9 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'django.contrib.gis',
+    'django.contrib.postgres',
+    'core',
 ]
 
 MIDDLEWARE = [
@@ -81,7 +84,7 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # envdb_migrator: `python manage.py migrate --database=migrator`.
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql',
+        'ENGINE': 'django.contrib.gis.db.backends.postgis',
         'NAME': os.environ['POSTGRES_DB'],
         'USER': 'envdb_web',
         'PASSWORD': os.environ['ENVDB_WEB_PASSWORD'],
@@ -89,12 +92,14 @@ DATABASES = {
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     },
     'migrator': {
-        'ENGINE': 'django.db.backends.postgresql',
+        'ENGINE': 'django.contrib.gis.db.backends.postgis',
         'NAME': os.environ['POSTGRES_DB'],
         'USER': 'envdb_migrator',
         'PASSWORD': os.environ['ENVDB_MIGRATOR_PASSWORD'],
         'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+        # Everything a migration creates is owned by the NOLOGIN envdb_owner (D41).
+        'OPTIONS': {'options': '-c role=envdb_owner'},
     },
 }
 
@@ -144,3 +149,6 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+# Tests run inside rolled-back transactions on the existing database (no role can CREATEDB).
+TEST_RUNNER = 'config.test_runner.ExistingDatabaseRunner'
