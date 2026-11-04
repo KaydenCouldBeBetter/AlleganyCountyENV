@@ -1,6 +1,6 @@
 # Allegany Env UI: handoff package
 
-High-fidelity UI mockups for the **Allegany County Environmental Data System** (CISY 8503, Kayden Streiff), exported from Claude Design on 2026-11-02. These are the visual reference for building the Django 5.2 templates. Every number, count, limit and date in them is **sample data**.
+High-fidelity UI mockups for the **Allegany County Environmental Data System** (CISY 8503, Kayden Streiff), exported from Claude Design on 2026-11-02. These are the visual reference for building the Django 6.1 templates. Every number, count, limit and date in them is **sample data**.
 
 **Start here:** open `index.html` in a browser. It lists every screen by ID, links each desktop page and phone state (phone states open in a 390 px frame via `phone.html`), and shows the developer notes for each screen.
 

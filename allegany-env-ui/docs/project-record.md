@@ -1,6 +1,6 @@
 # Project Record — Allegany County Environmental Data System
 
-*As of Mon Nov 2, 2026. Source of truth for status and decisions; details live in requirements.md and design.md.*
+*As of Wed Nov 4, 2026. Source of truth for status and decisions; details live in requirements.md and design.md.*
 
 ## Project
 - **Course:** CISY 8503 Applied Database Management, Alfred State College — Prof. Evan Enke
@@ -16,18 +16,19 @@
 | 2 Requirements gathering | Approved |
 | 3 Analysis & specification, Needs Assessment, approval packet | Approved |
 | 4 Design | Complete; awaiting Enke's approval + 3 security quiz answers. High-fidelity mockups done in Claude Design (Nov 2): design system "Allegany Env — Civic" + three canvases (Public & Account, Analyst, Staff), all 46 screens at 1440 and 390 with their states; index in screen-index.md. Kayden accepted the mockups as the starting point for the build (Nov 2). |
-| 5–9 | Not started (5 Implementation, 6 Testing, 7 Deployment, 8 Security & recovery plan, 9 Demo & submission) |
+| 5 Implementation | In progress (Nov 4). Done and tested (113 tests): PostgreSQL/PostGIS container with roles and schemas, 22 models + migrations, database security layer (RLS, audit log, triggers, identity middleware; `docs/security.md`), reference seed (TIGER and USGS sources, streamflow parameter), `add_locality` (Allegany County + 29 towns loaded), separate test database. Not started: observation importers, analysis views, pages, accounts, staff admin restyle. Details: `docs/session-3-progress.md`, `docs/session-4-progress.md` |
+| 6–9 | Not started (6 Testing, 7 Deployment, 8 Security & recovery plan, 9 Demo & submission) |
 
-**Budget:** ~13 of 40 hours used. Phase 5 has ~15.5 hours. No due date (two-hand-ins-per-week rule still applies; this lab can't be submitted before the week of Nov 9).
+**Budget:** ~13 of 40 hours used as of Nov 2 (not updated since; Phase 5 had ~15.5 hours). No due date (two-hand-ins-per-week rule still applies; this lab can't be submitted before the week of Nov 9).
 
 ## Stack
-PostgreSQL 18 + PostGIS (DBMS approved by Enke; PostGIS and hand-written SQL accepted) · Django 5.2 LTS (server-rendered templates; Django admin site restyled for Stewards/Admins) · Leaflet maps · Chart.js charts · Caddy (provisional, confirmed in Phase 7) · Gunicorn · Docker Compose · hosted on Kayden's own hardware (Oracle Always Free VM fallback). All open source.
+PostgreSQL 18 + PostGIS (DBMS approved by Enke; PostGIS and hand-written SQL accepted) · Django 6.1.2 (server-rendered templates; Django admin site restyled for Stewards/Admins) · Leaflet maps · Chart.js charts · Caddy (provisional, confirmed in Phase 7) · Gunicorn · Docker Compose · hosted on Kayden's own hardware (Oracle Always Free VM fallback). All open source.
 
 ## Decisions
 | # | Decision |
 |---|---|
 | D1 | Locality modeled as data; Allegany County first |
-| D2/D7 | PostgreSQL 18 + PostGIS; Django 5.2 LTS, Leaflet, Docker Compose — DBMS approved by Enke |
+| D2/D7 | PostgreSQL 18 + PostGIS; Django 6.1.2 (originally written as 5.2 LTS; the project skeleton was built on 6.1.2 and kept, Nov 4), Leaflet, Docker Compose — DBMS approved by Enke |
 | D8 | Own hardware; Oracle Always Free VM fallback |
 | D9 | Analysis logic in SQL views/functions; Django reads them |
 | D10/D29 | Build a full vertical slice first; Should items only after Musts work end to end |
@@ -66,8 +67,11 @@ PostgreSQL 18 + PostGIS (DBMS approved by Enke; PostGIS and hand-written SQL acc
 | D44 | Town/site search = "Spotlight search" (chosen Nov 2 from four options): large search field with "/" shortcut; dropdown of rich result rows grouped Towns / Monitoring sites (icon tile, matched letters bold + underlined, counts caption, status badge); active row = accent tint + 3 px inset focus outline; full-screen sheet on phone. Used everywhere a town or site is found or picked. Spec: design system component "Spotlight" |
 | D45 | Town and site lists (home Table view, Towns page, site lists) use the "rich table" styled like Spotlight rows, with a Spotlight filter field above. Spec: design system DataTable, rich variant |
 | D46 | "Include provisional data" starts Off on every visit; the choice lasts only for the current page/URL (?provisional=1) and is never saved per user |
+| D47 | A town is a TIGER county subdivision with `FUNCSTAT = 'A'` (active government): towns and cities, not reservations or fictitious areas. In Allegany County this excludes Oil Springs (1.5 km² reservation carved out of Cuba), so the town map has a small hole and a site placed there is refused as "outside every town". The county outline is the union of its towns. Loaded by `manage.py add_locality` |
+| D48 | Tests run only in a separate database `<POSTGRES_DB>_test`, never in the working database: they assert exact row counts and write fixtures, which cannot share a database with real data. The test runner refuses to start on any non-`_test` database and migrates the test database on every run. No role has CREATEDB (NFR S5), so the superuser creates it (`db/init`, or `db/bootstrap/test-database.sh` for an existing volume) |
 
 ## Open items
+- Check the USGS terms URL/wording and the 0 to 100,000 ft³/s plausible range in migration `0010_seed_streamflow_reference` (written from memory / a judgment call; both appear publicly).
 - Phase 4 approval + quiz answers (owner without FORCE; why backup role needs BYPASSRLS; views without security_invoker).
 - Request AQS Data Mart key and NCEI CDO token (Should items only).
 - Import-time checks: AQS monitor in county? Alfred GHCN station ID? County well count? Any TRI facilities?

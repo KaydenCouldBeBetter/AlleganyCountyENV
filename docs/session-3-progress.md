@@ -1,6 +1,6 @@
 # Session 3 progress: security
 
-**Status:** layers 1–5 implemented and tested (99 tests pass: `manage.py test tests core`); `docs/security.md` written. **Not done:** fresh-volume run (`docker compose down -v` → up → migrate → test) because the session shell has no Docker access; user to run it.
+**Status:** layers 1–5 implemented and tested (99 tests pass: `manage.py test tests core`); `docs/security.md` written. The fresh-volume run (`docker compose down -v` → up → migrate → test) was not possible in that session (no Docker access); **done Nov 4, 2026** (see `docs/session-4-progress.md`).
 
 ## Decisions made (all approved at the checkpoint unless noted)
 - `envdb_definer` NOLOGIN, NOBYPASSRLS owns DEFINER functions; narrow policies.

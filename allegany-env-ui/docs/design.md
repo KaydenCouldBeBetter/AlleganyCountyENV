@@ -64,7 +64,7 @@ locality · data_source · unit · parameter · water_class · standard · site_
 flowchart LR
   U[Browser: Leaflet + Chart.js] -->|HTTPS 443| C[Caddy: TLS, static]
   C --> G[Gunicorn]
-  G --> D[Django 5.2: templates, admin site, middleware]
+  G --> D[Django 6.1: templates, admin site, middleware]
   D -->|envdb_web, sets app.user_id per request| P[(PostgreSQL 18 + PostGIS: RLS, triggers, analysis views)]
   I[Import management commands] -->|envdb_import| P
   S[USGS, WQP, DEC, TIGER] --> I
