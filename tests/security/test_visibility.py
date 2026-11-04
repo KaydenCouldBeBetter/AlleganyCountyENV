@@ -43,7 +43,8 @@ class ObservationReadTests(SecurityTestCase):
         for who in EXPECTED:
             with self.subTest(user=who):
                 self.assertEqual(self.scalar(who, 'SELECT count(*) FROM core_site'), 2)
-                self.assertEqual(self.scalar(who, 'SELECT count(*) FROM core_locality'), 4)
+                # Only the fixture's own localities (FIPS 99001...); real towns may be loaded in this database.
+                self.assertEqual(self.scalar(who, 'SELECT count(*) FROM core_locality WHERE fips LIKE %s', ['99001%']), 4)
                 self.assertGreaterEqual(self.scalar(who, 'SELECT count(*) FROM core_sitetype'), 6)
 
 

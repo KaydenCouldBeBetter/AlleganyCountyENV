@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -117,6 +118,14 @@ if os.environ.get('POSTGRES_PASSWORD'):
         'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
     }
+
+# `manage.py test` runs against ${POSTGRES_DB}_test, never the working database: the tests assert exact
+# row counts and write fixtures, which cannot share a database with real data. Created by
+# db/init/01-roles-schemas.sh on a fresh volume and db/bootstrap/test-database.sh on an existing one.
+# config/test_runner.py refuses to run if any alias still points somewhere else.
+if sys.argv[1:2] == ['test']:
+    for _db in DATABASES.values():
+        _db['NAME'] = f"{os.environ['POSTGRES_DB']}_test"
 
 
 # Password validation

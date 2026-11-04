@@ -72,11 +72,14 @@ Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) 
 
 ## 7. Running the tests
 ```
-# dev DB up, migrated as the migrator, .env present (it provides the Postgres superuser password the tests use for SET ROLE)
-.venv/bin/python manage.py migrate --database=migrator
+# db container up, .env present (it provides the Postgres superuser password the tests use for SET ROLE)
 .venv/bin/python manage.py test tests core
 ```
-No test database is created (no role has CREATEDB); every test rolls back. Existing volume: run `db/bootstrap/definer-role.sql` once first.
+Tests run in a separate database, `<POSTGRES_DB>_test` (`envdb_test`), never in the working database, so they can assert exact row counts while real data (towns, sites, observations) sits in `envdb`. No role has CREATEDB (NFR S5), so Django cannot create a throwaway database; the standing test database is created by the Postgres superuser instead:
+- **Fresh volume:** `db/init/01-roles-schemas.sh` creates it, running `db/init/sql/database.sql` against both databases.
+- **Existing volume:** run once, `bash db/bootstrap/test-database.sh` (also run `db/bootstrap/definer-role.sql` first if the volume predates it).
+
+`manage.py test` switches every database alias to the test database (`config/settings.py`), migrates it automatically (`config/test_runner.py`; a no-op when current, so each run also proves the migrations build from nothing), and refuses to start if any alias still points at a non-`_test` database. Every test rolls back, so the test database stays empty between runs apart from migration seed data. Run `manage.py migrate --database=migrator` for the working database as usual; tests do not do that.
 
 ## 8. Demo snippets (run as the superuser in psql, inside `BEGIN; … ROLLBACK;`)
 ```sql
