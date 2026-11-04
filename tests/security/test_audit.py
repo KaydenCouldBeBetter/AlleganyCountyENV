@@ -43,7 +43,7 @@ class AuditTests(SecurityTestCase):
         self.assertEqual(len(self.rows('core_observation', 'UPDATE')), before)
 
     def test_reference_and_user_tables_are_audited(self):
-        self.q('kayden', "UPDATE core_parameter SET plausible_max = 30")
+        self.q('kayden', "UPDATE core_parameter SET plausible_max = 30 WHERE id = %s", [self.param])
         self.assertEqual(len(self.rows('core_parameter', 'UPDATE')), 1)
         self.q('kayden', "INSERT INTO auth_user_groups (user_id, group_id) VALUES (%s,%s)", [self.jordan, self.groups['Steward']])
         self.assertEqual(self.rows('auth_user_groups', 'INSERT')[-1][1], self.kayden)

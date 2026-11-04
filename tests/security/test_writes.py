@@ -181,8 +181,8 @@ class ReferenceTableTests(SecurityTestCase):
                     self.q(who, sql.replace("'x'", "'y'").replace("'zz'", "'zy'").replace("'ZZ'", "'ZY'").replace("'s2'", "'s3'"))
 
     def test_steward_cannot_edit_standards_or_parameters(self):
-        self.assertEqual(self.q('sam', "UPDATE core_parameter SET plausible_max = 1000"), 0)
-        self.assertEqual(self.q('kayden', "UPDATE core_parameter SET plausible_max = 30"), 1)
+        self.assertEqual(self.q('sam', "UPDATE core_parameter SET plausible_max = 1000 WHERE id = %s", [self.param]), 0)
+        self.assertEqual(self.q('kayden', "UPDATE core_parameter SET plausible_max = 30 WHERE id = %s", [self.param]), 1)
 
     def test_localities_writable_only_by_admin(self):
         self.assertEqual(self.q('casey', "UPDATE core_locality SET name = 'x'"), 0)
