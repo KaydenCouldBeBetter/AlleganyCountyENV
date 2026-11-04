@@ -136,11 +136,11 @@ class SiteTests(SecurityTestCase):
         self.assertEqual(self.scalar('kayden', 'SELECT locality_id FROM core_site WHERE id = %s', [self.almond_site]), self.almond)
 
     def test_steward_creates_site_in_own_town(self):
-        self.assertEqual(self.new_site('sam', -77.95, 42.3, 'N1'), self.alfred)
+        self.assertEqual(self.new_site('sam', -107.95, 42.3, 'N1'), self.alfred)
 
     def test_steward_refused_in_other_town_after_trigger_sets_locality(self):
         with self.assertDbError('42501', 'row-level security'):
-            self.new_site('sam', -77.85, 42.3, 'N2')
+            self.new_site('sam', -107.85, 42.3, 'N2')
 
     def test_site_outside_every_town_is_refused_with_clear_message(self):
         with self.assertDbError('23514', 'outside every town'):
@@ -150,10 +150,10 @@ class SiteTests(SecurityTestCase):
         """A caller-supplied locality_id is overwritten, so a Steward cannot smuggle a site into their town."""
         with self.assertDbError('42501', 'row-level security'):
             self.q('sam', "INSERT INTO core_site (name, site_type_id, data_source_id, source_site_id, water_class_citation, location, locality_id) "
-                          "VALUES ('x','stream_gage',%s,'N4','',ST_SetSRID(ST_MakePoint(-77.85,42.3),4326),%s)", [self.source, self.alfred])
+                          "VALUES ('x','stream_gage',%s,'N4','',ST_SetSRID(ST_MakePoint(-107.85,42.3),4326),%s)", [self.source, self.alfred])
 
     def test_moving_a_site_recomputes_locality(self):
-        self.q('kayden', "UPDATE core_site SET location = ST_SetSRID(ST_MakePoint(-77.75,42.3),4326) WHERE id = %s", [self.alfred_site])
+        self.q('kayden', "UPDATE core_site SET location = ST_SetSRID(ST_MakePoint(-107.75,42.3),4326) WHERE id = %s", [self.alfred_site])
         self.assertEqual(self.scalar('kayden', 'SELECT locality_id FROM core_site WHERE id = %s', [self.alfred_site]), self.wellsville)
 
     def test_steward_cannot_edit_site_in_other_town(self):
@@ -163,7 +163,7 @@ class SiteTests(SecurityTestCase):
         for who in ('jordan', 'public'):
             self.assertEqual(self.q(who, "UPDATE core_site SET name = 'x'"), 0, who)
             with self.assertDbError('42501'):
-                self.new_site(who, -77.95, 42.3, 'N5')
+                self.new_site(who, -107.95, 42.3, 'N5')
 
 
 class ReferenceTableTests(SecurityTestCase):

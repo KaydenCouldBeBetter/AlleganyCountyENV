@@ -29,11 +29,12 @@ class SecurityTestCase(TestCase):
             cur.execute(sql, params or [])
             return cur.fetchone()[0]
 
-        # Allegany County (FIPS 36003) with three adjacent test towns; real TIGER boundaries come in session 4.
-        cls.county = one(f"INSERT INTO core_locality (name, level, fips, boundary) VALUES ('Allegany County','county','36003',{square(-78.0, 42.0, -77.7, 42.5)}) RETURNING id")
+        # A made-up county (FIPS 99001; state 99 does not exist) with three adjacent test towns. It sits far
+        # from Allegany so these tests keep working after the real TIGER towns are loaded into the same database.
+        cls.county = one(f"INSERT INTO core_locality (name, level, fips, boundary) VALUES ('Test County','county','99001',{square(-108.0, 42.0, -107.7, 42.5)}) RETURNING id")
         towns = {}
-        for name, fips, x0, x1 in [('Alfred', '3600301000', -78.0, -77.9), ('Almond', '3600302000', -77.9, -77.8),
-                                    ('Wellsville', '3600303000', -77.8, -77.7)]:
+        for name, fips, x0, x1 in [('Alfred', '9900101000', -108.0, -107.9), ('Almond', '9900102000', -107.9, -107.8),
+                                    ('Wellsville', '9900103000', -107.8, -107.7)]:
             towns[name] = one("INSERT INTO core_locality (name, level, fips, parent_id, boundary) "
                               f"VALUES (%s,'town',%s,%s,{square(x0, 42.0, x1, 42.5)}) RETURNING id", [name, fips, cls.county])
         cls.alfred, cls.almond, cls.wellsville = towns['Alfred'], towns['Almond'], towns['Wellsville']
@@ -63,8 +64,8 @@ class SecurityTestCase(TestCase):
         cls.source = one("INSERT INTO core_datasource (name, attribution, home_url, terms, terms_url) VALUES ('Test source','Test','','','') RETURNING id")
         unit = one("INSERT INTO core_unit (name, symbol) VALUES ('milligrams per liter','mg/L') RETURNING id")
         cls.param = one("INSERT INTO core_parameter (code,name,canonical_unit_id,plausible_min,plausible_max) VALUES ('DO','Dissolved oxygen',%s,0,25) RETURNING id", [unit])
-        cls.alfred_site = cls.insert_site(cur, 'Alfred gage', 'A1', -77.95, 42.25)
-        cls.almond_site = cls.insert_site(cur, 'Almond gage', 'B1', -77.85, 42.25)
+        cls.alfred_site = cls.insert_site(cur, 'Alfred gage', 'A1', -107.95, 42.25)
+        cls.almond_site = cls.insert_site(cur, 'Almond gage', 'B1', -107.85, 42.25)
 
         cls.obs = {}
         for town, site in [('alfred', cls.alfred_site), ('almond', cls.almond_site)]:
