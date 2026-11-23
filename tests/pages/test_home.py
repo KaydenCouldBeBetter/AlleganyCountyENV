@@ -21,10 +21,13 @@ def toggle(html):
 
 
 def table_rows(html):
-    """[(town name, link, monitoring count, [pressure counts])] from the town table."""
+    """[(town name, link, monitoring count, [pressure counts])] for the visible rows of the town table
+    (rows a filter drops are sent with `hidden`, so the live filter can bring them back)."""
     body = re.search(r'<tbody>(.*?)</tbody>', html, re.S).group(1)
     rows = []
-    for tr in re.findall(r'<tr[^>]*>(.*?)</tr>', body, re.S):
+    for attrs, tr in re.findall(r'<tr([^>]*)>(.*?)</tr>', body, re.S):
+        if ' hidden' in attrs:
+            continue
         link, name = re.search(r'<a href="([^"]+)">([^<]+)</a>', tr).groups()
         nums = [int(n) for n in re.findall(r'<td class="ae-num">(\d+)</td>', tr)]
         rows.append((name, link, nums[0], nums[1:]))
@@ -105,6 +108,9 @@ class HomeTableTests(PageTestCase):
         self.assertEqual([r[0] for r in table_rows(html)], ['Wellsville'])
         self.assertIn('>1 of 3 towns match “wells” · sorted by name<', html)
         self.assertIn('<div class="ae-spot-none" id="town-table-none" hidden>', html)
+        # Every row is still sent, the dropped ones hidden, so clearing the live filter can show them again.
+        self.assertEqual(html.count('<tr data-search='), 3)
+        self.assertEqual(len(re.findall(r'<tr data-search="[^"]*" hidden>', html)), 2)
         # 'gage' is in no town name, but in both sites' names: their towns stay.
         self.assertEqual([r[0] for r in table_rows(self.html('/?view=table&q=gage'))], ['Alfred', 'Almond'])
 

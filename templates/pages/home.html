@@ -26,7 +26,7 @@ equivalent list of towns and works without JS. Only site types with data get a l
   {% if view == 'map' %}
   <div class="site-map-layout">
     <aside class="site-map-panel" aria-label="Choose map layers">
-      {# Spotlight search ("Find a town or monitoring site") goes here (step 12). #}
+      {% include "includes/spotlight.html" with mode="search" %}
       <section class="ae-panel">
         <h2 class="site-panel-title">Map layers</h2>
         {% for title, layers in layer_groups %}

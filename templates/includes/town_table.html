@@ -1,9 +1,10 @@
 {% comment %}Rich table of towns (DataTable rich variant, D45): the P-01 table view, reused by P-02 Towns list.
-Context: county, q, town_total, town_rows [{town, monitoring, pressures, search_text}], pressure_layers (one
+Context: county, q, town_total, town_shown, town_rows [{town, monitoring, pressures, shown, search_text}], pressure_layers (one
 column each), monitoring_note, clear_url, footer_sources. Still to come: Latest status column (P-03), sort and CSV (P-02).{% endcomment %}
 <section class="site-table-section" aria-labelledby="town-table-meta">
   <div class="ae-table-tools">
-    <span id="town-table-meta" class="ae-caption" role="status">{% if q %}{{ town_rows|length }} of {{ town_total }} towns match “{{ q }}”{% else %}{{ town_total }} towns{% endif %} · sorted by name</span>
+    {% include "includes/spotlight.html" with mode="filter" %}
+    <span id="town-table-meta" class="ae-caption" role="status" data-total="{{ town_total }}">{% if q %}{{ town_shown }} of {{ town_total }} towns match “{{ q }}”{% else %}{{ town_total }} towns{% endif %} · sorted by name</span>
   </div>
   <div class="ae-table-wrap">
     <table class="ae-table ae-table--rich">
@@ -17,7 +18,7 @@ column each), monitoring_note, clear_url, footer_sources. Still to come: Latest 
       </thead>
       <tbody>
         {% for row in town_rows %}
-        <tr data-search="{{ row.search_text }}">
+        <tr data-search="{{ row.search_text }}"{% if not row.shown %} hidden{% endif %}>
           <td>
             <div class="ae-cell-main">
               <span class="ae-spot-ico"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg></span>
@@ -34,7 +35,7 @@ column each), monitoring_note, clear_url, footer_sources. Still to come: Latest 
       </tbody>
     </table>
   </div>
-  <div class="ae-spot-none" id="town-table-none"{% if town_rows %} hidden{% endif %}>
+  <div class="ae-spot-none" id="town-table-none"{% if town_shown %} hidden{% endif %}>
     <p>No town or site matches “<span data-none-query>{{ q }}</span>”. Check the spelling, or <a href="{{ clear_url }}">browse all {{ town_total }} towns</a>.</p>
   </div>
   <p class="ae-caption">{% if monitoring_note %}Monitoring sites count {{ monitoring_note }}. {% endif %}Sources: {% for source in footer_sources %}{{ source.name }}{% if not forloop.last %} · {% endif %}{% endfor %}. Validated data only.</p>

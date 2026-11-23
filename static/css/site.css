@@ -40,7 +40,7 @@ body { margin: 0; }
 .site-map.leaflet-container a.ae-btn--secondary:hover { color: var(--accent-hover); }
 
 .site-town { stroke: var(--map-boundary); stroke-width: 1.5px; stroke-dasharray: 6 4; fill: var(--accent); fill-opacity: 0; }
-.site-town.is-hover, .site-town.is-selected, .site-town:focus-visible { stroke: var(--accent); stroke-width: 3px; stroke-dasharray: none; outline: none; }
+.site-town.is-hover, .site-town.is-selected, .site-town.is-spot, .site-town:focus-visible { stroke: var(--accent); stroke-width: 3px; stroke-dasharray: none; outline: none; }
 
 .site-marker { background: none; border: 0; }
 /* 20 px with a surface-colored halo so markers read over busy OSM tiles (forest, roads, place labels).
@@ -68,6 +68,12 @@ body { margin: 0; }
 /* Rich table of towns (templates/includes/town_table.html): tools, table and note 8 px apart, as in the mockup. */
 .site-table-section { display: flex; flex-direction: column; gap: var(--space-2); }
 .ae-spot-none[hidden] { display: none; }  /* bundle.css gives it display: grid, which beats [hidden] */
+
+/* Spotlight (templates/includes/spotlight.html, static/js/spotlight.js). */
+.ae-spot-clear[hidden] { display: none; }  /* .ae-icon-btn is display: inline-grid */
+.ae-spot-input::-webkit-search-cancel-button { appearance: none; }  /* our own clear button replaces Chrome's */
+.ae-spot-foot .ae-small { font-weight: 600; }  /* "All towns" link, as in the mockup */
+.ae-spot-ico > svg:not(.ae-icon) { width: 18px; height: 18px; }  /* site markers in results (bundle: svg.mk) */
 
 /* Long text pages with an "On this page" list beside the article (G-11 Methods). Wraps above it on phones. */
 .site-toc-layout { display: flex; flex-wrap: wrap; gap: var(--space-7); align-items: flex-start; }

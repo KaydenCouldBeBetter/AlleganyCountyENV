@@ -1,4 +1,5 @@
-"""Spotlight search (web/search.py)."""
+"""Spotlight search (web/search.py, templates/includes/spotlight.html)."""
+import re
 from unittest import mock
 
 from django.db import connections
@@ -101,3 +102,53 @@ class SearchTests(PageTestCase):
         self.assertEqual(towns_matching(county, 'wells'), {'9900103000'})
         self.assertEqual(towns_matching(county, 'gage'), {'9900101000', '9900102000'})  # via their sites
         self.assertEqual(towns_matching(county, 'zzz'), set())
+
+
+def spot_form(html):
+    """(opening <form> tag, its hidden inputs as {name: value}, the q input tag) of the page's Spotlight."""
+    form = re.search(r'<form class="ae-spot".*?</form>', html, re.S).group(0)
+    hidden = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)">', form))
+    return re.search(r'<form[^>]*>', form, re.S).group(0), hidden, re.search(r'<input id="spot-q"[^>]*>', form, re.S).group(0)
+
+
+class SpotlightFormTests(PageTestCase):
+    """Without JavaScript the Spotlight is a plain GET form; these check where it goes and what it keeps."""
+
+    def html(self, path, status=200):
+        r = self.get(path)
+        self.assertEqual(r.status_code, status)
+        return r.content.decode()
+
+    def test_home_map_search_goes_to_the_towns_list(self):
+        form, hidden, field = spot_form(self.html('/'))
+        self.assertIn('data-spotlight="search"', form)
+        self.assertIn('action="/towns/"', form)
+        self.assertIn('data-search-url="/search/"', form)
+        self.assertEqual(hidden, {})
+        self.assertIn('role="combobox"', field)
+        self.assertIn('aria-controls="spot-list"', field)
+
+    def test_home_table_filter_stays_on_the_table_and_keeps_layers(self):
+        html = self.html('/?view=table&layers=stream_gage&q=al')
+        form, hidden, field = spot_form(html)
+        self.assertIn('data-spotlight="filter"', form)
+        self.assertIn('action=""', form)  # same page
+        self.assertEqual(hidden, {'view': 'table', 'layers': 'stream_gage'})
+        self.assertIn('value="al"', field)
+        self.assertNotIn('role="combobox"', field)
+        self.assertRegex(html, r'<button type="button" class="ae-icon-btn ae-spot-clear" aria-label="Clear search">')  # shown
+
+    def test_towns_list_filter(self):
+        form, hidden, field = spot_form(self.html('/towns/'))
+        self.assertIn('data-spotlight="filter"', form)
+        self.assertEqual(hidden, {})
+        self.assertIn('value=""', field)
+
+    def test_404_page_offers_the_search(self):
+        form, _, _ = spot_form(self.html('/no-such-page/', status=404))
+        self.assertIn('data-spotlight="search"', form)
+
+    def test_one_spotlight_per_page(self):
+        for path in ('/', '/?view=table', '/towns/', '/methods/', '/towns/9900101000/'):
+            with self.subTest(path=path):
+                self.assertLessEqual(self.html(path).count('id="spot-q"'), 1)

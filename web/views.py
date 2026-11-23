@@ -61,18 +61,23 @@ def _town_table(county, props, layers, q):
     pressures = [l for l in layers if l['group'] == 'pressure']  # one column each, in panel order
     towns = list(county.children.filter(level='town').order_by('name'))
     keep = towns_matching(county, q)
+    rows = [{
+        'town': town,
+        'monitoring': sum(per_town[(town.fips, l['code'])] for l in monitoring),
+        'pressures': [per_town[(town.fips, l['code'])] for l in pressures],
+        # Every row is sent; rows the filter drops are hidden, so the live filter (static/js/spotlight.js)
+        # can bring them back. search_text is what both filters match: the town's name and its monitoring
+        # sites' names, one per line so a query never matches across two names.
+        'shown': keep is None or town.fips in keep,
+        'search_text': '\n'.join([town.name, *site_names.get(town.fips, [])]),
+    } for town in towns]
     return {
         'q': q.strip(),
         'town_total': len(towns),
+        'town_shown': sum(r['shown'] for r in rows),
         'pressure_layers': pressures,
         'monitoring_note': join_words(l['label'].lower() for l in monitoring),
-        'town_rows': [{
-            'town': town,
-            'monitoring': sum(per_town[(town.fips, l['code'])] for l in monitoring),
-            'pressures': [per_town[(town.fips, l['code'])] for l in pressures],
-            # What the live filter matches (static/js/spotlight.js), the same text the server filter uses.
-            'search_text': ' '.join([town.name, *site_names.get(town.fips, [])]),
-        } for town in towns if keep is None or town.fips in keep],
+        'town_rows': rows,
     }
 
 
@@ -103,6 +108,7 @@ def home(request):
     else:
         context.update(_town_table(county, props, layers, request.GET.get('q', '')[:MAX_QUERY]))
         context['clear_url'] = _without(request, 'q')
+        context['spot_hidden'] = [(k, v) for k, v in request.GET.items() if k != 'q']  # keep view=table, layers
     return render(request, 'pages/home.html', context)
 
 
@@ -118,6 +124,7 @@ def town_list(request):
     county = _home_county()
     props = [f['properties'] for f in map_sites(county)['features']]
     context = {'county': county, 'clear_url': _without(request, 'q'),
+               'spot_hidden': [(k, v) for k, v in request.GET.items() if k != 'q'],
                **_town_table(county, props, _layers(props, None), request.GET.get('q', '')[:MAX_QUERY])}
     return render(request, 'towns/list.html', context)
 

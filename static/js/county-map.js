@@ -113,6 +113,19 @@
     },
   }).addTo(map);
 
+  // Spotlight (spotlight.js) highlights a town, or a site's town, before it is opened: outline it here.
+  const townByFips = {};
+  townLayer.eachLayer((layer) => { townByFips[layer.feature.properties.fips] = layer; });
+  let spotTown = null;
+  document.addEventListener('spotlight:highlight', (e) => {
+    if (spotTown && spotTown.getElement()) spotTown.getElement().classList.remove('is-spot');
+    spotTown = townByFips[e.detail.fips] || null;
+    if (spotTown && spotTown.getElement()) {
+      spotTown.getElement().classList.add('is-spot');
+      spotTown.bringToFront();
+    }
+  });
+
   // --- sites, one layer group per site type ----------------------------------------------------------------
   function sitePopup(props, layer) {
     return h('div', { class: 'site-popup' }, h('h3', {}, props.name),
