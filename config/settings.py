@@ -104,6 +104,16 @@ DATABASES = {
         # Everything a migration creates is owned by the NOLOGIN envdb_owner (D41).
         'OPTIONS': {'options': '-c role=envdb_owner'},
     },
+    # Importer commands (e.g. the USGS streamflow importer) connect as envdb_import, the only
+    # role allowed to write observations. Use it with `.using('import')` / `transaction.atomic(using='import')`.
+    'import': {
+        'ENGINE': 'django.contrib.gis.db.backends.postgis',
+        'NAME': os.environ['POSTGRES_DB'],
+        'USER': 'envdb_import',
+        'PASSWORD': os.environ['ENVDB_IMPORT_PASSWORD'],
+        'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
+        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
+    },
 }
 
 # Test-only: the security tests log in as the Postgres superuser and SET ROLE to
