@@ -179,7 +179,7 @@ class RerunTests(UsgsLoaderTestCase):
         self.assertEqual((o.value, self.flags(o), result.updated), (Decimal('470'), {'A', 'R'}, 1))
 
     def test_rows_a_person_reviewed_are_skipped_and_reported(self):
-        """D49: human review wins, even when USGS later reports a different number."""
+        """D54: human review wins, even when USGS later reports a different number."""
         for status, reason in [('validated', ''), ('rejected', 'stuck sensor')]:
             with self.subTest(status=status):
                 day = date(2026, 11, 17) if status == 'validated' else date(2026, 11, 18)
@@ -246,7 +246,7 @@ class BadDataTests(UsgsLoaderTestCase):
         self.assertTrue(all(line.startswith('Warning: ') for line in message.splitlines()))
 
     def test_unknown_qualifier_is_dropped_with_a_warning(self):
-        """D52: the value still loads; the run succeeds and names the word."""
+        """D57: the value still loads; the run succeeds and names the word."""
         day = date(2026, 11, 1)
         run, result = self.run_import(FakeClient([GAUGE], [dv(GAUGE, day, '45', quals=['ESTIMATED', 'BACKWATER'])]))
         self.assertEqual(self.flags(self.obs(GAUGE, day)), {'A', 'e'})
@@ -255,7 +255,7 @@ class BadDataTests(UsgsLoaderTestCase):
         self.assertIn('Unknown USGS qualifier(s) BACKWATER', run.error_message)
 
     def test_sites_outside_every_town_or_of_unknown_type_are_skipped(self):
-        """D55: reported, not fatal; the trigger never sees them."""
+        """D60: reported, not fatal; the trigger never sees them."""
         outside = Series(**{**GAUGE.__dict__, 'site_id': 'USGS-03', 'lon': -107.0})
         spring = Series(**{**GAUGE.__dict__, 'site_id': 'USGS-04', 'site_type_code': 'SP'})
         _, result = self.run_import(FakeClient([outside, spring, WELL], [dv(WELL, date(2026, 11, 20), '3.0')]))
@@ -265,7 +265,7 @@ class BadDataTests(UsgsLoaderTestCase):
         self.assertIn("USGS-04 00060: USGS site type 'SP' is not mapped", warnings)
 
     def test_a_failure_part_way_changes_nothing_but_records_the_run(self):
-        """US-13 / D56: the gauge was written before the well failed; all of it rolls back."""
+        """US-13 / D61: the gauge was written before the well failed; all of it rolls back."""
         client = FakeClient([GAUGE, WELL], [dv(GAUGE, date(2026, 11, 1), '45')], fail_on='USGS-02')
         with self.assertRaises(UsgsError):
             self.run_import(client)

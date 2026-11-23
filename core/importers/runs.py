@@ -1,4 +1,4 @@
-"""Import run lifecycle (US-13, D56), shared by every importer.
+"""Import run lifecycle (US-13, D61), shared by every importer.
 
     run = start_run(alias, source, county)            # committed at once: a failure still leaves a record
     result = execute_run(alias, run, work)            # work(run) -> ImportResult, all in one transaction
@@ -20,7 +20,7 @@ MAX_MESSAGE = 4000  # characters kept in ImportRun.error_message
 class ImportResult:
     added: int = 0
     updated: int = 0
-    skipped: int = 0       # reviewed by a person; left alone (D49)
+    skipped: int = 0       # reviewed by a person; left alone (D54)
     rejected: int = 0      # unusable values; not written
     unchanged: int = 0     # reported only, not stored
     warnings: list = field(default_factory=list)  # stored on the run as "Warning: ..." lines

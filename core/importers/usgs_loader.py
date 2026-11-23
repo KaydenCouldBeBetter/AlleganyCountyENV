@@ -1,7 +1,7 @@
 """Write USGS daily values into the database (docs/session-5-usgs-importer-plan.md, sections 2-3).
 
 Runs as envdb_import: it reads reference data, upserts sites and observations, and keeps qualifier flags in sync.
-The database enforces the rules too (0012: never 'rejected', never a row a person reviewed); this module follows
+The database enforces the rules too (0014: never 'rejected', never a row a person reviewed); this module follows
 them so a normal run is never refused.
 
     run, result = import_usgs(alias, county, UsgsClient(api_key))
@@ -20,16 +20,16 @@ from core.models import DataSource, Locality, Observation, ObservationQualifier,
 
 SOURCE_NAME = 'USGS Water Data APIs'   # seeded by migration 0010
 HISTORY_START = date(2016, 1, 1)       # D18: observations 2016 to present
-ROUTINE_DAYS = 30                      # D54: routine re-runs look back at least this far
+ROUTINE_DAYS = 30                      # D59: routine re-runs look back at least this far
 
-# USGS parameter code -> (our parameter code, the unit USGS must report it in). Seeded by 0010 / 0011.
+# USGS parameter code -> (our parameter code, the unit USGS must report it in). Seeded by 0010 / 0013.
 PARAMETERS = {
     '00060': ('streamflow', 'ft^3/s'),
     '72019': ('groundwater_depth', 'ft'),
     '00065': ('gage_height', 'ft'),
 }
 SITE_TYPES = {'ST': 'stream_gage', 'GW': 'groundwater_well'}  # USGS site type code -> our site_type code
-APPROVAL = {'Approved': ('validated', 'A'), 'Provisional': ('provisional', 'P')}  # D50, D51
+APPROVAL = {'Approved': ('validated', 'A'), 'Provisional': ('provisional', 'P')}  # D55, D56
 QUALIFIER_CODES = {'ESTIMATED': 'e', 'ICE': 'Ice', 'REVISED': 'R', 'GREATERTHAN': '>', 'LESSTHAN': '<', 'EQUIP': 'Eqp'}
 SIX_PLACES = Decimal('0.000001')       # Observation.value has 6 decimal places
 MAX_EXAMPLES = 5                       # example days listed per warning or note
@@ -37,7 +37,7 @@ MAX_EXAMPLES = 5                       # example days listed per warning or note
 
 def import_usgs(alias, county, client, *, start=None, end=None, sites=None, today=None):
     """Import every live USGS daily series in `county` (a county Locality). Returns (ImportRun, ImportResult).
-    start/end override the window (D54); sites limits the run to these monitoring location ids."""
+    start/end override the window (D59); sites limits the run to these monitoring location ids."""
     source = DataSource.objects.using(alias).filter(name=SOURCE_NAME).first()
     if source is None:
         raise ImproperlyConfigured(f'Data source {SOURCE_NAME!r} is missing; run the migrations (0010).')
@@ -47,7 +47,7 @@ def import_usgs(alias, county, client, *, start=None, end=None, sites=None, toda
 
 
 def owned_by_importer(obs):
-    """Mirror of the 0012 policy: provisional, or validated by the importer itself (D49, D50)."""
+    """Mirror of the 0014 policy: provisional, or validated by the importer itself (D54, D55)."""
     return obs.status == 'provisional' or (
         obs.status == 'validated' and obs.import_run_id is not None and obs.reviewed_by_id is None)
 
@@ -80,7 +80,7 @@ class _Loader:
             code__in=[ours for ours, _ in PARAMETERS.values()])}
         missing = {ours for ours, _ in PARAMETERS.values()} - set(self.parameters)
         if missing:
-            raise ImproperlyConfigured(f'Parameters {sorted(missing)} are missing; run the migrations (0010, 0011).')
+            raise ImproperlyConfigured(f'Parameters {sorted(missing)} are missing; run the migrations (0010, 0013).')
         self.qualifiers = Qualifier.objects.using(self.alias).in_bulk(field_name='code')
 
         state, county3 = self.county.fips[:2], self.county.fips[2:]
@@ -143,7 +143,7 @@ class _Loader:
         return site
 
     def default_start(self, site, parameter):
-        """D54: everything since 2016 on the first load; afterwards the earlier of 30 days ago and the oldest
+        """D59: everything since 2016 on the first load; afterwards the earlier of 30 days ago and the oldest
         value USGS has not approved yet, so approvals and revisions are picked up."""
         mine = Observation.objects.using(self.alias).filter(data_source=self.source, site=site, parameter=parameter)
         if not mine.exists():
@@ -178,11 +178,11 @@ class _Loader:
         for word in value.qualifiers:
             code = QUALIFIER_CODES.get(word)
             if code is None or code not in self.qualifiers:
-                self.unknown_words.add(word)  # D52: import the value without this flag
+                self.unknown_words.add(word)  # D57: import the value without this flag
             else:
                 codes.add(code)
         if approval_code not in self.qualifiers:
-            raise ImproperlyConfigured(f'Qualifier {approval_code!r} is missing; run the migrations (0011).')
+            raise ImproperlyConfigured(f'Qualifier {approval_code!r} is missing; run the migrations (0013).')
         return number, status, codes
 
     def write(self, series, site, parameter, values):
@@ -214,7 +214,7 @@ class _Loader:
                 new_codes.append(codes)
                 continue
             if not owned_by_importer(obs):
-                self.result.skipped += 1  # D49: a person reviewed it
+                self.result.skipped += 1  # D54: a person reviewed it
                 if obs.value != number:
                     kept_reviewed.append(f'{value.day} (kept {plain(obs.value)}, USGS now {plain(number)})')
                 continue
@@ -252,4 +252,4 @@ class _Loader:
         if kept_reviewed:
             more = ' …' if len(kept_reviewed) > MAX_EXAMPLES else ''
             self.result.notes.append(f'{label}: {len(kept_reviewed)} reviewed value(s) differ from USGS and were kept '
-                                     f'(D49): {"; ".join(kept_reviewed[:MAX_EXAMPLES])}{more}')
+                                     f'(D54): {"; ".join(kept_reviewed[:MAX_EXAMPLES])}{more}')

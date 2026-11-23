@@ -17,6 +17,11 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path
 
+admin.site.site_header = 'Allegany Env — Staff'
+admin.site.site_title = 'Allegany Env — Staff'
+admin.site.index_title = 'Staff'
+
+# The staff site is Django admin restyled; every mockup route starts with /staff/ (docs/screen-index.md).
 urlpatterns = [
-    path('admin/', admin.site.urls),
+    path('staff/', admin.site.urls),
 ]

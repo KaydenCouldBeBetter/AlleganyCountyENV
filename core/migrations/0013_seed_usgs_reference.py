@@ -57,5 +57,6 @@ def unseed(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [('core', '0010_seed_streamflow_reference')]
+    # Numbered after the analysis work merged from the Mac (0011_analysis, 0012_audit_user_index).
+    dependencies = [('core', '0012_audit_user_index')]
     operations = [migrations.RunPython(seed, unseed)]

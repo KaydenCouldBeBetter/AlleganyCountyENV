@@ -1,0 +1,3 @@
+{% extends "admin/base.html" %}
+{# The restyle is scoped under .ae.ae-admin (allegany-env-ui/README.md, "Staff pages"). Extends Django's own admin/base.html. #}
+{% block bodyclass %}ae ae-admin {{ block.super }}{% endblock %}

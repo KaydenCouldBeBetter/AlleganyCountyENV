@@ -21,6 +21,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / '.env')
 
+# GeoDjango finds GDAL/GEOS on its own on Linux. On macOS with Homebrew, point to the libraries in .env
+# (GDAL_LIBRARY_PATH=/opt/homebrew/opt/gdal/lib/libgdal.dylib, GEOS_LIBRARY_PATH=/opt/homebrew/opt/geos/lib/libgeos_c.dylib).
+GDAL_LIBRARY_PATH = os.environ.get('GDAL_LIBRARY_PATH')
+GEOS_LIBRARY_PATH = os.environ.get('GEOS_LIBRARY_PATH')
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
@@ -64,13 +69,14 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.context_processors.staff_role',
             ],
         },
     },
@@ -93,6 +99,9 @@ DATABASES = {
         'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
         'ATOMIC_REQUESTS': True,
+        # JIT compiling added 0.7-0.9 s to the analysis views (their row-level-security cost estimates cross
+        # jit_above_cost) and never pays off at this data size. See docs/analysis.md, section 6.
+        'OPTIONS': {'options': '-c jit=off'},
     },
     'migrator': {
         'ENGINE': 'django.contrib.gis.db.backends.postgis',
@@ -173,6 +182,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATICFILES_DIRS = [BASE_DIR / 'static']
 
 
 # Email

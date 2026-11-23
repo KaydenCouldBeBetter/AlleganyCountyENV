@@ -1,6 +1,6 @@
 # Session 5 plan: USGS daily-values importer
 
-**Branch:** `feature/usgs-importer` · **Written:** Nov 23, 2026 · **Status:** built and loaded the same day; see `docs/session-5-progress.md`. One change from section 5: the loader went into `core/importers/usgs_loader.py` (not `usgs.py`) so the client stays free of database code.
+**Branch:** `feature/usgs-importer` · **Written:** Nov 23, 2026 · **Status:** built and loaded the same day; see `docs/session-5-progress.md`. One change from section 5: the loader went into `core/importers/usgs_loader.py` (not `usgs.py`) so the client stays free of database code. **Renumbered when merged with the Mac's analysis work:** decisions D49–D56 became **D54–D61** and migrations 0011/0012 became **0013/0014** (the Mac had already used D49–D53 and 0011/0012); this file uses the new numbers.
 
 Goal (US-13, UC-3, R2): `manage.py import_usgs 36003` finds every USGS monitoring location in the county that still
 reports daily values, loads them as sites and observations through the `envdb_import` role, and can be re-run any
@@ -40,17 +40,17 @@ number of times without duplicates. A failed run changes nothing except leaving 
 - 100,000 ft³/s ceiling: the Wellsville record peak is 38,500 ft³/s (instantaneous, June 23, 1972, Agnes). Daily means are lower, so the ceiling is safe and still catches sentinels.
 - The provisional-data statement (`waterdata.usgs.gov/provisional-data-statement/`) refuses scripts (403). **Check it in a browser** before quoting it in the attribution.
 
-## 2. Decisions (proposed D49–D56; add to `allegany-env-ui/docs/project-record.md` when built)
+## 2. Decisions (proposed D54–D61; add to `allegany-env-ui/docs/project-record.md` when built)
 | # | Decision |
 |---|---|
-| D49 | **Human review wins.** A re-run never changes an observation a person has reviewed (a Steward or Admin validated or rejected it, so `reviewed_by` is set). It is skipped and counted in `rows_skipped`. |
-| D50 | **USGS `Approved` is imported as `validated`; `Provisional` as `provisional`.** USGS approval is itself a published review, so no second human review is required. RLS change: `envdb_import` may insert `provisional` or `validated` (never `rejected`), and may update rows that are provisional, or that the importer itself validated (`import_run_id IS NOT NULL AND reviewed_by_id IS NULL`). Replaces the session-3 rule "import may only write provisional". |
-| D51 | Approval status is **also** stored as a qualifier (`P`/`A`) so the UI can say *who* approved a value. USGS qualifier words map to short NWIS-style codes (the column is 10 characters): `ESTIMATED→e`, `ICE→Ice`, `REVISED→R`, `GREATERTHAN→>`, `LESSTHAN→<`, `EQUIP→Eqp`. When USGS drops a flag, the importer deletes our flag (new DELETE grant, limited by RLS to observations the importer may write). |
-| D52 | **Unknown qualifier word:** the value is imported without that flag; the word is listed in the command output and in the run's `error_message` as a `Warning:` line, so an Admin can add the qualifier and re-run. |
-| D53 | **Scope = live daily-mean series.** Statistic `00003` (daily mean) only. Parameters with a mapping: `00060→streamflow`, `72019→groundwater_depth`, `00065→gage_height`. A series is imported only if its `end` is within the import window. |
-| D54 | **Window.** `--start`/`--end` override. Default per series: first load (no observations yet) from 2016-01-01 (D18); otherwise from the **earlier of** 30 days ago and the oldest observation of that series still marked `P`. That way later USGS approvals and revisions are always fetched again. |
-| D55 | **Sites:** found by county FIPS at the API (D20), then the point must fall inside one of our towns. The importer checks first and **skips + reports** a site outside every town, for example the Oil Springs hole (D47), instead of letting the `site_set_locality` trigger abort the whole run. |
-| D56 | **Run record.** The `ImportRun` row is committed first as `running`. All data goes in one transaction; on success the same transaction marks the run `succeeded` with counts. On any error the data rolls back and the run is marked `failed` with the message (US-13: "failed run changes nothing"). `file_sha256` = SHA-256 over every response body in fetch order; `file_size_bytes` = their total. |
+| D54 | **Human review wins.** A re-run never changes an observation a person has reviewed (a Steward or Admin validated or rejected it, so `reviewed_by` is set). It is skipped and counted in `rows_skipped`. |
+| D55 | **USGS `Approved` is imported as `validated`; `Provisional` as `provisional`.** USGS approval is itself a published review, so no second human review is required. RLS change: `envdb_import` may insert `provisional` or `validated` (never `rejected`), and may update rows that are provisional, or that the importer itself validated (`import_run_id IS NOT NULL AND reviewed_by_id IS NULL`). Replaces the session-3 rule "import may only write provisional". |
+| D56 | Approval status is **also** stored as a qualifier (`P`/`A`) so the UI can say *who* approved a value. USGS qualifier words map to short NWIS-style codes (the column is 10 characters): `ESTIMATED→e`, `ICE→Ice`, `REVISED→R`, `GREATERTHAN→>`, `LESSTHAN→<`, `EQUIP→Eqp`. When USGS drops a flag, the importer deletes our flag (new DELETE grant, limited by RLS to observations the importer may write). |
+| D57 | **Unknown qualifier word:** the value is imported without that flag; the word is listed in the command output and in the run's `error_message` as a `Warning:` line, so an Admin can add the qualifier and re-run. |
+| D58 | **Scope = live daily-mean series.** Statistic `00003` (daily mean) only. Parameters with a mapping: `00060→streamflow`, `72019→groundwater_depth`, `00065→gage_height`. A series is imported only if its `end` is within the import window. |
+| D59 | **Window.** `--start`/`--end` override. Default per series: first load (no observations yet) from 2016-01-01 (D18); otherwise from the **earlier of** 30 days ago and the oldest observation of that series still marked `P`. That way later USGS approvals and revisions are always fetched again. |
+| D60 | **Sites:** found by county FIPS at the API (D20), then the point must fall inside one of our towns. The importer checks first and **skips + reports** a site outside every town, for example the Oil Springs hole (D47), instead of letting the `site_set_locality` trigger abort the whole run. |
+| D61 | **Run record.** The `ImportRun` row is committed first as `running`. All data goes in one transaction; on success the same transaction marks the run `succeeded` with counts. On any error the data rolls back and the run is marked `failed` with the message (US-13: "failed run changes nothing"). `file_sha256` = SHA-256 over every response body in fetch order; `file_size_bytes` = their total. |
 
 ## 3. How the data maps
 | Ours | From |
@@ -60,8 +60,8 @@ number of times without duplicates. A failed run changes nothing except leaving 
 | `Observation.source_record_id` | `<site>:<parameter code>:<statistic>:<date>`, e.g. `USGS-04221000:00060:00003:2026-11-19`. Unique per `(data_source, source_record_id)`, so a re-run finds the same row. |
 | `observed_at` | the date at 00:00 **America/New_York**, stored UTC (design B) |
 | `value` | `Decimal(value)` in the canonical unit. The API unit must equal the expected unit (`ft^3/s` / `ft`), otherwise the row is rejected. |
-| `status` | `Approved→validated`, `Provisional→provisional` (D50) |
-| qualifiers | `P`/`A` + mapped words (D51) |
+| `status` | `Approved→validated`, `Provisional→provisional` (D55) |
+| qualifiers | `P`/`A` + mapped words (D56) |
 | `data_source` | `USGS Water Data APIs` (seeded in 0010); `import_run` = this run |
 
 **Counting per value:**
@@ -86,13 +86,13 @@ Writes are batched: load the existing rows for the window into a dict, then `bul
 |---|---|---|---|
 | 0 | Commit this plan and the `import` DB alias already in `config/settings.py` | `docs/…plan.md`, `config/settings.py` | — |
 | 1 | Optional API key setting `USGS_API_KEY` (never required; header only) | `config/settings.py`, `.env.example` | — |
-| 2 | Seed migration `0011_seed_usgs_reference` (section 4; `SET LOCAL ROLE NONE`; `get_or_create`; reversible) | `core/migrations/0011_…py` | extend `core/tests/test_seed_reference_data.py` |
-| 3 | SQL migration `0012_import_policies` + reverse (D50, D51 DELETE grant) | `core/sql/0012_import_policies*.sql`, `core/migrations/0012_…py` | update `tests/security/test_writes.py` `ImportRoleTests` (below) |
+| 2 | Seed migration `0013_seed_usgs_reference` (section 4; `SET LOCAL ROLE NONE`; `get_or_create`; reversible) | `core/migrations/0013_…py` | extend `core/tests/test_seed_reference_data.py` |
+| 3 | SQL migration `0014_import_policies` + reverse (D55, D56 DELETE grant) | `core/sql/0014_import_policies*.sql`, `core/migrations/0014_…py` | update `tests/security/test_writes.py` `ImportRoleTests` (below) |
 | 4 | USGS client: HTTP GET with timeout, `X-Api-Key`, retry on 429/5xx (honours `Retry-After`, 3 tries), follows `next` links, hashes every body; parse discovery and daily rows into small dataclasses. No DB access. | `core/importers/__init__.py`, `core/importers/usgs.py` | `core/tests/test_usgs_client.py` with saved, trimmed responses in `core/tests/fixtures/usgs/` (fake transport, no network) |
-| 5 | Run lifecycle (D56) + loader (sections 2–3) | `core/importers/runs.py`, `core/importers/usgs.py` | `core/tests/test_import_usgs.py` |
+| 5 | Run lifecycle (D61) + loader (sections 2–3) | `core/importers/runs.py`, `core/importers/usgs.py` | `core/tests/test_import_usgs.py` |
 | 6 | Command `import_usgs <county FIPS> [--start] [--end] [--site ID …] [--dry-run] [--database import]` | `core/management/commands/import_usgs.py` | command tests (bad FIPS, unknown county, bad dates, dry run writes nothing) |
 | 7 | First real load into `envdb`: **you run it** (commands in section 7) | — | spot-check SQL |
-| 8 | Docs: `docs/security.md` matrix and section 2, D49–D56 in project record, README data sources + command, `docs/session-5-progress.md` | docs | — |
+| 8 | Docs: `docs/security.md` matrix and section 2, D54–D61 in project record, README data sources + command, `docs/session-5-progress.md` | docs | — |
 
 ### Security test changes (step 3)
 Existing `ImportRoleTests` keep the old rule in one test, which changes:
@@ -106,12 +106,12 @@ All run in `envdb_test` on the `superuser` alias after `SET LOCAL ROLE envdb_imp
 - re-run: 0 added, 0 updated, no duplicates
 - USGS P→A: status becomes validated, `P` flag removed, `A` added
 - value revised on an importer-validated row → updated
-- Steward-validated / rejected row → skipped and counted, value untouched (D49)
+- Steward-validated / rejected row → skipped and counted, value untouched (D54)
 - out-of-range value, wrong unit, non-number → rejected count, others still load
-- unknown qualifier word → value loaded, warning recorded (D52)
-- site outside every town / unknown site type → skipped and reported (D55)
-- failure part-way (fake transport raises) → no sites or observations, run marked `failed` with the message (D56)
-- default window: first load starts 2016-01-01; later runs start at the oldest `P` or 30 days back (D54)
+- unknown qualifier word → value loaded, warning recorded (D57)
+- site outside every town / unknown site type → skipped and reported (D60)
+- failure part-way (fake transport raises) → no sites or observations, run marked `failed` with the message (D61)
+- default window: first load starts 2016-01-01; later runs start at the oldest `P` or 30 days back (D59)
 - client: follows `next` links, retries 429 then succeeds, gives up with a clear error, checksum covers all pages
 
 ## 6. UI notes for later (pages are not built yet)
@@ -122,7 +122,7 @@ All run in `envdb_test` on the `superuser` alias after `SET LOCAL ROLE envdb_imp
 ## 7. Commands you will run (after steps 2–6 are merged into the branch)
 ```bash
 .venv/bin/python manage.py test tests core                         # envdb_test only
-.venv/bin/python manage.py migrate --database=migrator             # 0011, 0012 into envdb
+.venv/bin/python manage.py migrate --database=migrator             # 0013, 0014 into envdb
 .venv/bin/python manage.py import_usgs 36003 --dry-run             # fetch + report, writes nothing
 .venv/bin/python manage.py import_usgs 36003                       # first load (2016 → today)
 .venv/bin/python manage.py import_usgs 36003                       # re-run: expect 0 added
@@ -130,7 +130,7 @@ All run in `envdb_test` on the `superuser` alias after `SET LOCAL ROLE envdb_imp
 
 ## 8. Risks and limits
 - The API is new and its version is still moving (`v0`→`v1` during this project). The base URL is one constant, and the tests use saved responses, so a change shows up as one failing live run, not as silent bad data.
-- A Steward-validated value that USGS later revises keeps the old number (D49, deliberate). The run output lists those rows.
+- A Steward-validated value that USGS later revises keeps the old number (D54, deliberate). The run output lists those rows.
 - Validation by migrator/superuser SQL would also leave `reviewed_by` NULL and look like an importer validation. Only the web UI and the importer should change status.
 - Continuous (15-minute) values are out of scope: the schema, standards and baselines are built on daily means.
 - Scheduling (cron) and the Steward "Import" admin action are later work (Phase 7 / staff UI); this step is the CLI.

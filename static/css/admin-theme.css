@@ -1,0 +1,37 @@
+/* Maps Django admin's own CSS variables to the Allegany Env tokens (allegany-env-ui/design-system/components/AdminChrome/README.md).
+   Loaded after Django's admin CSS. The selectors match the ones Django uses for its light and dark themes
+   so these win; the staff site is light-only until the tokens define a dark theme. */
+:root,
+html[data-theme],
+html:not([data-theme]) {
+  color-scheme: light;
+  --primary: var(--brand);
+  --secondary: var(--brand-strong);
+  /* Not mapped: AdminChrome/README.md says --accent: var(--focus-on-brand), but --accent is also our blue link token, so that would turn links yellow. */
+  --primary-fg: var(--on-brand);
+  --body-fg: var(--ink);
+  --body-bg: var(--surface);
+  --body-quiet-color: var(--ink-muted);
+  --link-fg: var(--accent);
+  --link-hover-color: var(--accent-hover);
+  --header-bg: var(--brand);
+  --header-color: var(--on-brand-muted);
+  --header-link-color: var(--on-brand);
+  --breadcrumbs-bg: var(--surface-alt);
+  --breadcrumbs-fg: var(--ink-muted);
+  --breadcrumbs-link-fg: var(--accent);
+  --hairline-color: var(--border);
+  --border-color: var(--border-strong);
+  --error-fg: var(--danger);
+  --message-success-bg: var(--success-tint);
+  --message-warning-bg: var(--warning-tint);
+  --message-error-bg: var(--danger-tint);
+  --darkened-bg: var(--surface-alt);
+  --selected-bg: var(--surface-tint);
+  --selected-row: var(--accent-tint);
+  --button-bg: var(--accent);
+  --button-hover-bg: var(--accent-hover);
+  --default-button-bg: var(--accent);
+  --delete-button-bg: var(--danger);
+  --font-family-primary: var(--font-sans);
+}

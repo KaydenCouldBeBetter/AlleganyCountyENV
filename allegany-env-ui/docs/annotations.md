@@ -309,7 +309,7 @@ Dev: read-only admin with a map preview; add permission off; the CLI note names 
 
 ### S-16 Audit log
 
-Route /staff/audit/auditlog/ · admin/change_list.html · Admin
+Route /staff/core/auditlog/ · admin/change_list.html · Admin
 Stories: US-22 (filter by user/action/table/date; append-only)
 Dev: read-only admin over audit.audit_log; before/after from JSON snapshots, side by side; no add/change/delete permissions (also revoked in the DB).
 

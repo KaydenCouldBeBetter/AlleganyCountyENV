@@ -118,7 +118,7 @@ class ImportRoleTests(SecurityTestCase):
         self.assertTrue(self.import_obs('provisional'))
 
     def test_import_inserts_validated_rows(self):
-        """D50: a USGS-approved value arrives validated, with no person recorded as reviewer."""
+        """D55: a USGS-approved value arrives validated, with no person recorded as reviewer."""
         obs = self.import_obs('validated')
         self.assertEqual(self.q(None, 'SELECT status, reviewed_by_id FROM core_observation WHERE id = %s', [obs],
                                 role='envdb_import'), [('validated', None)])
@@ -146,7 +146,7 @@ class ImportRoleTests(SecurityTestCase):
                                 role='envdb_import'), [('validated', 7, None)])
 
     def test_import_cannot_touch_steward_reviewed_rows(self):
-        """D49: once a person validates or rejects an imported row, re-runs cannot change it."""
+        """D54: once a person validates or rejects an imported row, re-runs cannot change it."""
         for status, reason in [('validated', ''), ('rejected', 'stuck sensor')]:
             with self.subTest(status=status):
                 obs = self.import_obs('provisional', record=f'r-{status}')
@@ -161,7 +161,7 @@ class ImportRoleTests(SecurityTestCase):
             self.q(None, "UPDATE core_observation SET status = 'rejected', reject_reason = 'x' WHERE id = %s", [obs], role='envdb_import')
 
     def test_import_deletes_flags_on_rows_it_may_write(self):
-        """D51: when USGS drops a flag (e.g. 'estimated' after approval) the importer removes ours."""
+        """D56: when USGS drops a flag (e.g. 'estimated' after approval) the importer removes ours."""
         for status in ('provisional', 'validated'):
             with self.subTest(status=status):
                 flag = self.flag(self.import_obs(status, record=f'f-{status}'))
