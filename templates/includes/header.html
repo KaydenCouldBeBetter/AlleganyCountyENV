@@ -1,0 +1,30 @@
+{% comment %}
+G-01 site header (design-system SiteHeader). Nav order is fixed on every page: Map, Towns, (Analyze), Methods (WCAG 3.2.3).
+The current item comes from the matched URL name, so views pass nothing. Not drawn until they exist:
+Analyze (Analyst+), Sign in / Register, the notification bell and the account menu.
+staff_role is display only (core.context_processors); the database decides access.
+{% endcomment %}
+{% with current=request.resolver_match.url_name %}
+<header class="ae-header">
+  <div class="ae-header-inner">
+    <a class="ae-brand" href="{% url 'web:home' %}"><b>Allegany Env Data</b><span>Allegany County, NY</span></a>
+    <nav class="ae-nav" aria-label="Main">
+      <a href="{% url 'web:home' %}"{% if current == 'home' %} aria-current="page"{% endif %}>Map</a>
+      <a href="{% url 'web:town_list' %}"{% if current == 'town_list' or current == 'town_detail' %} aria-current="page"{% endif %}>Towns</a>
+      <a href="{% url 'web:methods' %}"{% if current == 'methods' %} aria-current="page"{% endif %}>Methods</a>
+    </nav>
+    <div class="ae-tools">
+      {% if staff_role == 'Steward' or staff_role == 'Admin' %}
+      <a href="{% url 'admin:index' %}" class="ae-staff-link ae-hide-sm"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"></path></svg>Staff</a>
+      {% endif %}
+      <button type="button" class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
+    </div>
+  </div>
+</header>
+<nav class="ae-mobile-nav" id="mobile-nav" aria-label="Main" hidden>
+  <a href="{% url 'web:home' %}"{% if current == 'home' %} aria-current="page"{% endif %}>Map</a>
+  <a href="{% url 'web:town_list' %}"{% if current == 'town_list' or current == 'town_detail' %} aria-current="page"{% endif %}>Towns</a>
+  <a href="{% url 'web:methods' %}"{% if current == 'methods' %} aria-current="page"{% endif %}>Methods</a>
+  {% if staff_role == 'Steward' or staff_role == 'Admin' %}<a href="{% url 'admin:index' %}">Staff</a>{% endif %}
+</nav>
+{% endwith %}

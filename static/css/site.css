@@ -1,0 +1,16 @@
+/* Page glue for the public templates (templates/base.html). Loaded after bundle.css.
+   Tokens only: no color values here (design-system/README.md, "Every color is a token"). */
+
+body { margin: 0; }
+
+/* <main tabindex="-1"> only receives focus from the skip link; it is not a control, so no ring. */
+main:focus { outline: none; }
+
+/* Phone menu (templates/includes/header.html, static/js/menu.js). bundle.css gives .ae-mobile-nav
+   display: grid, which overrides the browser's [hidden] rule, so restate it. Above the 900 px breakpoint
+   the bar nav is back, so the panel never shows there, even if it was left open. */
+.ae-mobile-nav[hidden] { display: none; }
+@media (min-width: 901px) { .ae-mobile-nav { display: none; } }
+
+/* Django messages, shown as Banners above the page content. */
+.ae-messages { display: grid; gap: var(--space-3); padding-block: var(--space-4) 0; }
