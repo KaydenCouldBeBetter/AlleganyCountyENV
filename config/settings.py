@@ -200,5 +200,8 @@ MAILERS = {
 # Free key: https://api.waterdata.usgs.gov/signup/. Sent only as the X-Api-Key header, never in a URL.
 USGS_API_KEY = os.environ.get('USGS_API_KEY', '')
 
+# The county the home map shows (P-01). Locality is data (D1): another county loaded with add_locality can be shown here.
+HOME_COUNTY_FIPS = os.environ.get('HOME_COUNTY_FIPS', '36003')
+
 # Tests run inside rolled-back transactions on the existing database (no role can CREATEDB).
 TEST_RUNNER = 'config.test_runner.ExistingDatabaseRunner'
