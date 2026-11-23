@@ -14,9 +14,11 @@ R read, I insert, U update, D delete. "own" = rows where `user_id` is the signed
 
 | Table | Public | Analyst | Steward | Admin | `envdb_import` |
 |---|---|---|---|---|---|
-| observation | R validated | R validated + provisional | R as Analyst + rejected in own localities; I/U in own localities | R/I/U all | R all; I/U provisional only ★ |
+| observation | R validated | R validated + provisional | R as Analyst + rejected in own localities; I/U in own localities | R/I/U all | R all; I provisional or validated (with its run); U rows still its own (provisional, or validated by the importer); never rejected ★ (0012) |
 | observation DELETE | nobody has the grant; trigger refuses validated rows for every role |
-| observation_qualifier ★ | follows observation | same | I/U for own localities | all | R; I on provisional |
+| observation_qualifier ★ | follows observation | same | I/U for own localities | all | R; I/D on observations the importer may still update (0012) |
+
+**Importer's own rows (0012, D49–D51):** an observation belongs to the importer while it is provisional, or validated with `import_run_id` set and `reviewed_by_id` NULL (USGS approval). `observation_stamp_review` sets `reviewed_by` to the acting web user on any status change, so once a Steward or Admin validates or rejects a row, re-runs can no longer change it or its flags. This replaced the session-3 rule "import may only write provisional observations". Limitation: a status change made directly in SQL by the migrator or a superuser also leaves `reviewed_by` NULL, so only the web UI and the importer should change status.
 | site, well/spill/remediation detail | R | R | R; I/U in own localities (checked after `site_set_locality`) | R/I/U | R/I/U |
 | locality, data_source, unit, parameter, water_class, standard, site_type, qualifier | R | R | R | R/I/U/D | R |
 | saved_comparison, saved_comparison_locality, watch | — | own | own | **own only** | — |

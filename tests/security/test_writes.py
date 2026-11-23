@@ -101,22 +101,77 @@ class ImportRoleTests(SecurityTestCase):
             'kayden', "INSERT INTO core_importrun (data_source_id, started_at, status, finished_at, rows_added, rows_updated, rows_rejected, rows_skipped, file_sha256, error_message) VALUES (%s, now(), 'succeeded', now(), 0,0,0,0,'','') RETURNING id",
             [self.source], role='envdb_migrator')
 
-    def test_import_inserts_provisional_observations(self):
+    def import_obs(self, status='provisional', record='r1'):
+        """Insert an observation the way the importer does (as envdb_import, with a run). Returns its id."""
         run = self.run_obs()
         cur = self.act_as(None, 'envdb_import')
         cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, import_run_id, source_record_id, status, reject_reason) "
-                    "VALUES (%s,%s,now(),5,%s,%s,'r1','provisional','') RETURNING id", [self.alfred_site, self.param, self.source, run])
-        self.assertTrue(cur.fetchone())
+                    "VALUES (%s,%s,now(),5,%s,%s,%s,%s,'') RETURNING id", [self.alfred_site, self.param, self.source, run, record, status])
+        return cur.fetchone()[0]
 
-    def test_import_cannot_insert_validated_rows(self):
-        run = self.run_obs()
-        cur = self.act_as(None, 'envdb_import')
+    def flag(self, obs_id, role='envdb_import'):
+        """Attach the seeded 'e' (estimated) qualifier to an observation. Returns the flag row id."""
+        return self.scalar(None, "INSERT INTO core_observationqualifier (observation_id, qualifier_id) "
+                                 "SELECT %s, id FROM core_qualifier WHERE code = 'e' RETURNING id", [obs_id], role=role)
+
+    def test_import_inserts_provisional_observations(self):
+        self.assertTrue(self.import_obs('provisional'))
+
+    def test_import_inserts_validated_rows(self):
+        """D50: a USGS-approved value arrives validated, with no person recorded as reviewer."""
+        obs = self.import_obs('validated')
+        self.assertEqual(self.q(None, 'SELECT status, reviewed_by_id FROM core_observation WHERE id = %s', [obs],
+                                role='envdb_import'), [('validated', None)])
+
+    def test_import_cannot_insert_rejected_rows(self):
         with self.assertDbError('42501', 'row-level security'):
-            cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, import_run_id, status, reject_reason) "
-                        "VALUES (%s,%s,now(),5,%s,%s,'validated','')", [self.alfred_site, self.param, self.source, run])
+            self.import_obs('rejected')
+
+    def test_import_cannot_insert_without_its_run(self):
+        """Provenance: an import always records its run, even when entered_by would satisfy the CHECK."""
+        with self.assertDbError('42501', 'row-level security'):
+            self.q(None, "INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, entered_by_id, status, reject_reason) "
+                         "VALUES (%s,%s,now(),5,%s,%s,'validated','')", [self.alfred_site, self.param, self.source, self.kayden], role='envdb_import')
 
     def test_import_cannot_touch_validated_rows(self):
+        """The fixture row was entered and validated by a person (no import run)."""
         self.assertEqual(self.q(None, "UPDATE core_observation SET value = 9 WHERE id = %s", [self.obs['alfred_V']], role='envdb_import'), 0)
+
+    def test_import_updates_rows_it_validated(self):
+        """USGS approves a provisional value (P -> A), then revises the approved value."""
+        obs = self.import_obs('provisional')
+        self.assertEqual(self.q(None, "UPDATE core_observation SET status = 'validated', value = 6 WHERE id = %s", [obs], role='envdb_import'), 1)
+        self.assertEqual(self.q(None, "UPDATE core_observation SET value = 7 WHERE id = %s", [obs], role='envdb_import'), 1)
+        self.assertEqual(self.q(None, 'SELECT status, value, reviewed_by_id FROM core_observation WHERE id = %s', [obs],
+                                role='envdb_import'), [('validated', 7, None)])
+
+    def test_import_cannot_touch_steward_reviewed_rows(self):
+        """D49: once a person validates or rejects an imported row, re-runs cannot change it."""
+        for status, reason in [('validated', ''), ('rejected', 'stuck sensor')]:
+            with self.subTest(status=status):
+                obs = self.import_obs('provisional', record=f'r-{status}')
+                self.assertEqual(self.q('sam', 'UPDATE core_observation SET status = %s, reject_reason = %s WHERE id = %s',
+                                        [status, reason, obs]), 1)
+                self.assertEqual(self.q(None, "UPDATE core_observation SET value = 9 WHERE id = %s", [obs], role='envdb_import'), 0)
+                self.assertEqual(self.scalar('kayden', 'SELECT value FROM core_observation WHERE id = %s', [obs]), 5)
+
+    def test_import_cannot_reject(self):
+        obs = self.import_obs('provisional')
+        with self.assertDbError('42501', 'row-level security'):
+            self.q(None, "UPDATE core_observation SET status = 'rejected', reject_reason = 'x' WHERE id = %s", [obs], role='envdb_import')
+
+    def test_import_deletes_flags_on_rows_it_may_write(self):
+        """D51: when USGS drops a flag (e.g. 'estimated' after approval) the importer removes ours."""
+        for status in ('provisional', 'validated'):
+            with self.subTest(status=status):
+                flag = self.flag(self.import_obs(status, record=f'f-{status}'))
+                self.assertEqual(self.q(None, 'DELETE FROM core_observationqualifier WHERE id = %s', [flag], role='envdb_import'), 1)
+
+    def test_import_cannot_flag_or_unflag_reviewed_rows(self):
+        flag = self.flag(self.obs['alfred_V'], role='envdb_migrator')
+        self.assertEqual(self.q(None, 'DELETE FROM core_observationqualifier WHERE id = %s', [flag], role='envdb_import'), 0)
+        with self.assertDbError('42501', 'row-level security'):
+            self.flag(self.obs['alfred_V'])
 
     def test_import_has_no_access_to_users_or_audit(self):
         with self.assertDbError('42501', 'permission denied'):
