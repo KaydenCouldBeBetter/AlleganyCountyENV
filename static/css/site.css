@@ -10,6 +10,11 @@ body { margin: 0; }
 .site-intro { display: grid; gap: var(--space-1); max-width: 760px; }
 @media (max-width: 900px) { .site-column, .site-wide { padding-inline: var(--space-4); } }
 
+/* Error pages (G-10: templates/403.html, 404.html, 500.html). */
+.site-error { max-width: 640px; display: grid; gap: var(--space-4); padding-top: var(--space-5); }
+.site-error-icon { color: var(--ink-muted); }
+.site-error-code { font-weight: 700; letter-spacing: 0.06em; }
+
 /* <main tabindex="-1"> only receives focus from the skip link; it is not a control, so no ring. */
 main:focus { outline: none; }
 

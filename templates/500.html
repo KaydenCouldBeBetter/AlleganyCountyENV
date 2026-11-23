@@ -1,0 +1,36 @@
+{% load static %}<!doctype html>
+{% comment %}G-10 500 (screens/public-account/G10-500.html). Self-contained on purpose: Django renders it with no
+request or context, and the error may be a failed database transaction, so it must not extend base.html (the
+footer queries the database) or reverse URLs. Not drawn yet: the request reference (needs request IDs in logging)
+and "Try again" (needs JS; reloading does the same).{% endcomment %}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server error — Allegany Env Data</title>
+<link rel="stylesheet" href="{% static 'css/tokens.css' %}">
+<link rel="stylesheet" href="{% static 'css/bundle.css' %}">
+<link rel="stylesheet" href="{% static 'css/site.css' %}">
+</head>
+<body class="ae">
+<a class="ae-skip" href="#main">Skip to main content</a>
+<header class="ae-header">
+  <div class="ae-header-inner">
+    <a class="ae-brand" href="/"><b>Allegany Env Data</b><span>Allegany County, NY</span></a>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <div class="site-column">
+    <div class="site-error">
+      <div class="site-error-icon"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg></div>
+      <p class="ae-caption site-error-code">ERROR 500</p>
+      <h1>Something went wrong on our side</h1>
+      <p>The page couldn’t load because of a server error. Nothing you entered was saved or changed. Try again in a minute.</p>
+      <div class="ae-row">
+        <a class="ae-btn ae-btn--primary" href="/">Go to the map</a>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>
