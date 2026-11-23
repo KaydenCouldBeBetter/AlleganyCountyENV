@@ -29,6 +29,38 @@ body { margin: 0; }
 .site-map-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .site-map { height: 680px; }
 .site-map-noscript { margin: 0; padding: var(--space-5); background: var(--surface); }
+
+/* Leaflet in the design system (static/js/county-map.js). Leaflet writes colors as SVG attributes; CSS overrides
+   them, so every color here is a token and the JS sets none. leaflet.css colors links #0078A8 with
+   .leaflet-container a, which outranks .ae-btn--*, so button and link colors are restated below. */
+.site-map.leaflet-container { font-family: var(--font-sans); font-size: 14px; line-height: 20px; background: var(--map-land); }
+.site-map.leaflet-container a { color: var(--accent); }
+.site-map.leaflet-container a.ae-btn--primary { color: var(--on-accent); }
+.site-map.leaflet-container a.ae-btn--primary:hover { color: var(--on-accent); }
+.site-map.leaflet-container a.ae-btn--secondary:hover { color: var(--accent-hover); }
+
+.site-town { stroke: var(--map-boundary); stroke-width: 1.5px; stroke-dasharray: 6 4; fill: var(--accent); fill-opacity: 0; }
+.site-town.is-hover, .site-town.is-selected, .site-town:focus-visible { stroke: var(--accent); stroke-width: 3px; stroke-dasharray: none; outline: none; }
+
+.site-marker { background: none; border: 0; }
+.site-marker svg { display: block; width: 16px; height: 16px; }
+.site-marker:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); border-radius: var(--radius-sm); }
+
+.site-map .leaflet-bar { border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: none; overflow: hidden; }
+.site-map .leaflet-bar a, .site-map .leaflet-bar a:hover { width: 36px; height: 36px; color: var(--ink); background: var(--surface); font: 700 20px/36px var(--font-sans); border-bottom-color: var(--border-strong); }
+.site-map .leaflet-bar a:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: calc(-1 * var(--focus-width)); }
+.site-map .leaflet-control-attribution { background: var(--surface); color: var(--ink-muted); font-size: 12px; line-height: 16px; }
+.site-map .leaflet-control-scale-line { border-color: var(--border-strong); color: var(--ink); background: var(--surface); font-size: 12px; }
+.site-map .leaflet-control.ae-map-legend { position: static; display: grid; gap: var(--space-1); }
+
+.site-map .leaflet-popup-content-wrapper { border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); }
+.site-map .leaflet-popup-content { margin: var(--space-3) var(--space-4); font-size: 14px; line-height: 20px; }
+.site-map .leaflet-popup-tip { box-shadow: var(--shadow-1); }
+.site-map.leaflet-container a.leaflet-popup-close-button { width: 32px; height: 32px; font: 400 22px/32px var(--font-sans); color: var(--ink-muted); }
+.site-map.leaflet-container a.leaflet-popup-close-button:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: calc(-1 * var(--focus-width)); }
+.site-popup { display: grid; gap: var(--space-2); justify-items: start; }
+.ae .site-popup h3 { font-size: 16px; line-height: 22px; padding-right: var(--space-5); }
+@media (max-width: 900px) { .site-map .leaflet-bar a, .site-map .leaflet-bar a:hover { width: 44px; height: 44px; line-height: 44px; } }
 @media (max-width: 900px) { .site-map-panel { max-width: none; } .site-map { height: 420px; } }
 
 /* Long text pages with an "On this page" list beside the article (G-11 Methods). Wraps above it on phones. */
