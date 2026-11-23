@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% comment %}P-03 Town summary (screens/public-account/P03-*.html). FIPS shown as county-subdivision, e.g. 36003-01209.{% endcomment %}
+
+{% block title %}Town of {{ town.name }} — Allegany Env Data{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'web:home' %}">Home</a></li>
+      <li><a href="{% url 'web:town_list' %}">Towns</a></li>
+      <li><span aria-current="page">Town of {{ town.name }}</span></li>
+    </ol>
+  </nav>
+  <div class="site-intro">
+    <h1>Town of {{ town.name }}</h1>
+    <p class="ae-meta-line">
+      <span>{{ town.parent.name }}, NY</span>
+      <span>FIPS <span class="ae-code">{{ town.fips|slice:":5" }}-{{ town.fips|slice:"5:" }}</span></span>
+      {% if town.land_area_km2 is not None %}<span>{{ town.land_area_km2 }} km² land area</span>{% endif %}
+    </p>
+  </div>
+  <div class="ae-disclaimer">
+    <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+    <p>Indicative only: shows proximity and screening comparisons, not cause. <a href="{% url 'web:methods' %}">Read the methods</a></p>
+  </div>
+  {# Coming in the next steps: town map, pressures (town_pressure_density), latest readings with the Live badge (town_latest_status), nearest monitoring site. #}
+</div>
+{% endblock %}

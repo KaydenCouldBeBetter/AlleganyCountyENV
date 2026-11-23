@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% comment %}P-02 Towns list (screens/public-account/P02-*.html).{% endcomment %}
+
+{% block title %}Towns — Allegany Env Data{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol><li><a href="{% url 'web:home' %}">Home</a></li><li><span aria-current="page">Towns</span></li></ol>
+  </nav>
+  <div class="site-intro">
+    <h1>Towns</h1>
+    <p class="ae-muted">All {{ towns|length }} towns in Allegany County with their monitoring sites and latest status. Open a town for details.</p>
+  </div>
+  {# Temporary list so town pages are reachable; P-02 replaces it with the rich table (D45), Spotlight filter, sort and CSV. #}
+  <ul>
+    {% for town in towns %}
+    <li><a href="{% url 'web:town_detail' town.fips %}">Town of {{ town.name }}</a></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

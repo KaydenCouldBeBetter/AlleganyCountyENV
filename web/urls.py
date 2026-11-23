@@ -1,9 +1,14 @@
 """Public and Analyst page routes. Routes and template names follow allegany-env-ui/docs/screen-index.md.
+The URL names are also what the header uses to mark the current page (templates/includes/header.html)."""
+from django.urls import path
 
-Planned in this batch:
-    ''              P-01 home with map      pages/home.html
-    'towns/<fips>/' P-03 town summary       towns/detail.html
-"""
+from . import views
+
 app_name = 'web'
 
-urlpatterns = []
+urlpatterns = [
+    path('', views.home, name='home'),                                  # P-01  pages/home.html
+    path('towns/', views.town_list, name='town_list'),                  # P-02  towns/list.html
+    path('towns/<str:fips>/', views.town_detail, name='town_detail'),   # P-03  towns/detail.html
+    path('methods/', views.methods, name='methods'),                    # G-11  pages/methods.html
+]

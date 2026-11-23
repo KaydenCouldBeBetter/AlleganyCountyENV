@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% comment %}G-11 Methods and disclaimer (screens/public-account/G11-*.html).{% endcomment %}
+
+{% block title %}Methods and disclaimer — Allegany Env Data{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol><li><a href="{% url 'web:home' %}">Home</a></li><li><span aria-current="page">Methods</span></li></ol>
+  </nav>
+  <div class="site-intro">
+    <h1>Methods and disclaimer</h1>
+    <p class="ae-muted">How we compare readings, count pressures and measure distance — in plain language.</p>
+  </div>
+  {# Coming in the next steps: "On this page" anchors and the method sections (G-11). #}
+</div>
+{% endblock %}

@@ -3,6 +3,13 @@
 
 body { margin: 0; }
 
+/* Page layouts, from the mockups' inline styles. site- classes are this project's own glue;
+   ae- classes belong to the design system (bundle.css). */
+.site-column { max-width: var(--content-max); margin-inline: auto; padding: var(--space-5) var(--space-6) 0; display: flex; flex-direction: column; gap: var(--space-5); }
+.site-wide { padding: var(--space-5) var(--space-6) 0; display: flex; flex-direction: column; gap: var(--space-4); }
+.site-intro { display: grid; gap: var(--space-1); max-width: 760px; }
+@media (max-width: 900px) { .site-column, .site-wide { padding-inline: var(--space-4); } }
+
 /* <main tabindex="-1"> only receives focus from the skip link; it is not a control, so no ring. */
 main:focus { outline: none; }
 
