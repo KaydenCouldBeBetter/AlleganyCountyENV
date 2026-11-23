@@ -25,12 +25,11 @@
 - **D53:** JIT off on the web connection. RLS inflates plan costs past `jit_above_cost`, and compilation cost 0.7–0.9 s per analysis query.
 
 ## For later sessions
-- **Merged with the Mac work** (branch `staff-audit-log`, on top of this branch): the `/staff/` restyle and the Admin audit log page. Their migration was renumbered from `0010_audit_user_index` to `0012_audit_user_index` (after `0011_analysis`); 172 tests pass. Only a database that ran the old Mac `0010_audit_user_index` (the Mac's `envdb`) needs a one-time fix before `migrate`, or `0012` fails with "already exists". Drop the index and the stale migration record, then migrate as usual (`0010_seed_streamflow_reference`, `0011_analysis` and `0012` then apply in order):
+- **Merged with the Mac work** (branch `staff-audit-log`, on top of this branch): the `/staff/` restyle and the Admin audit log page. Their migration was renumbered from `0010_audit_user_index` to `0012_audit_user_index` (after `0011_analysis`); 172 tests pass. Only a database that ran the old Mac `0010_audit_user_index` needs a one-time fix before `migrate`, or `0012` fails with "already exists". **Done on the Mac's `envdb` on Nov 23**; Fedora's `envdb` never had the old migration. If another such database turns up, this does nothing unless the stale record is there (so it never drops the index `0012` created), then migrate as usual:
   ```
-  docker compose exec -T db psql -U postgres -d envdb -c "DROP INDEX IF EXISTS audit.audit_log_user_idx; DELETE FROM django_migrations WHERE app = 'core' AND name = '0010_audit_user_index';"
+  docker compose exec -T db psql -U postgres -d envdb -c "DO \$\$ BEGIN IF EXISTS (SELECT 1 FROM django_migrations WHERE app = 'core' AND name = '0010_audit_user_index') THEN DROP INDEX audit.audit_log_user_idx; DELETE FROM django_migrations WHERE app = 'core' AND name = '0010_audit_user_index'; END IF; END \$\$;"
   .venv/bin/python manage.py migrate --database=migrator
   ```
-  Fedora's `envdb` never had the old migration and needs nothing.
 - **Pages:** call functions with typed arguments (`%s::numeric` for the radius, `%s::text[]` for types). Set `app.include_provisional` only for signed-in users with `?provisional=1`. Translate SQLSTATE 22023 (`envdb: the radius…`, `envdb: average by…`, `envdb: each period…`) into form errors.
 - **A-02 "readings checked"** counts distinct readings, not reading-standard pairs (query in `docs/analysis.md`).
 - `flow_baseline` covers `streamflow` only. Groundwater level and climate percentiles would reuse the pattern.
