@@ -93,6 +93,9 @@ DATABASES = {
         'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
         'ATOMIC_REQUESTS': True,
+        # JIT compiling added 0.7-0.9 s to the analysis views (their row-level-security cost estimates cross
+        # jit_above_cost) and never pays off at this data size. See docs/analysis.md, section 6.
+        'OPTIONS': {'options': '-c jit=off'},
     },
     'migrator': {
         'ENGINE': 'django.contrib.gis.db.backends.postgis',
