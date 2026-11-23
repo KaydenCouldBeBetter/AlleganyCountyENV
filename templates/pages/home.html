@@ -67,7 +67,7 @@ equivalent list of towns and works without JS. Only site types with data get a l
   {{ layers_json|json_script:"map-layers" }}
 
   {% else %}
-  {# Table view (rich table of towns, D45) comes in step 11d. #}
+  {% include "includes/town_table.html" %}
   {% endif %}
 </div>
 {% endblock %}

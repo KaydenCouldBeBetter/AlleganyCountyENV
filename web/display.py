@@ -18,6 +18,14 @@ SMALL_WORDS = {'a', 'an', 'and', 'at', 'above', 'below', 'by', 'for', 'in', 'nea
 KEEP_UPPER = {'NY', 'PA', 'US', 'USA', 'USGS', 'DEC', 'NYS'}
 
 
+def join_words(words):
+    """['a'] -> 'a'; ['a', 'b'] -> 'a and b'; ['a', 'b', 'c'] -> 'a, b and c'."""
+    words = list(words)
+    if len(words) < 2:
+        return ''.join(words)
+    return f"{', '.join(words[:-1])} and {words[-1]}"
+
+
 def _capitalize(word):
     """'CREEK,' -> 'Creek,'; '(BELMONT)' -> '(Belmont)'; 'WILKES-BARRE' -> 'Wilkes-Barre'."""
     return re.sub(r"[A-Za-z]+", lambda m: m.group(0).capitalize(), word.lower())

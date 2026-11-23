@@ -1,7 +1,15 @@
 """Display helpers (web/display.py). No database."""
 from django.test import SimpleTestCase
 
-from web.display import site_display_name
+from web.display import join_words, site_display_name
+
+
+class JoinWordsTests(SimpleTestCase):
+    def test_lists_read_as_prose(self):
+        self.assertEqual(join_words([]), '')
+        self.assertEqual(join_words(['stream gages']), 'stream gages')
+        self.assertEqual(join_words(['stream gages', 'groundwater wells']), 'stream gages and groundwater wells')
+        self.assertEqual(join_words(['a', 'b', 'c']), 'a, b and c')
 
 
 class SiteDisplayNameTests(SimpleTestCase):

@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, render
 
 from core.models import Locality
 
-from .display import MAP_LAYERS
+from .display import MAP_LAYERS, join_words
 from .queries import map_sites, town_outlines
 
 LAYER_GROUPS = [('monitoring', 'Measured conditions'), ('pressure', 'Pressures')]
@@ -54,11 +54,17 @@ def home(request):
         context['towns_geojson'] = town_outlines(county)
         context['sites_geojson'] = sites
     else:
-        per_town = Counter((p['town_fips'], p['kind']) for p in props)
-        context['town_rows'] = [{'town': town, 'monitoring': per_town[(town.fips, 'monitoring')],
-                                 'pressure': per_town[(town.fips, 'pressure')]}
-                                for town in county.children.filter(level='town').order_by('name')]
-        context['has_pressures'] = any(l['group'] == 'pressure' for l in layers)
+        # The table is the map's full equivalent: every type, whatever ?layers= says (the links keep it for Map).
+        per_town = Counter((p['town_fips'], p['type']) for p in props)
+        monitoring = [l for l in layers if l['group'] == 'monitoring']
+        pressures = [l for l in layers if l['group'] == 'pressure']  # one column each, in panel order
+        context['pressure_layers'] = pressures
+        context['monitoring_note'] = join_words(l['label'].lower() for l in monitoring)
+        context['town_rows'] = [{
+            'town': town,
+            'monitoring': sum(per_town[(town.fips, l['code'])] for l in monitoring),
+            'pressures': [per_town[(town.fips, l['code'])] for l in pressures],
+        } for town in county.children.filter(level='town').order_by('name')]
     return render(request, 'pages/home.html', context)
 
 
