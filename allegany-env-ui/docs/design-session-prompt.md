@@ -120,7 +120,7 @@ Every row is a required screen at both widths. "States" are extra artboards; dra
 | S-13 | Standards list and form (comparator, limit, compare statistic, averaging period, water class, citation, effective dates) | /staff/core/standard/… | admin/change_list.html, change_form.html | Admin | US-20 | overlapping effective dates refused |
 | S-14 | Other reference data: parameters (plausible range), units, water classes, data sources (terms, attribution), site types, qualifiers. One list and one form per model; they can share a pattern. | /staff/core/&lt;model&gt;/ | admin/change_list.html, change_form.html | Admin | US-20 | — |
 | S-15 | Localities list with a read-only map preview, and a note that counties are added at the command line | /staff/core/locality/ | admin/change_list.html | Admin | US-21 | — |
-| S-16 | Audit log: filters by user, action, table and date; read-only; old vs new values side by side | /staff/audit/auditlog/ | admin/change_list.html | Admin | US-22 | — |
+| S-16 | Audit log: filters by user, action, table and date; read-only; old vs new values side by side | /staff/core/auditlog/ | admin/change_list.html | Admin | US-22 | — |
 | S-17 | Export log | /staff/core/exportlog/ | admin/change_list.html | Admin | US-11 | — |
 | S-18 | Backups: history with checksum and status, "Run backup now", and a panel explaining that restore is command-line only | /staff/backups/ | admin/backups.html | Admin | US-23 | backup running; backup failed |
 </screen_inventory>
