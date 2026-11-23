@@ -184,5 +184,9 @@ MAILERS = {
     },
 }
 
+# USGS Water Data APIs (manage.py import_usgs). Optional: without a key USGS rate-limits requests (HTTP 429).
+# Free key: https://api.waterdata.usgs.gov/signup/. Sent only as the X-Api-Key header, never in a URL.
+USGS_API_KEY = os.environ.get('USGS_API_KEY', '')
+
 # Tests run inside rolled-back transactions on the existing database (no role can CREATEDB).
 TEST_RUNNER = 'config.test_runner.ExistingDatabaseRunner'
