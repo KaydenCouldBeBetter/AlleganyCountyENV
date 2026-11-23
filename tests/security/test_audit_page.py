@@ -136,13 +136,19 @@ class AuditPageTests(SecurityTestCase):
         cur = connections[DB].cursor()
         cur.execute('RESET ROLE')
         cur.execute("INSERT INTO audit.audit_log (occurred_at, db_role, table_name, row_pk, action, new_row) "
-                    "VALUES (now() - interval '30 days', 'envdb_import', 'core_unit', '777', 'INSERT', '{\"name\": \"old\"}')")
+                    "VALUES (now() - interval '30 days', 'envdb_import', 'core_unit', 'old-777', 'INSERT', '{\"name\": \"old\"}')")
         self.q('kayden', 'UPDATE core_parameter SET plausible_max = 30')
-        self.assertInRows('777', self.get('kayden'))
+        # The test database keeps committed audit rows from migrations (e.g. 0013's seed), so ids run into the tens of
+        # thousands and a 30-day-old row can fall off the first page of 50. Hence: find the old row by its id (not by
+        # scanning page 1), give it an id no real row has, and compare Row cells exactly (a substring '777' also
+        # matched links such as /auditlog/44777/).
+        self.assertEqual(self.col(self.get('kayden', q='old-777'), 'row_code'), ['old-777'])
         today = self.get('kayden', when='today')
         self.assertInRows('core_parameter', today)
-        self.assertNotInRows('777', today)
-        self.assertNotInRows('777', self.get('kayden', when='week'))
+        for when, response in (('today', today), ('week', self.get('kayden', when='week'))):
+            with self.subTest(when=when):
+                self.assertTrue(self.col(response, 'row_code'), 'no result rows')
+                self.assertNotIn('old-777', self.col(response, 'row_code'))
 
     def test_search_by_row_id(self):
         self.audit_ids_marker()

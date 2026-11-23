@@ -1,0 +1,17 @@
+{
+  "type": "FeatureCollection",
+  "numberReturned": 3,
+  "timeStamp": "2026-11-23T20:44:53.969973Z",
+  "links": [
+    {"rel": "next", "type": "application/geo+json", "title": "Items (next)", "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items?cursor=MzA1OGE2NTUtMDVhNi00ZGM0LWI2ZGUtNTk2ZWJjYThhNzM4&time_series_id=5253e370ca284bbabbf5c70eb60fe323&limit=50000&f=json"},
+    {"rel": "collection", "type": "application/json", "title": "Daily values", "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily"}
+  ],
+  "features": [
+    {"type": "Feature", "id": "19e4e0aa-1625-4410-b7c7-339a6b785932", "geometry": null,
+     "properties": {"time": "2025-01-04", "value": "408", "unit_of_measure": "ft^3/s", "approval_status": "Approved", "qualifier": ["ESTIMATED"]}},
+    {"type": "Feature", "id": "04200594-cb5e-422d-9d5c-0585c90875f6", "geometry": null,
+     "properties": {"time": "2016-01-04", "value": "642", "unit_of_measure": "ft^3/s", "approval_status": "Approved", "qualifier": ["ICE"]}},
+    {"type": "Feature", "id": "0814b536-777e-4002-b6f8-5defc0fee541", "geometry": null,
+     "properties": {"time": "2025-01-03", "value": "463", "unit_of_measure": "ft^3/s", "approval_status": "Approved", "qualifier": ["ESTIMATED"]}}
+  ]
+}

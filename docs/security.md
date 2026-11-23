@@ -14,9 +14,9 @@ R read, I insert, U update, D delete. "own" = rows where `user_id` is the signed
 
 | Table | Public | Analyst | Steward | Admin | `envdb_import` | `envdb_readonly` |
 |---|---|---|---|---|---|---|
-| observation | R validated | R validated + provisional | R as Analyst + rejected in own localities; I/U in own localities | R/I/U all | R all; I/U provisional only ★ | R validated |
+| observation | R validated | R validated + provisional | R as Analyst + rejected in own localities; I/U in own localities | R/I/U all | R all; I provisional or validated (with its run); U rows still its own (provisional, or validated by the importer); never rejected ★ (0014) | R validated |
 | observation DELETE | nobody has the grant; trigger refuses validated rows for every role |
-| observation_qualifier ★ | follows observation | same | I/U for own localities | all | R; I on provisional | R (follows observation) |
+| observation_qualifier ★ | follows observation | same | I/U for own localities | all | R; I/D on observations the importer may still update (0014) | R (follows observation) |
 | site, well/spill/remediation detail | R | R | R; I/U in own localities (checked after `site_set_locality`) | R/I/U | R/I/U | R |
 | locality, data_source, unit, parameter, water_class, standard, site_type, qualifier | R | R | R | R/I/U/D | R | R |
 | saved_comparison, saved_comparison_locality, watch | — | own | own | **own only** | — | — |
@@ -27,6 +27,8 @@ R read, I insert, U update, D delete. "own" = rows where `user_id` is the signed
 | import_run ★ | — | — | R own or own localities; I/U own | all | R/I/U | — |
 | backup_log ★ | — | — | — | R/I/U | — | — |
 | audit.audit_log | — | — | — | R | — | — |
+
+**Importer's own rows (0014, D54–D56):** an observation belongs to the importer while it is provisional, or validated with `import_run_id` set and `reviewed_by_id` NULL (USGS approval). `observation_stamp_review` sets `reviewed_by` to the acting web user on any status change, so once a Steward or Admin validates or rejects a row, re-runs can no longer change it or its flags. This replaced the session-3 rule "import may only write provisional observations". Limitation: a status change made directly in SQL by the migrator or a superuser also leaves `reviewed_by` NULL, so only the web UI and the importer should change status.
 
 `envdb_owner`: no policy on any table (D41), so it sees nothing. `envdb_migrator`: one permissive policy per table (data migrations only). `envdb_backup`: BYPASSRLS, SELECT only. `envdb_readonly`: exactly what Public sees (D50, `core/sql/0011_analysis.sql`): `readonly_read` on places, sites and reference data, `readonly_validated` on observations; no access to people or logs. Its policies do not call `app_role()`, so setting `app.user_id` changes nothing for it. `envdb_definer`: narrow read policies on `auth_user_groups`, `steward_assignment`, `core_locality`, insert-only on the audit log.
 Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) are deliberately outside RLS.
