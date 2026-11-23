@@ -25,14 +25,19 @@
 - **D53:** JIT off on the web connection. RLS inflates plan costs past `jit_above_cost`, and compilation cost 0.7–0.9 s per analysis query.
 
 ## For later sessions
-- **Merging with the Mac branch:** the unpushed Mac commits (`/staff/` restyle, audit log page) add `0010_audit_user_index`, which collides with GitHub's `0010_seed_streamflow_reference`. Renumber the Mac one to `0012` (depending on `0011_analysis`) when merging. The Mac working database `envdb` has the Mac `0010` applied and does **not** have `0011` yet. Only `envdb_test` was migrated in this session.
+- **Merged with the Mac work** (branch `staff-audit-log`, on top of this branch): the `/staff/` restyle and the Admin audit log page. Their migration was renumbered from `0010_audit_user_index` to `0012_audit_user_index` (after `0011_analysis`); 172 tests pass. Only a database that ran the old Mac `0010_audit_user_index` (the Mac's `envdb`) needs a one-time fix before `migrate`, or `0012` fails with "already exists". Drop the index and the stale migration record, then migrate as usual (`0010_seed_streamflow_reference`, `0011_analysis` and `0012` then apply in order):
+  ```
+  docker compose exec -T db psql -U postgres -d envdb -c "DROP INDEX IF EXISTS audit.audit_log_user_idx; DELETE FROM django_migrations WHERE app = 'core' AND name = '0010_audit_user_index';"
+  .venv/bin/python manage.py migrate --database=migrator
+  ```
+  Fedora's `envdb` never had the old migration and needs nothing.
 - **Pages:** call functions with typed arguments (`%s::numeric` for the radius, `%s::text[]` for types). Set `app.include_provisional` only for signed-in users with `?provisional=1`. Translate SQLSTATE 22023 (`envdb: the radius…`, `envdb: average by…`, `envdb: each period…`) into form errors.
 - **A-02 "readings checked"** counts distinct readings, not reading-standard pairs (query in `docs/analysis.md`).
 - `flow_baseline` covers `streamflow` only. Groundwater level and climate percentiles would reuse the pattern.
 - `notify_exceedance` (US-25) can reuse the standard-matching rule but must insert through a definer-owned function.
-- The Mac dev setup on this branch needs the Homebrew GDAL/GEOS paths, which live in the unpushed Mac commit. This session ran tests with a throwaway settings module outside the repo.
+- Mac dev setup (Homebrew GDAL/GEOS paths, arm64 PostGIS image) comes with `staff-audit-log`; `analysis-functions` alone needs a local settings override on the Mac.
 
 ## Next
-1. Push the USGS importer from Fedora; merge it and the Mac commits with this branch (renumber the Mac migration).
+1. Push the USGS importer from Fedora and merge it; check its migration numbers against `0011_analysis` and `0012_audit_user_index`.
 2. Load real USGS data into `envdb`, validate a sample, and compare `flow_baseline` with the USGS daily flow statistics for 04221000 as a sanity check.
 3. First pages: `base.html` with header and footer, then P-01 home map and P-03 town page (`town_pressure_density`, `town_latest_status`, `nearest_monitoring_site`).
