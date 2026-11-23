@@ -1,6 +1,6 @@
 # Project Record — Allegany County Environmental Data System
 
-*As of Wed Nov 4, 2026. Source of truth for status and decisions; details live in requirements.md and design.md.*
+*As of Mon Nov 23, 2026. Source of truth for status and decisions; details live in requirements.md and design.md.*
 
 ## Project
 - **Course:** CISY 8503 Applied Database Management, Alfred State College — Prof. Evan Enke
@@ -16,7 +16,7 @@
 | 2 Requirements gathering | Approved |
 | 3 Analysis & specification, Needs Assessment, approval packet | Approved |
 | 4 Design | Complete; awaiting Enke's approval + 3 security quiz answers. High-fidelity mockups done in Claude Design (Nov 2): design system "Allegany Env — Civic" + three canvases (Public & Account, Analyst, Staff), all 46 screens at 1440 and 390 with their states; index in screen-index.md. Kayden accepted the mockups as the starting point for the build (Nov 2). |
-| 5 Implementation | In progress (Nov 4). Done and tested (113 tests): PostgreSQL/PostGIS container with roles and schemas, 22 models + migrations, database security layer (RLS, audit log, triggers, identity middleware; `docs/security.md`), reference seed (TIGER and USGS sources, streamflow parameter), `add_locality` (Allegany County + 29 towns loaded), separate test database. Not started: observation importers, analysis views, pages, accounts, staff admin restyle. Details: `docs/session-3-progress.md`, `docs/session-4-progress.md` |
+| 5 Implementation | In progress (Nov 23). Done and tested (156 tests): PostgreSQL/PostGIS container with roles and schemas, 22 models + migrations, database security layer (RLS, audit log, triggers, identity middleware; `docs/security.md`), reference seed (TIGER and USGS sources, streamflow parameter), `add_locality` (Allegany County + 29 towns loaded), separate test database, analysis layer (exceedance, density, proximity, trends, flow baseline, latest status; `docs/analysis.md`; every analysis < 0.3 s on 10 years of synthetic data). Not started: other observation importers (USGS importer built on the Fedora machine, not yet pushed), pages, accounts, staff admin restyle. Details: `docs/session-3-progress.md`, `docs/session-4-progress.md`, `docs/session-5-progress.md` |
 | 6–9 | Not started (6 Testing, 7 Deployment, 8 Security & recovery plan, 9 Demo & submission) |
 
 **Budget:** ~13 of 40 hours used as of Nov 2 (not updated since; Phase 5 had ~15.5 hours). No due date (two-hand-ins-per-week rule still applies; this lab can't be submitted before the week of Nov 9).
@@ -55,7 +55,7 @@ PostgreSQL 18 + PostGIS (DBMS approved by Enke; PostGIS and hand-written SQL acc
 | D32 | Documentation lives in the repo as Markdown; README carries cover-page details |
 | D33 | No due date; one county to start |
 | D34 | `standard.compare_statistic` says which observation statistic a standard is checked against |
-| D35 | All analysis views `security_invoker = true`; materialized baseline built from validated data only |
+| D35 | All analysis views `security_invoker = true`; baseline built from validated data only (a plain view, not materialized: D51) |
 | D36 | Server-rendered pages; four Docker Compose services (caddy, web, db, backup) |
 | D37 | Identity passed as transaction-local `app.user_id`; DB derives role; no identity = Public (fail closed) |
 | D38 | No Django superusers (CHECK `is_superuser = false`) |
@@ -69,6 +69,11 @@ PostgreSQL 18 + PostGIS (DBMS approved by Enke; PostGIS and hand-written SQL acc
 | D46 | "Include provisional data" starts Off on every visit; the choice lasts only for the current page/URL (?provisional=1) and is never saved per user |
 | D47 | A town is a TIGER county subdivision with `FUNCSTAT = 'A'` (active government): towns and cities, not reservations or fictitious areas. In Allegany County this excludes Oil Springs (1.5 km² reservation carved out of Cuba), so the town map has a small hole and a site placed there is refused as "outside every town". The county outline is the union of its towns. Loaded by `manage.py add_locality` |
 | D48 | Tests run only in a separate database `<POSTGRES_DB>_test`, never in the working database: they assert exact row counts and write fixtures, which cannot share a database with real data. The test runner refuses to start on any non-`_test` database and migrates the test database on every run. No role has CREATEDB (NFR S5), so the superuser creates it (`db/init`, or `db/bootstrap/test-database.sh` for an existing volume) |
+| D49 | When a class-specific standard and an all-classes standard cover the same parameter, comparator and averaging period on a date, only the class-specific one applies, so a reading is never counted twice. Annual means use the standard in force on the year's last reading |
+| D50 | `envdb_readonly` (psql, QGIS, hand checks) sees exactly what Public sees: validated readings, places, sites, reference data; nothing about people or logs. Fixed in its own policies, not `app_role()`, because any session can set `app.user_id` |
+| D51 | `analysis.flow_baseline` is a plain view computed on demand, not materialized: a materialized view refreshes as its owner, who sees no rows (D41). About 45 ms per gage |
+| D52 | The "Include provisional data" toggle (D46) reaches the database as the transaction-local setting `app.include_provisional = 'on'`, set like `app.user_id`. Unset means validated only, so Analyst-toggle-off, Public and hand-run SQL agree. Rejected readings are never used in any analysis, even by Admins |
+| D53 | JIT is off on the web connection (`-c jit=off` in `config/settings.py`): RLS makes the analysis plans look expensive, and compiling them cost 0.7–0.9 s per query for no gain at this data size |
 
 ## Open items
 - Check the USGS terms URL/wording and the 0 to 100,000 ft³/s plausible range in migration `0010_seed_streamflow_reference` (written from memory / a judgment call; both appear publicly).
