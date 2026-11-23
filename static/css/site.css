@@ -12,5 +12,8 @@ main:focus { outline: none; }
 .ae-mobile-nav[hidden] { display: none; }
 @media (min-width: 901px) { .ae-mobile-nav { display: none; } }
 
+/* Footer: bundle.css zeroes paragraph margins; the mockup spaces a second paragraph by space-2. */
+.ae-footer p + p { margin-top: var(--space-2); }
+
 /* Django messages, shown as Banners above the page content. */
 .ae-messages { display: grid; gap: var(--space-3); padding-block: var(--space-4) 0; }
