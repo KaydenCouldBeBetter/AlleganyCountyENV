@@ -43,7 +43,9 @@ body { margin: 0; }
 .site-town.is-hover, .site-town.is-selected, .site-town:focus-visible { stroke: var(--accent); stroke-width: 3px; stroke-dasharray: none; outline: none; }
 
 .site-marker { background: none; border: 0; }
-.site-marker svg { display: block; width: 16px; height: 16px; }
+/* 20 px with a surface-colored halo so markers read over busy OSM tiles (forest, roads, place labels).
+   Panel and legend icons stay 16 px. Keep the size in step with iconSize in county-map.js. */
+.site-marker svg { display: block; width: 20px; height: 20px; filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface)); }
 .site-marker:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); border-radius: var(--radius-sm); }
 
 .site-map .leaflet-bar { border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: none; overflow: hidden; }
@@ -62,6 +64,9 @@ body { margin: 0; }
 .ae .site-popup h3 { font-size: 16px; line-height: 22px; padding-right: var(--space-5); }
 @media (max-width: 900px) { .site-map .leaflet-bar a, .site-map .leaflet-bar a:hover { width: 44px; height: 44px; line-height: 44px; } }
 @media (max-width: 900px) { .site-map-panel { max-width: none; } .site-map { height: 420px; } }
+
+/* Rich table of towns (templates/includes/town_table.html): tools, table and note 8 px apart, as in the mockup. */
+.site-table-section { display: flex; flex-direction: column; gap: var(--space-2); }
 
 /* Long text pages with an "On this page" list beside the article (G-11 Methods). Wraps above it on phones. */
 .site-toc-layout { display: flex; flex-wrap: wrap; gap: var(--space-7); align-items: flex-start; }
