@@ -1,6 +1,6 @@
 # Session 5 plan: USGS daily-values importer
 
-**Branch:** `feature/usgs-importer` · **Written:** Nov 23, 2026 · **Status:** plan only, no importer code yet.
+**Branch:** `feature/usgs-importer` · **Written:** Nov 23, 2026 · **Status:** built and loaded the same day; see `docs/session-5-progress.md`. One change from section 5: the loader went into `core/importers/usgs_loader.py` (not `usgs.py`) so the client stays free of database code.
 
 Goal (US-13, UC-3, R2): `manage.py import_usgs 36003` finds every USGS monitoring location in the county that still
 reports daily values, loads them as sites and observations through the `envdb_import` role, and can be re-run any

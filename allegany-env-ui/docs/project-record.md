@@ -1,6 +1,6 @@
 # Project Record — Allegany County Environmental Data System
 
-*As of Wed Nov 4, 2026. Source of truth for status and decisions; details live in requirements.md and design.md.*
+*As of Mon Nov 23, 2026. Source of truth for status and decisions; details live in requirements.md and design.md.*
 
 ## Project
 - **Course:** CISY 8503 Applied Database Management, Alfred State College — Prof. Evan Enke
@@ -16,7 +16,7 @@
 | 2 Requirements gathering | Approved |
 | 3 Analysis & specification, Needs Assessment, approval packet | Approved |
 | 4 Design | Complete; awaiting Enke's approval + 3 security quiz answers. High-fidelity mockups done in Claude Design (Nov 2): design system "Allegany Env — Civic" + three canvases (Public & Account, Analyst, Staff), all 46 screens at 1440 and 390 with their states; index in screen-index.md. Kayden accepted the mockups as the starting point for the build (Nov 2). |
-| 5 Implementation | In progress (Nov 4). Done and tested (113 tests): PostgreSQL/PostGIS container with roles and schemas, 22 models + migrations, database security layer (RLS, audit log, triggers, identity middleware; `docs/security.md`), reference seed (TIGER and USGS sources, streamflow parameter), `add_locality` (Allegany County + 29 towns loaded), separate test database. Not started: observation importers, analysis views, pages, accounts, staff admin restyle. Details: `docs/session-3-progress.md`, `docs/session-4-progress.md` |
+| 5 Implementation | In progress (Nov 23). Done and tested (175 tests): PostgreSQL/PostGIS container with roles and schemas, 22 models + migrations, database security layer (RLS, audit log, triggers, identity middleware; `docs/security.md`), reference seed (TIGER and USGS sources, streamflow, groundwater depth, gage height, USGS qualifiers), `add_locality` (Allegany County + 29 towns loaded), separate test database, USGS importer `import_usgs` (14,722 daily values at 4 sites loaded). Not started: WQP and DEC importers, analysis views, pages, accounts, staff admin restyle. Details: `docs/session-3-progress.md`, `docs/session-4-progress.md`, `docs/session-5-progress.md` |
 | 6–9 | Not started (6 Testing, 7 Deployment, 8 Security & recovery plan, 9 Demo & submission) |
 
 **Budget:** ~13 of 40 hours used as of Nov 2 (not updated since; Phase 5 had ~15.5 hours). No due date (two-hand-ins-per-week rule still applies; this lab can't be submitted before the week of Nov 9).
@@ -69,9 +69,18 @@ PostgreSQL 18 + PostGIS (DBMS approved by Enke; PostGIS and hand-written SQL acc
 | D46 | "Include provisional data" starts Off on every visit; the choice lasts only for the current page/URL (?provisional=1) and is never saved per user |
 | D47 | A town is a TIGER county subdivision with `FUNCSTAT = 'A'` (active government): towns and cities, not reservations or fictitious areas. In Allegany County this excludes Oil Springs (1.5 km² reservation carved out of Cuba), so the town map has a small hole and a site placed there is refused as "outside every town". The county outline is the union of its towns. Loaded by `manage.py add_locality` |
 | D48 | Tests run only in a separate database `<POSTGRES_DB>_test`, never in the working database: they assert exact row counts and write fixtures, which cannot share a database with real data. The test runner refuses to start on any non-`_test` database and migrates the test database on every run. No role has CREATEDB (NFR S5), so the superuser creates it (`db/init`, or `db/bootstrap/test-database.sh` for an existing volume) |
+| D49 | Human review wins: an import re-run never changes an observation a Steward or Admin validated or rejected (`reviewed_by` set); it is skipped, counted in `rows_skipped`, and a differing USGS value is reported |
+| D50 | USGS `Approved` values import as `validated`, `Provisional` as `provisional` (USGS approval is a published review). `envdb_import` may insert provisional or validated rows with its run, never `rejected`, and may update only rows that are provisional or that it validated itself (`import_run_id` set, `reviewed_by_id` NULL). Migration 0012; replaces the session-3 rule "import writes provisional only" |
+| D51 | USGS approval is also stored as a flag (`P`/`A`), and USGS qualifier words map to short codes (`ESTIMATED→e`, `ICE→Ice`, `REVISED→R`, `GREATERTHAN→>`, `LESSTHAN→<`, `EQUIP→Eqp`). Flags USGS drops are removed (DELETE grant for `envdb_import`, limited by RLS to rows it may update) |
+| D52 | An unknown USGS qualifier word does not stop the import: the value is saved without it and the word is listed as a warning on the run, so an Admin can add the qualifier and re-run |
+| D53 | USGS scope = live daily-mean series (statistic 00003) of mapped parameters: streamflow 00060, groundwater depth 72019, gage height 00065. In Allegany County that is 4 series at 4 sites (Nov 2026) |
+| D54 | Import window: `--start`/`--end` override; otherwise 2016-01-01 on a series' first load (D18), then the earlier of 30 days ago and its oldest still-provisional value, so USGS approvals and revisions are picked up |
+| D55 | A USGS site must fall inside one of the county's towns (checked before writing); otherwise it is skipped and reported instead of failing the run (e.g. a point in the Oil Springs hole, D47). Sites are found by FIPS at the API, placed by geometry |
+| D56 | Import run lifecycle: the `ImportRun` is committed as `running` first; data and the `succeeded` mark go in one transaction; on any error the data rolls back and the run is marked `failed` with the message. `file_sha256` covers every response body in fetch order (it differs between runs because USGS stamps each response) |
 
 ## Open items
-- Check the USGS terms URL/wording and the 0 to 100,000 ft³/s plausible range in migration `0010_seed_streamflow_reference` (written from memory / a judgment call; both appear publicly).
+- Read the USGS terms page and confirm the wording in migration `0010_seed_streamflow_reference` (the URL resolves; checked Nov 23), and read the provisional-data statement (https://waterdata.usgs.gov/provisional-data-statement/, refuses scripts) in a browser before quoting it. The 0 to 100,000 ft³/s range is confirmed safe (Wellsville record peak 38,500 ft³/s, 1972). The groundwater (−100 to 1,000 ft) and gage-height (−10 to 50 ft) ranges in `0011` are judgment calls.
+- "Live" badge next to values from series USGS still updates daily (requested Nov 23; see `docs/session-5-progress.md`).
 - Phase 4 approval + quiz answers (owner without FORCE; why backup role needs BYPASSRLS; views without security_invoker).
 - Request AQS Data Mart key and NCEI CDO token (Should items only).
 - Import-time checks: AQS monitor in county? Alfred GHCN station ID? County well count? Any TRI facilities?
