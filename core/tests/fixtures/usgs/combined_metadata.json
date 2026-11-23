@@ -1,0 +1,91 @@
+{
+  "type": "FeatureCollection",
+  "numberReturned": 5,
+  "timeStamp": "2026-11-23T20:46:50.161409Z",
+  "links": [
+    {"rel": "self", "type": "application/geo+json", "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/combined-metadata/items?f=json&state_code=36&county_code=003&statistic_id=00003&limit=10000"},
+    {"rel": "collection", "type": "application/json", "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/combined-metadata"}
+  ],
+  "features": [
+    {
+      "type": "Feature",
+      "id": "5253e370ca284bbabbf5c70eb60fe323",
+      "properties": {
+        "id": "5253e370ca284bbabbf5c70eb60fe323",
+        "monitoring_location_id": "USGS-04221000",
+        "monitoring_location_name": "GENESEE RIVER AT WELLSVILLE NY",
+        "state_code": "36", "county_code": "003", "county_name": "Allegany County",
+        "site_type_code": "ST", "site_type": "Stream",
+        "parameter_code": "00060", "parameter_name": "Discharge", "unit_of_measure": "ft^3/s",
+        "statistic_id": "00003", "computation_identifier": "Mean", "data_type": "Daily values", "primary": "Primary",
+        "begin": "1955-10-01T04:00:00+00:00", "end": "2026-11-22T05:00:00+00:00",
+        "drainage_area": 288.0
+      },
+      "geometry": {"type": "Point", "coordinates": [-77.95727777777778, 42.122277777777775]}
+    },
+    {
+      "type": "Feature",
+      "id": "e37142d92f204e008083a2792c34f05a",
+      "properties": {
+        "id": "e37142d92f204e008083a2792c34f05a",
+        "monitoring_location_id": "USGS-421512077472801",
+        "monitoring_location_name": "Local number, Ag-261, at Alfred NY",
+        "state_code": "36", "county_code": "003", "county_name": "Allegany County",
+        "site_type_code": "GW", "site_type": "Well",
+        "parameter_code": "72019", "parameter_name": "Water level, depth LSD", "unit_of_measure": "ft",
+        "statistic_id": "00003", "computation_identifier": "Mean", "data_type": "Daily values", "primary": "Primary",
+        "begin": "2002-11-06T05:00:00+00:00", "end": "2026-11-21T05:00:00+00:00",
+        "drainage_area": null
+      },
+      "geometry": {"type": "Point", "coordinates": [-77.79083333333332, 42.253305555555556]}
+    },
+    {
+      "type": "Feature",
+      "id": "81306d703d844f9c98d7f3bae04bc6e1",
+      "properties": {
+        "id": "81306d703d844f9c98d7f3bae04bc6e1",
+        "monitoring_location_id": "USGS-03010674",
+        "monitoring_location_name": "ROOT CREEK AT DAVIS STREET AT BOLIVAR NY",
+        "state_code": "36", "county_code": "003", "county_name": "Allegany County",
+        "site_type_code": "ST", "site_type": "Stream",
+        "parameter_code": "00065", "parameter_name": "Gage height", "unit_of_measure": "ft",
+        "statistic_id": "00003", "computation_identifier": "Mean", "data_type": "Daily values", "primary": "Primary",
+        "begin": "2012-10-30T04:00:00+00:00", "end": "2026-11-21T05:00:00+00:00",
+        "drainage_area": 8.29
+      },
+      "geometry": {"type": "Point", "coordinates": [-78.1629444444444, 42.0643888888889]}
+    },
+    {
+      "type": "Feature",
+      "id": "685afce187ca4d1e8edfe4f0ae32416f",
+      "properties": {
+        "id": "685afce187ca4d1e8edfe4f0ae32416f",
+        "monitoring_location_id": "USGS-04221000",
+        "monitoring_location_name": "GENESEE RIVER AT WELLSVILLE NY",
+        "state_code": "36", "county_code": "003", "county_name": "Allegany County",
+        "site_type_code": "ST", "site_type": "Stream",
+        "parameter_code": "80154", "parameter_name": "Suspnd sedmnt conc", "unit_of_measure": "mg/l",
+        "statistic_id": "00003", "computation_identifier": "Mean", "data_type": "Daily values", "primary": "Primary",
+        "begin": "1975-04-01T04:00:00+00:00", "end": "1977-09-29T04:00:00+00:00",
+        "drainage_area": 288.0
+      },
+      "geometry": {"type": "Point", "coordinates": [-77.95727777777778, 42.122277777777775]}
+    },
+    {
+      "type": "Feature",
+      "id": "0abfaadfc0d64a16affc32213d8c43df",
+      "properties": {
+        "id": "0abfaadfc0d64a16affc32213d8c43df",
+        "monitoring_location_id": "USGS-04222000",
+        "monitoring_location_name": "CANEADEA CREEK AT CANEADEA NY",
+        "state_code": "36", "county_code": "003", "county_name": "Allegany County",
+        "site_type_code": "ST", "site_type": "Stream",
+        "parameter_code": "00060", "parameter_name": "Discharge", "unit_of_measure": "ft^3/s",
+        "statistic_id": "00003", "computation_identifier": "Mean", "data_type": "Daily values", "primary": "Primary",
+        "begin": "1949-10-01T05:00:00+00:00", "end": "1968-09-29T04:00:00+00:00",
+        "drainage_area": null
+      },
+      "geometry": {"type": "Point", "coordinates": [-78.1622222222222, 42.3872222222222]}
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "type": "FeatureCollection",
+  "numberReturned": 2,
+  "timeStamp": "2026-11-23T20:44:54.512048Z",
+  "links": [
+    {"rel": "collection", "type": "application/json", "title": "Daily values", "href": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily"}
+  ],
+  "features": [
+    {"type": "Feature", "id": "11c29a2c-d873-45dc-b4c1-86396193a48b", "geometry": null,
+     "properties": {"time": "2026-11-17", "value": "51.8", "unit_of_measure": "ft^3/s", "approval_status": "Provisional", "qualifier": null}},
+    {"type": "Feature", "id": "1749557d-825e-4bb3-be53-df1894342d03", "geometry": null,
+     "properties": {"time": "2026-11-15", "value": "59.3", "unit_of_measure": "ft^3/s", "approval_status": "Provisional", "qualifier": null}}
+  ]
+}
