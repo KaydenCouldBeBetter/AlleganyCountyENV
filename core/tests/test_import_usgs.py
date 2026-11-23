@@ -4,11 +4,15 @@ tests also prove the import role's grants and policies are enough. A fake client
 Fixtures sit in the made-up county 99001 (state 99 does not exist), far from Allegany (D48 note)."""
 from datetime import date, datetime, timezone as dt_timezone
 from decimal import Decimal
+from io import StringIO
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.gis.geos import GEOSGeometry
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import connections
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from core.importers.usgs import DailyValue, Series, UsgsError
 from core.importers.usgs_loader import HISTORY_START, import_usgs
@@ -269,3 +273,62 @@ class BadDataTests(UsgsLoaderTestCase):
         run = ImportRun.objects.using(DB).get()
         self.assertEqual((run.status, run.error_message, run.rows_added), ('failed', 'UsgsError: USGS did not answer', 0))
         self.assertIsNotNone(run.finished_at)
+
+
+class CommandTests(UsgsLoaderTestCase):
+    """manage.py import_usgs. Values are from 2025 so the default window ('until today') never depends on the clock."""
+    VALUES = [dv(GAUGE, date(2025, 1, 3), '463', quals=['ESTIMATED']), dv(GAUGE, date(2025, 1, 4), 'abc')]
+
+    def command(self, *args, client=None, **options):
+        self.client = client or FakeClient([GAUGE], self.VALUES)
+        out, err = StringIO(), StringIO()
+        with mock.patch('core.management.commands.import_usgs.UsgsClient', return_value=self.client) as factory:
+            call_command('import_usgs', *args, database=DB, stdout=out, stderr=err, **options)
+        self.factory = factory
+        return out.getvalue(), err.getvalue()
+
+    def test_imports_and_reports_counts_notes_and_warnings(self):
+        out, err = self.command('99001')
+        run = ImportRun.objects.using(DB).get()
+        self.assertIn(f'Import run #{run.pk} succeeded: 1 added, 0 updated, 0 skipped (reviewed by a person), '
+                      '1 rejected, 0 unchanged.', out)
+        self.assertIn('Site USGS-01 (TEST CREEK AT WEST): added.', out)
+        self.assertIn('Warning: USGS-01 00060: 1 value(s) rejected, not a number', err)
+        self.assertEqual(Observation.objects.using(DB).count(), 1)
+
+    @override_settings(USGS_API_KEY='test-key')
+    def test_uses_the_configured_api_key(self):
+        self.command('99001')
+        self.factory.assert_called_once_with('test-key')
+
+    def test_passes_window_and_sites_through(self):
+        self.command('99001', '--start', '2025-01-01', '--end', '2025-01-31', '--site', 'USGS-01')
+        self.assertEqual(self.client.calls, [('USGS-01', date(2025, 1, 1), date(2025, 1, 31))])
+
+    def test_dry_run_saves_nothing_not_even_the_run(self):
+        out, _ = self.command('99001', '--dry-run')
+        self.assertIn('Dry run, rolled back: 1 added', out)
+        counts = (ImportRun.objects.using(DB).count(), Site.objects.using(DB).count(), Observation.objects.using(DB).count())
+        self.assertEqual(counts, (0, 0, 0))
+
+    def test_failure_exits_with_an_error_and_records_the_run(self):
+        with self.assertRaisesMessage(CommandError, 'USGS import failed: USGS did not answer'):
+            self.command('99001', client=FakeClient([GAUGE], self.VALUES, fail_on='USGS-01'))
+        self.assertEqual(ImportRun.objects.using(DB).get().status, 'failed')
+        self.assertEqual(Observation.objects.using(DB).count(), 0)
+
+    def test_bad_input_is_refused_before_anything_runs(self):
+        cases = [
+            (('3600',), {}, '5-digit county FIPS'),
+            (('99002',), {}, 'County 99002 is not loaded; run add_locality first.'),
+            (('99001', '--start', '2025-02-01', '--end', '2025-01-01'), {}, '--end is before --start'),
+            (('99001', '--start', '01/02/2025'), {}, 'not a date in YYYY-MM-DD form'),
+        ]
+        for args, options, message in cases:
+            with self.subTest(args=args), self.assertRaisesMessage(CommandError, message):
+                self.command(*args, **options)
+        self.assertEqual(ImportRun.objects.using(DB).count(), 0)
+
+    def test_unknown_database_alias_is_refused(self):
+        with self.assertRaisesMessage(CommandError, "Unknown database alias 'nope'"):
+            call_command('import_usgs', '99001', database='nope', stdout=StringIO())
