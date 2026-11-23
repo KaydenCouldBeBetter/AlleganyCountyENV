@@ -24,7 +24,7 @@ def table_rows(html):
     """[(town name, link, monitoring count, [pressure counts])] from the town table."""
     body = re.search(r'<tbody>(.*?)</tbody>', html, re.S).group(1)
     rows = []
-    for tr in re.findall(r'<tr>(.*?)</tr>', body, re.S):
+    for tr in re.findall(r'<tr[^>]*>(.*?)</tr>', body, re.S):
         link, name = re.search(r'<a href="([^"]+)">([^<]+)</a>', tr).groups()
         nums = [int(n) for n in re.findall(r'<td class="ae-num">(\d+)</td>', tr)]
         rows.append((name, link, nums[0], nums[1:]))
@@ -99,6 +99,32 @@ class HomeTableTests(PageTestCase):
     def test_table_ignores_layer_choices(self):
         # The table is the map's full equivalent; ?layers= only travels along for the Map link.
         self.assertEqual([r[2] for r in table_rows(self.html('/?view=table&layers='))], [1, 1, 0])
+
+    def test_q_filters_by_town_name_or_site_name(self):
+        html = self.html('/?view=table&q=wells')
+        self.assertEqual([r[0] for r in table_rows(html)], ['Wellsville'])
+        self.assertIn('>1 of 3 towns match “wells” · sorted by name<', html)
+        self.assertIn('<div class="ae-spot-none" id="town-table-none" hidden>', html)
+        # 'gage' is in no town name, but in both sites' names: their towns stay.
+        self.assertEqual([r[0] for r in table_rows(self.html('/?view=table&q=gage'))], ['Alfred', 'Almond'])
+
+    def test_no_match_says_so_and_links_back_keeping_other_parameters(self):
+        html = self.html('/?view=table&layers=stream_gage&q=zzz')
+        self.assertEqual(table_rows(html), [])
+        self.assertIn('<div class="ae-spot-none" id="town-table-none">', html)  # not hidden
+        self.assertIn('No town or site matches “<span data-none-query>zzz</span>”', html)
+        self.assertIn('<a href="/?view=table&amp;layers=stream_gage">browse all 3 towns</a>', html)
+
+    def test_query_text_is_escaped(self):
+        html = self.html('/?view=table&q=<img src=x onerror=alert(1)>')
+        self.assertNotIn('<img src=x', html)
+        self.assertIn('&lt;img src=x onerror=alert(1)&gt;', html)
+
+    def test_towns_list_is_the_same_table_with_the_same_filter(self):
+        html = self.html('/towns/?q=gage')
+        self.assertEqual([r[0] for r in table_rows(html)], ['Alfred', 'Almond'])
+        self.assertIn('All 3 towns in Test County with their monitoring sites.', html)
+        self.assertIn('<a href="/towns/">browse all 3 towns</a>', html)
 
     def test_a_pressure_type_gets_a_layer_and_a_column_once_it_has_sites(self):
         cur = connections[DB].cursor()

@@ -86,7 +86,7 @@ class TownPageTests(PageTestCase):
 
     def test_town_list_links_every_town(self):
         r = self.get('/towns/')
-        self.assertContains(r, f'<a href="{ALFRED}">Town of Alfred</a>')
+        self.assertContains(r, f'<a href="{ALFRED}">Alfred</a>')  # rich table (includes/town_table.html)
 
 
 class ErrorPageTests(PageTestCase):

@@ -67,6 +67,7 @@ body { margin: 0; }
 
 /* Rich table of towns (templates/includes/town_table.html): tools, table and note 8 px apart, as in the mockup. */
 .site-table-section { display: flex; flex-direction: column; gap: var(--space-2); }
+.ae-spot-none[hidden] { display: none; }  /* bundle.css gives it display: grid, which beats [hidden] */
 
 /* Long text pages with an "On this page" list beside the article (G-11 Methods). Wraps above it on phones. */
 .site-toc-layout { display: flex; flex-wrap: wrap; gap: var(--space-7); align-items: flex-start; }
