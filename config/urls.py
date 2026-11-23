@@ -15,13 +15,15 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 
 admin.site.site_header = 'Allegany Env — Staff'
 admin.site.site_title = 'Allegany Env — Staff'
 admin.site.index_title = 'Staff'
 
 # The staff site is Django admin restyled; every mockup route starts with /staff/ (docs/screen-index.md).
+# Public and Analyst pages (web app) are mounted at the root, after staff/ so /staff/… always reaches the admin.
 urlpatterns = [
     path('staff/', admin.site.urls),
+    path('', include('web.urls')),
 ]
