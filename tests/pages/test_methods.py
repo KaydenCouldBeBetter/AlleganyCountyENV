@@ -1,0 +1,31 @@
+"""G-11 Methods and disclaimer (templates/pages/methods.html)."""
+import re
+
+from .base import PageTestCase
+
+# Anchors other pages link to (town page, site pages, analysis pages); renaming one breaks those links.
+LINKED_FROM_OTHER_PAGES = ('standards', 'typical-ranges', 'data-status')
+
+
+class MethodsPageTests(PageTestCase):
+    def setUp(self):
+        super().setUp()
+        self.html = self.get('/methods/').content.decode()
+
+    def test_on_this_page_links_match_the_sections_in_order(self):
+        toc = re.search(r'<nav class="site-toc"[^>]*>(.*?)</nav>', self.html, re.S).group(1)
+        self.assertEqual(re.findall(r'href="#([^"]+)"', toc), re.findall(r'<section id="([^"]+)"', self.html))
+
+    def test_anchors_used_by_other_pages_exist(self):
+        for anchor in LINKED_FROM_OTHER_PAGES:
+            with self.subTest(anchor=anchor):
+                self.assertIn(f'<section id="{anchor}">', self.html)
+
+    def test_disclaimer_wording_is_exact(self):
+        self.assertIn('<p>Indicative only: shows proximity and screening comparisons, not cause.</p>', self.html)
+
+    def test_every_status_has_icon_and_word(self):
+        # StatusBadge: status is never shown by color alone.
+        for status, word in [('validated', 'Validated'), ('provisional', 'Provisional'), ('rejected', 'Rejected')]:
+            with self.subTest(status=status):
+                self.assertRegex(self.html, rf'<span class="ae-badge ae-badge--{status}"><svg class="ae-icon"[^>]*>.*?</svg>{word}</span>')

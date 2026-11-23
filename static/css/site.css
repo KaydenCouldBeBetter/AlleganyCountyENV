@@ -10,6 +10,15 @@ body { margin: 0; }
 .site-intro { display: grid; gap: var(--space-1); max-width: 760px; }
 @media (max-width: 900px) { .site-column, .site-wide { padding-inline: var(--space-4); } }
 
+/* Long text pages with an "On this page" list beside the article (G-11 Methods). Wraps above it on phones. */
+.site-toc-layout { display: flex; flex-wrap: wrap; gap: var(--space-7); align-items: flex-start; }
+.site-toc { flex: 1 1 220px; max-width: 240px; display: grid; gap: var(--space-1); font-size: 14px; }
+.site-toc .ae-layer-group { margin: 0 0 var(--space-1); }
+.site-toc a { min-height: 32px; display: flex; align-items: center; }
+.site-article { flex: 999 1 560px; min-width: 0; max-width: 720px; display: grid; gap: var(--space-7); }
+.site-article section { display: grid; gap: var(--space-3); }
+.site-status-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+
 /* Error pages (G-10: templates/403.html, 404.html, 500.html). */
 .site-error { max-width: 640px; display: grid; gap: var(--space-4); padding-top: var(--space-5); }
 .site-error-icon { color: var(--ink-muted); }

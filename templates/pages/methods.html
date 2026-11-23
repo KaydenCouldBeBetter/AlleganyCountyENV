@@ -1,5 +1,7 @@
 {% extends "base.html" %}
-{% comment %}G-11 Methods and disclaimer (screens/public-account/G11-*.html).{% endcomment %}
+{% comment %}G-11 Methods and disclaimer (screens/public-account/G11-*.html). Structure from the mockup; the wording
+follows what the database actually does (docs/analysis.md; decisions D15, D17, D46, D47, D49, D55). Section ids are
+stable anchors for other pages, e.g. {% url 'web:methods' %}#standards.{% endcomment %}
 
 {% block title %}Methods and disclaimer — Allegany Env Data{% endblock %}
 
@@ -12,6 +14,95 @@
     <h1>Methods and disclaimer</h1>
     <p class="ae-muted">How we compare readings, count pressures and measure distance — in plain language.</p>
   </div>
-  {# Coming in the next steps: "On this page" anchors and the method sections (G-11). #}
+
+  <div class="site-toc-layout">
+    <nav class="site-toc" aria-label="On this page">
+      <p class="ae-layer-group">On this page</p>
+      <a href="#what">What this site shows</a>
+      <a href="#pressures">Pressures and conditions</a>
+      <a href="#towns">Towns</a>
+      <a href="#standards">Comparing with standards</a>
+      <a href="#typical-ranges">Typical ranges</a>
+      <a href="#distances">Distances</a>
+      <a href="#trends">Trends</a>
+      <a href="#data-status">Data status</a>
+      <a href="#limits">Limits of the data</a>
+    </nav>
+
+    <article class="site-article">
+      <section id="what">
+        <h2>What this site shows</h2>
+        <p>This site gathers public environmental data for Allegany County, NY, and shows it town by town. It helps you see where activities that can affect the environment are found, and how measured conditions compare with standards.</p>
+        <div class="ae-disclaimer">
+          <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+          <p>Indicative only: shows proximity and screening comparisons, not cause.</p>
+        </div>
+      </section>
+
+      <section id="pressures">
+        <h2>Pressures and conditions</h2>
+        <p>Pressures are activities or places that could affect the environment, such as oil and gas wells, spills and cleanup sites. Conditions are what instruments measure, such as stream flow, groundwater levels and water quality.</p>
+        <p>When a pressure and a poor condition are near each other, that is worth a closer look. It does not show that one caused the other.</p>
+        <p>Each kind of data appears once it has been loaded from its source. The layer list on the map shows what is available now.</p>
+      </section>
+
+      <section id="towns">
+        <h2>Towns</h2>
+        <p>Results are grouped by town. Towns are the county subdivisions in the U.S. Census TIGER/Line boundaries that have an active local government: towns and cities. Villages sit inside towns, so they are not counted separately; counting both would count the same wells twice.</p>
+        <p>Areas without a town government, such as the Oil Springs Reservation inside the Town of Cuba, belong to no town, so nothing inside them is counted in a town’s totals.</p>
+        <p>Density is a count divided by the town’s land area, for example wells per km². Plugged wells still count: a well on the state’s list is a potential pressure.</p>
+      </section>
+
+      <section id="standards">
+        <h2>Comparing with standards</h2>
+        <p>Each reading is compared with the standard for that place and measure. These are <b>screening comparisons</b>: a quick check, not a legal finding of a violation. A reading equal to its limit meets the standard.</p>
+        <p>Water-quality standards depend on the stream’s water class. When a standard for the stream’s class and a standard for all classes both apply, only the class standard is used, so a reading is never counted twice.</p>
+        <div class="ae-table-wrap">
+          <table class="ae-table">
+            <caption>Standards used for screening comparisons</caption>
+            <thead><tr><th scope="col">Measured</th><th scope="col">Standard</th><th scope="col">Where it comes from</th></tr></thead>
+            <tbody>
+              <tr><td>Stream water quality</td><td>By the stream’s water class (for example Class C)</td><td>6 NYCRR Part 703, with classes from Part 701 and Parts 800–941</td></tr>
+              <tr><td>Air quality (planned)</td><td>National Ambient Air Quality Standards</td><td>NAAQS, 40 CFR Part 50</td></tr>
+              <tr><td>Stream flow</td><td>No standard; compared with the site’s own typical range</td><td>Percentiles of past readings (<a href="#typical-ranges">typical ranges</a>)</td></tr>
+              <tr><td>Groundwater level, stream stage</td><td>No standard</td><td>Shown as measured</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="typical-ranges">
+        <h2>Typical ranges</h2>
+        <p>Stream flow has no standard, so each day’s flow is compared with the site’s own history. The typical range for a day runs from the 10th to the 90th percentile of the daily flows recorded within a week either side of that date, over every year on record. Below the range is lower than usual; above it is higher than usual.</p>
+        <p>The range is built from validated readings only, so it is the same for everyone.</p>
+      </section>
+
+      <section id="distances">
+        <h2>Distances</h2>
+        <p>Distances are straight-line distances over the earth’s surface, in kilometres. They are not travel distances along roads or streams.</p>
+        <p>A town’s nearest monitoring site is one inside the town when there is one; otherwise the distance is measured from the town’s boundary.</p>
+      </section>
+
+      <section id="trends">
+        <h2>Trends</h2>
+        <p>Trends compare monthly or yearly averages between two periods and fit a straight line through them. We report the change per decade. Each month or year counts once, however many readings it has. A trend line is a summary, not a forecast.</p>
+        <p>Days, months and years are counted in Eastern time.</p>
+      </section>
+
+      <section id="data-status">
+        <h2>Data status</h2>
+        <ul class="site-status-list">
+          <li><span class="ae-badge ae-badge--validated"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>Validated</span> Checked by a data steward, or approved by the agency that published it (for example, USGS-approved stream data). Public pages show only these.</li>
+          <li><span class="ae-badge ae-badge--provisional"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Provisional</span> Not yet checked, such as recent USGS readings that USGS may still revise. Signed-in Analysts can choose to include them on a page; they are always marked, and the choice is not saved.</li>
+          <li><span class="ae-badge ae-badge--rejected"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg>Rejected</span> Found to be wrong by a data steward. Left out of every analysis, but kept for the record.</li>
+        </ul>
+      </section>
+
+      <section id="limits">
+        <h2>Limits of the data</h2>
+        <p>Monitoring in rural counties is sparse: many towns have no monitoring site, and some measures are taken only a few times a year. Data come from the agencies listed at the bottom of every page, and they may revise it, especially provisional data.</p>
+      </section>
+    </article>
+  </div>
 </div>
 {% endblock %}
