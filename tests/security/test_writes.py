@@ -220,6 +220,22 @@ class SiteTests(SecurityTestCase):
             with self.assertDbError('42501'):
                 self.new_site(who, -107.95, 42.3, 'N5')
 
+    def import_site(self, sid):
+        return self.scalar(None, "INSERT INTO core_site (name, site_type_id, data_source_id, source_site_id, water_class_citation, location) "
+                                 "VALUES ('new','water_quality_site',%s,%s,'',ST_SetSRID(ST_MakePoint(-107.95,42.3),4326)) "
+                                 "RETURNING source_site_id", [self.source, sid], role='envdb_import')
+
+    def test_import_saves_the_longest_water_quality_portal_station_id(self):
+        """0021 (D72): the longest Allegany station id in the Water Quality Portal is 71 characters."""
+        longest = 'CHESAPEAKEMONITORINGCOOP-CMC.CSI.Canacadea Creek at Alfred Station Fire'
+        self.assertEqual(len(longest), 71)
+        self.assertEqual(self.import_site(longest), longest)
+
+    def test_site_id_longer_than_120_characters_is_refused_not_cut(self):
+        self.assertEqual(len(self.import_site('x' * 120)), 120)
+        with self.assertDbError('22001', 'character varying(120)'):
+            self.import_site('y' * 121)
+
 
 class ReferenceTableTests(SecurityTestCase):
     def test_only_admin_writes_reference_tables(self):

@@ -93,7 +93,8 @@ def town_pressures(town):
 
 STATUS_SQL = """
 SELECT t.site_id, s.name, s.site_type_id, s.source_site_id, t.parameter_id, p.name, u.symbol, t.local_date, t.value,
-       t.lower_limit, t.upper_limit, t.citation, t.p10, t.p90, t.baseline_first_year, t.baseline_last_year, t.condition
+       t.lower_limit, t.upper_limit, t.citation, t.p10, t.p90, t.baseline_first_year, t.baseline_last_year, t.condition,
+       t.censored
 FROM analysis.town_latest_status t
 JOIN core_site s ON s.id = t.site_id
 JOIN core_parameter p ON p.id = t.parameter_id
@@ -103,7 +104,7 @@ ORDER BY s.name, p.name
 """
 STATUS_FIELDS = ('site_id', 'site_name', 'site_type', 'site_code', 'parameter_id', 'parameter', 'unit', 'date', 'value',
                  'lower_limit', 'upper_limit', 'citation', 'p10', 'p90', 'baseline_first_year', 'baseline_last_year',
-                 'condition')
+                 'condition', 'censored')
 
 
 def town_status(locality_id, site_id=None):

@@ -60,6 +60,11 @@ class ResultTests(SimpleTestCase):
         self.assertEqual((nd.characteristic, nd.value, nd.detection, nd.limit_value, nd.limit_unit),
                          ('Turbidity', '', 'Not Detected', '1', 'NTU'))
 
+    def test_keeps_the_measure_qualifier_code(self):
+        """D71 maps these codes to our flags: DEC writes 'U' on its non-detects."""
+        results, _ = self.results()
+        self.assertEqual([r.measure_qualifier for r in results], ['', 'U', '', '', '', ''])
+
     def test_usgs_results_carry_their_parameter_code(self):
         results, _ = self.results()
         self.assertEqual([(r.characteristic, r.usgs_pcode, r.value) for r in results[2:]],

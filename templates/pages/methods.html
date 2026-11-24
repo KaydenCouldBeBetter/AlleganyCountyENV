@@ -56,19 +56,31 @@ stable anchors for other pages, e.g. {% url 'web:methods' %}#standards.{% endcom
       <section id="standards">
         <h2>Comparing with standards</h2>
         <p>Each reading is compared with the standard for that place and measure. These are <b>screening comparisons</b>: a quick check, not a legal finding of a violation. A reading equal to its limit meets the standard.</p>
-        <p>Water-quality standards depend on the stream’s water class. When a standard for the stream’s class and a standard for all classes both apply, only the class standard is used, so a reading is never counted twice.</p>
+        <p>Water-quality standards depend on the water’s class. New York gives every stream a class for its best use, such as Class C for fishing or Class A for a drinking-water source, and marks trout waters (T) and trout spawning waters (TS). All fresh groundwater is Class GA, a drinking-water source. Each sampling site shows its class and the regulation that assigns it. A site without a known class is not compared. When a standard for the class and a standard for all classes both apply, only the class standard is used, so a reading is never counted twice.</p>
         <div class="ae-table-wrap">
           <table class="ae-table">
             <caption>Standards used for screening comparisons</caption>
             <thead><tr><th scope="col">Measured</th><th scope="col">Standard</th><th scope="col">Where it comes from</th></tr></thead>
             <tbody>
-              <tr><td>Stream water quality</td><td>By the stream’s water class (for example Class C)</td><td>6 NYCRR Part 703, with classes from Part 701 and Parts 800–941</td></tr>
+              <tr><td>pH, dissolved oxygen, dissolved solids, arsenic</td><td>By the water class. Dissolved oxygen limits are stricter in trout and trout spawning waters</td><td>6 NYCRR 703.3 and 703.5, with classes from Part 701 and Parts 800–941</td></tr>
+              <tr><td>Chloride, nitrate, iron</td><td>Only where the water is a drinking-water source: Classes A and AA, and groundwater (Class GA)</td><td>6 NYCRR 703.5</td></tr>
+              <tr><td>Turbidity</td><td>Groundwater only. In streams the standard is written in words, not as a number</td><td>6 NYCRR 703.3 and 703.2</td></tr>
+              <tr><td>Water temperature, conductance, alkalinity, phosphorus</td><td>No standard; shown as measured. Phosphorus has state guidance values only</td><td>—</td></tr>
               <tr><td>Air quality (planned)</td><td>National Ambient Air Quality Standards</td><td>NAAQS, 40 CFR Part 50</td></tr>
               <tr><td>Stream flow</td><td>No standard; compared with the site’s own typical range</td><td>Percentiles of past readings (<a href="#typical-ranges">typical ranges</a>)</td></tr>
               <tr><td>Groundwater level, stream stage</td><td>No standard</td><td>Shown as measured</td></tr>
             </tbody>
           </table>
         </div>
+        <h3>Readings below the detection limit</h3>
+        <p>When a laboratory finds too little of something to measure, it reports the smallest amount its test can detect. We show that amount with a less-than sign, such as &lt; 1 µg/L. Such a reading never counts as exceeding a maximum. If the detection limit is above the standard, we cannot tell whether the water meets it, and say so: “Can’t compare”.</p>
+        <h3>How samples are compared</h3>
+        <ul>
+          <li>Water-quality samples are taken a few times a year. Each sample is compared with the limit on its own.</li>
+          <li>Where a standard is a daily average, as for dissolved oxygen, the average of that day’s samples is used. On most sampling days there is only one.</li>
+          <li>Arsenic is measured as total arsenic. For fishing waters the standard is set for dissolved arsenic, which is never more than the total, so the comparison can only err on the side of caution.</li>
+          <li>Sampling times are used as each agency wrote them. A few were labelled with the wrong time zone and may be an hour off, which does not change any comparison.</li>
+        </ul>
       </section>
 
       <section id="typical-ranges">

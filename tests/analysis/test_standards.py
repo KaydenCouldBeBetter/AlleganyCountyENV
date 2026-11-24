@@ -13,8 +13,9 @@ class StandardsTests(AnalysisTestCase):
     def setUpTestData(cls):
         super().setUpTestData()
         cur = cls.cursor()
-        class_c = cls.make_water_class(cur, 'C')
-        class_ct = cls.make_water_class(cur, 'C(T)')
+        # Stored as test-<code>: the real class codes are seeded by migration 0022.
+        class_c = cls.make_water_class(cur, 'test-C')
+        class_ct = cls.make_water_class(cur, 'test-C(T)')
         # Two water-quality sites in Wellsville (towns are 0.1° wide; Wellsville is -107.8 to -107.7).
         cls.site_c = cls.make_site(cur, 'Creek, class C', 'water_quality_site', -107.75, 42.30, class_c)
         cls.site_ct = cls.make_site(cur, 'Creek, class C(T)', 'water_quality_site', -107.75, 42.40, class_ct)
@@ -164,3 +165,161 @@ class StandardsTests(AnalysisTestCase):
         """D50: envdb_readonly is fixed at Public, even if a session claims an Admin's identity and the toggle."""
         self.assertEqual(self.checked('kayden', 'cl', provisional=True, role='envdb_readonly'),
                          self.checked('public', 'cl'))
+
+
+class SeededStandardsTests(AnalysisTestCase):
+    """The classes and standards seeded by migration 0022, used the way the pages use them (D74)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cur = cls.cursor()
+        cur.execute("SELECT code, id FROM core_waterclass WHERE code IN ('C', 'C(T)', 'C(TS)', 'GA')")
+        wc = dict(cur.fetchall())
+        cur.execute("SELECT code, id FROM core_parameter WHERE code IN ('ph', 'dissolved_oxygen', 'chloride', 'arsenic')")
+        cls.p = dict(cur.fetchall())
+        site = lambda name, lat, code: cls.make_site(cur, name, 'water_quality_site', -107.75, lat, wc[code])
+        cls.c, cls.ct, cls.ts, cls.ga = (site('Class C creek', 42.1, 'C'), site('Trout creek', 42.2, 'C(T)'),
+                                         site('Spawning creek', 42.3, 'C(TS)'), site('GA well', 42.4, 'GA'))
+        r = lambda s, code, value: cls.make_reading(cur, s, cls.p[code], local(2025, 8, 5), value)
+        for s in (cls.c, cls.ct, cls.ts):
+            r(s, 'dissolved_oxygen', 5.5)   # one grab sample: the day's mean is the same value
+        r(cls.c, 'ph', 8.7)
+        r(cls.c, 'chloride', 300)           # no chloride standard for class C
+        r(cls.ga, 'chloride', 300)          # 250 mg/L for GA
+        r(cls.ga, 'arsenic', 26)            # 25 ug/L for GA
+
+    def verdicts(self, site, code):
+        return sorted(self.rows('public', 'SELECT compare_statistic, comparator, limit_value, exceeds FROM analysis.obs_vs_standard '
+                                          'WHERE site_id = %s AND parameter_id = %s', [site, self.p[code]]))
+
+    def test_dissolved_oxygen_depends_on_the_trout_designation(self):
+        """5.5 mg/L meets nontrout limits, fails the trout daily average, and fails trout spawning outright."""
+        self.assertEqual(self.verdicts(self.c, 'dissolved_oxygen'),
+                         [('daily_mean', 'min', Decimal('5.0'), False), ('value', 'min', Decimal('4.0'), False)])
+        self.assertEqual(self.verdicts(self.ct, 'dissolved_oxygen'),
+                         [('daily_mean', 'min', Decimal('6.0'), True), ('value', 'min', Decimal('5.0'), False)])
+        self.assertEqual(self.verdicts(self.ts, 'dissolved_oxygen'),
+                         [('daily_mean', 'min', Decimal('6.0'), True), ('value', 'min', Decimal('7.0'), True)])
+
+    def test_ph_range_for_class_c(self):
+        self.assertEqual(self.verdicts(self.c, 'ph'),
+                         [('value', 'max', Decimal('8.5'), True), ('value', 'min', Decimal('6.5'), False)])
+
+    def test_drinking_water_limits_apply_to_groundwater_not_class_c(self):
+        self.assertEqual(self.verdicts(self.c, 'chloride'), [])
+        self.assertEqual(self.verdicts(self.ga, 'chloride'), [('value', 'max', Decimal('250'), True)])
+        self.assertEqual(self.verdicts(self.ga, 'arsenic'), [('value', 'max', Decimal('25'), True)])
+
+    def test_latest_status_shows_the_range_and_its_citation(self):
+        row = self.rows('public', 'SELECT lower_limit, upper_limit, citation, condition FROM analysis.town_latest_status '
+                                  'WHERE site_id = %s AND parameter_id = %s', [self.c, self.p['ph']])
+        self.assertEqual(row, [(Decimal('6.5'), Decimal('8.5'), '6 NYCRR 703.3 (pH)', 'exceeds')])
+
+
+class CensoredReadingsTests(AnalysisTestCase):
+    """D76 (migration 0023): a reading flagged '<' or '>' is a bound. It is compared only where the bound decides."""
+
+    MAX = [  # (flag, value, verdict) against a maximum of 50
+        (None, 30, 'meets'), (None, 60, 'exceeds'),
+        ('<', 10, 'meets'), ('<', 50, 'meets'), ('<', 100, 'not_determinable'),   # W-1: never exceeds a maximum
+        ('>', 60, 'exceeds'), ('>', 50, 'exceeds'), ('>', 10, 'not_determinable'),
+        ('<>', 10, 'not_determinable'),                                            # both flags: contradictory
+    ]
+    MIN = [  # against a minimum of 4
+        ('<', 1, 'exceeds'), ('<', 4, 'exceeds'), ('<', 10, 'not_determinable'),  # certainly below the minimum
+        ('>', 10, 'meets'), ('>', 4, 'meets'), ('>', 1, 'not_determinable'),
+    ]
+
+    @classmethod
+    def flag(cls, cur, obs, flag):
+        for code in (flag or ''):
+            cur.execute("INSERT INTO core_observationqualifier (observation_id, qualifier_id) "
+                        "SELECT %s, id FROM core_qualifier WHERE code = %s", [obs, code])
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cur = cls.cursor()
+        cls.pmax, cls.pmin, cls.pday = (cls.make_parameter(cur, f'test_cens_{k}') for k in ('max', 'min', 'day'))
+        cls.make_standard(cur, cls.pmax, 'max', 50)
+        cls.make_standard(cur, cls.pmin, 'min', 4)
+        cls.make_standard(cur, cls.pday, 'max', 50, statistic='daily_mean', averaging='daily_average')
+        site = cls.make_site(cur, 'Censored creek', 'water_quality_site', -107.75, 42.30)
+        cls.site = site
+
+        cls.expected = {}
+        for param, cases in ((cls.pmax, cls.MAX), (cls.pmin, cls.MIN)):
+            for i, (flag, value, verdict) in enumerate(cases):
+                obs = cls.make_reading(cur, site, param, local(2025, 1, 1 + i), value)
+                cls.flag(cur, obs, flag)
+                cls.expected[obs] = (flag, verdict)
+
+        # Daily means against a maximum of 50: the bound enters the mean, which bounds the true mean the same way.
+        for day, readings in enumerate([[('<', 100), (None, 20)],    # mean < 60: not determinable
+                                        [('<', 10), (None, 20)],     # mean < 15: meets
+                                        [('<', 10), ('>', 10)],      # mixed flags: not determinable
+                                        [('>', 60), (None, 70)],     # mean > 65: exceeds
+                                        [(None, 40), (None, 70)]],   # plain mean 55: exceeds, as before
+                                       start=1):
+            for hour, (flag, value) in enumerate(readings):
+                cls.flag(cur, cls.make_reading(cur, site, cls.pday, local(2025, 3, day, 9 + hour), value), flag)
+
+        # Latest-status sites: one reading each.
+        cls.nd_site = cls.make_site(cur, 'Non-detect creek', 'water_quality_site', -107.75, 42.40)
+        cls.flag(cur, cls.make_reading(cur, cls.nd_site, cls.pmax, local(2025, 5, 1), 100), '<')
+        cls.low_site = cls.make_site(cur, 'Low oxygen creek', 'water_quality_site', -107.75, 42.45)
+        cls.flag(cur, cls.make_reading(cur, cls.low_site, cls.pmin, local(2025, 5, 1), 1), '<')
+
+    def judged(self, who='public', param=None, site=None):
+        return self.rows(who, 'SELECT observation_id, censored, verdict, exceeds, difference, ratio, period_start, value '
+                              'FROM analysis.obs_vs_standard WHERE parameter_id = %s AND site_id = %s '
+                              'ORDER BY period_start, observation_id', [param, site or self.site])
+
+    def test_every_case_of_the_verdict_table(self):
+        rows = self.judged(param=self.pmax) + self.judged(param=self.pmin)
+        self.assertEqual(len(rows), len(self.MAX) + len(self.MIN))
+        for obs, censored, verdict, exceeds, *_ in rows:
+            with self.subTest(case=self.expected[obs]):
+                self.assertEqual((censored, verdict), self.expected[obs])
+                self.assertEqual(exceeds, verdict == 'exceeds')
+
+    def test_distance_from_a_bound_is_not_reported(self):
+        for obs, censored, verdict, exceeds, difference, ratio, *_ in self.judged(param=self.pmax):
+            if censored:
+                self.assertEqual((difference, ratio), (None, None), self.expected[obs])
+            else:
+                self.assertIsNotNone(difference)
+
+    def test_exceedance_lists_only_certain_exceedances_with_their_flag(self):
+        rows = self.rows('public', 'SELECT value, censored FROM analysis.exceedance WHERE parameter_id = ANY(%s) '
+                                   'AND site_id = %s AND compare_statistic = %s ORDER BY parameter_id, observed_at',
+                         [[self.pmax, self.pmin], self.site, 'value'])
+        self.assertEqual(rows, [(Decimal('60'), None), (Decimal('60'), '>'), (Decimal('50'), '>'),
+                                (Decimal('1'), '<'), (Decimal('4'), '<')])
+
+    def test_daily_means_carry_the_flags_of_their_readings(self):
+        rows = self.judged(param=self.pday)
+        self.assertEqual([(r[6].day, r[7], r[1], r[2]) for r in rows], [
+            (1, Decimal('60.000000'), '<', 'not_determinable'),
+            (2, Decimal('15.000000'), '<', 'meets'),
+            (3, Decimal('10.000000'), '<>', 'not_determinable'),
+            (4, Decimal('65.000000'), '>', 'exceeds'),
+            (5, Decimal('55.000000'), None, 'exceeds'),
+        ])
+
+    def test_every_role_gets_the_same_verdicts(self):
+        """The flags are read under the caller's row-level security, which shows them with their reading."""
+        public = self.judged('public', param=self.pmax)
+        for who in ('jordan', 'kayden'):
+            self.assertEqual(self.judged(who, param=self.pmax), public, who)
+        readonly = self.rows(None, 'SELECT observation_id, censored, verdict FROM analysis.obs_vs_standard '
+                                   'WHERE parameter_id = %s AND site_id = %s ORDER BY period_start, observation_id',
+                             [self.pmax, self.site], role='envdb_readonly')
+        self.assertEqual(readonly, [r[:3] for r in public])
+
+    def test_latest_status_says_when_a_non_detect_cannot_be_compared(self):
+        status = lambda site: self.rows('public', 'SELECT value, censored, condition FROM analysis.town_latest_status '
+                                                  'WHERE site_id = %s', [site])
+        self.assertEqual(status(self.nd_site), [(Decimal('100'), '<', 'not_determinable')])
+        self.assertEqual(status(self.low_site), [(Decimal('1'), '<', 'exceeds')])

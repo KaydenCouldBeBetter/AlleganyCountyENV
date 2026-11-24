@@ -63,6 +63,8 @@ def format_number(value):
 CONDITION_BADGES = {
     'exceeds': ('exceeds', 'Exceeds standard', 'alert'),
     'meets': ('meets', 'Meets standard', 'check'),
+    # D76: a reading reported only as a bound ('< 100') that the bound cannot settle. Neutral, never alarming.
+    'not_determinable': ('nostd', 'Can’t compare', 'minus'),
     'lower_than_usual': ('nostd', 'Lower than usual', 'minus'),
     'normal': ('nostd', 'Within typical range', 'minus'),
     'higher_than_usual': ('nostd', 'Higher than usual', 'minus'),
@@ -71,18 +73,33 @@ CONDITION_BADGES = {
 }
 
 
+# Why a bound cannot be compared (D76), by its flag.
+BOUND_CAPTIONS = {
+    '<': 'Not detected; the detection limit is above the standard',
+    '>': 'Above the reported value, which is below the standard',
+}
+
+
+def censored_value(value, censored):
+    """A reading as shown: 1 flagged '<' -> '< 1' (W-1: a non-detect is shown at its detection limit). A plain
+    reading, or one with contradictory flags ('<>'), is shown as the number alone."""
+    shown = format_number(value)
+    return f'{censored}\u00a0{shown}' if censored in ('<', '>') else shown
+
+
 def status_display(row):
     """Wording for one web.queries.town_status row: {value, compared, compared_caption, badge, badge_text, icon}."""
     unit, condition = row['unit'], row['condition']
     lo, hi = row['lower_limit'], row['upper_limit']
-    if condition in ('exceeds', 'meets'):
+    if condition in ('exceeds', 'meets', 'not_determinable'):
         if lo is not None and hi is not None:
             compared = f'{format_number(lo)}–{format_number(hi)} {unit}'
         elif hi is not None:
             compared = f'Max {format_number(hi)} {unit}'
         else:
             compared = f'Min {format_number(lo)} {unit}'
-        caption = row['citation']
+        caption = row['citation'] if condition != 'not_determinable' else BOUND_CAPTIONS.get(
+            row.get('censored'), 'Reported only as a range, so it can’t be compared with the standard')
     elif condition in ('lower_than_usual', 'normal', 'higher_than_usual'):
         compared = f'Typical range {format_number(row["p10"])}–{format_number(row["p90"])} {unit}'
         caption = (f'10th–90th percentile for this time of year, '
@@ -92,5 +109,5 @@ def status_display(row):
     else:
         compared, caption = 'No standard', 'Shown as measured'
     badge, text, icon = CONDITION_BADGES.get(condition, CONDITION_BADGES['no_standard'])
-    return {'value': f'{format_number(row["value"])}', 'compared': compared, 'compared_caption': caption,
+    return {'value': censored_value(row['value'], row.get('censored')), 'compared': compared, 'compared_caption': caption,
             'badge': badge, 'badge_text': text, 'icon': icon}

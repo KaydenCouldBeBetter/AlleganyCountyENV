@@ -65,6 +65,8 @@ R3 and R4 are the Musts; if time is short, do them before R10/R11. The order abo
 
 ## 6. R3 Water quality (Water Quality Portal + USGS samples)
 
+> **Detailed plan (Nov 24, 2026): `docs/session-6-water-quality-plan.md`**, which supersedes the mapping table below. It adds USGS DO ("Oxygen" 00300) and nitrate + nitrite (00631) and a preferred-else-fallback rule per visit, and finds that only 9 of the 13 parameters have a numeric NY standard.
+
 - **What exists since 2016:** 52 sites. By organization: USGS-NY 3,930 results (last sample Sep 15, 2021 in the legacy service), NYSDEC `21NYDECA_WQX` 1,430 (to Oct 14, 2025), Chesapeake Monitoring Cooperative 192, Army Corps CENAB 72, NALMS 71.
 - **The catch:** WQP's legacy (WQX 2.2) service no longer receives new USGS data; USGS results after early 2024 are only in the **WQX 3.0** service (beta) or USGS's own Samples API. A WQX 3.0 request on Nov 23 returned only part of the data and an "INCOMPLETE DATA … PLEASE RETRY" row. **Step 1 is research:** pick the source per organization (likely legacy WQP for non-USGS organizations and USGS's Samples API for USGS), and make sure the same sample is never loaded twice.
 - **Research result (Nov 24, 2026): one source, the legacy WQP service, is complete for Allegany.**
@@ -101,6 +103,8 @@ R3 and R4 are the Musts; if time is short, do them before R10/R11. The order abo
 
 ## 7. R4 Water classes and standards
 
+> **Detailed plan (Nov 24, 2026): `docs/session-6-water-quality-plan.md`** sections 3, 4 and 6: the 10 classes, 73 standards, censored comparisons, and the class of each sampling site checked against Parts 801/802/811/821.
+
 Not an importer: a curated **seed migration** whose every row cites the regulation, kept editable by Admins (US-20).
 - **Classes (Part 701):** A, B, C, D, with the (T) trout and (TS) trout-spawning suffixes as used in the county.
 - **Standards (Part 703):** fixed-value standards for the R3 parameters, per class, with comparator, statistic, averaging period and effective dates (e.g. pH range and dissolved oxygen in 703.3; chloride, nitrate, TDS, iron for class A in 703.5). **Every value is copied from the regulation text in the step itself, not from memory.**
@@ -121,7 +125,7 @@ Answered by Kayden on Nov 23, 2026 unless marked open. Each becomes a numbered d
 | — | Order | **R10 → R11 → R3 → R4** |
 | S-1 | How to place spills, which have no coordinates | **Town from the SWIS code**: a point inside the town, flagged approximate, never drawn as an exact dot |
 | S-2 | Spill window: full history (1,667) or since 2016 (524) | **Full history**, like wells |
-| W-2 | Who assigns water classes to the ~52 sites | **Seeded in a migration with citations**; Stewards can change them |
+| W-2 | Who assigns water classes to the ~52 sites | **Seeded in a migration with citations**; Stewards can change them. **Revised Nov 24:** a migration cannot classify sites the importer has not created yet, so a reviewed table in code is applied by the WQP importer to sites without a class (D73) |
 | W-1 | Water-quality results below the detection limit | **Store the detection limit with the `<` qualifier**; never counted as exceeding |
 | W-3 | Which water-quality measurements | **The core set with NY standards** (13 parameters, section 6) |
 | A-1 | Air data from outside the county | Open (recommendation: defer until R10, R11, R3 and R4 are done) |

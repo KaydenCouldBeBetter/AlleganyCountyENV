@@ -2,7 +2,9 @@
 
 Everything the analysis pages compute lives in the `analysis` schema, written by hand in
 `core/sql/0011_analysis.sql` (reverse: `0011_analysis_reverse.sql`, migration `core/migrations/0011_analysis.py`).
-Source rules: `allegany-env-ui/docs/design.md` part C, `requirements.md` section 2, US-02/07/08/09/10, decisions D34, D35, D46, D49–D53.
+Later changes: `0018` (sites known only to their town in the proximity functions, D67) and `0023` (readings flagged `<`/`>`
+compared only where the bound decides, D76).
+Source rules: `allegany-env-ui/docs/design.md` part C, `requirements.md` section 2, US-02/07/08/09/10, decisions D34, D35, D46, D49–D53, D76.
 Tests: `tests/analysis/` and `tests/security/test_readonly.py`. Timing: `db/tests/analysis-timing.sql` (section 6).
 
 ## 1. Rules every object follows
@@ -29,6 +31,7 @@ Ids are `bigint`. "Status" is the reading's data status: `validated` or `provisi
 | Object | Kind | One row per | Used on |
 |---|---|---|---|
 | `usable_observation` | view | reading the caller may use (rules above) | everything below |
+| `censored_observation` | view | reading flagged `<`, `>` or both (`<>`), with that flag (0023) | the two views below |
 | `obs_vs_standard` | view | (reading or mean, standard that applied) | P-03, P-04, A-02 |
 | `exceedance` | view | row of `obs_vs_standard` beyond its limit | A-02, A-05 |
 | `town_pressure_density` | view | (town or county, pressure type), zeros included | P-03, A-05 |
@@ -47,8 +50,17 @@ Ids are `bigint`. "Status" is the reading's data status: `validated` or `provisi
 ### Readings against standards (`obs_vs_standard`, `exceedance`)
 - **What is compared** depends on the standard's `compare_statistic` (D34): each reading (`value`), the mean of a local day (`daily_mean`) or the mean of a calendar year (`annual_mean`).
 - **Which standard applies:** same parameter and statistic; in force (`effective_from`–`effective_to`, both inclusive) on the local date of the last reading in the period; for the site's water class or for all classes. **D49:** when a class-specific and an all-classes standard both exist for the same comparator and averaging period, only the class-specific one applies, so nothing is counted twice.
-- **Columns:** `compare_statistic, observation_id` (NULL for means)`, site_id, locality_id, parameter_id, period_start, period_end, observed_at, value, n_readings, status, standard_id, comparator, limit_value, averaging_period, standard_water_class_id, citation, exceeds, difference, ratio`.
+- **Columns:** `compare_statistic, observation_id` (NULL for means)`, site_id, locality_id, parameter_id, period_start, period_end, observed_at, value, n_readings, status, standard_id, comparator, limit_value, averaging_period, standard_water_class_id, citation, exceeds, difference, ratio, censored, verdict`. `exceedance` has the same columns up to `ratio`, then `censored`.
 - `difference = value − limit` (A-02 "+18 mg/L", "−0.4 mg/L"); `ratio = value / limit` for maximum limits only (A-02 "1.07×"). A value equal to its limit meets the standard.
+- **Readings flagged `<` or `>` (D76, 0023)** are bounds: a non-detect is stored at its detection limit with `<` (D70). `verdict` is `exceeds`, `meets` or `not_determinable`:
+
+  | Reading | Max limit L | Min limit L |
+  |---|---|---|
+  | plain `v` | `v > L` exceeds, else meets | `v < L` exceeds, else meets |
+  | `< v` | `v ≤ L` meets, else not determinable | `v ≤ L` exceeds, else not determinable |
+  | `> v` | `v ≥ L` exceeds, else not determinable | `v ≥ L` meets, else not determinable |
+
+  `exceeds` is true only for the verdict `exceeds`, so a non-detect never exceeds a maximum (W-1). A mean that includes flagged readings is `<` if they are all `<`, `>` if all `>`, else `<>` (not determinable). `difference` and `ratio` are NULL for flagged rows: a distance from a bound is not a distance from the value.
 - A two-sided standard (pH) is two rows, one `min` and one `max`.
 - **A-02 "readings checked"** counts distinct readings, not (reading, standard) pairs:
   `count(DISTINCT (compare_statistic, site_id, parameter_id, period_start, observation_id))`.
@@ -76,9 +88,9 @@ Every town × pressure type has a row (zero counts included); the county row add
 - **`flow_condition`** (`site_id, parameter_id, local_date, value, n_readings, status, p10, p50, p90, first_year, last_year, flow_class`): `lower_than_usual` below p10, `higher_than_usual` above p90, else `normal`; `no_baseline` when there is no band yet. Labels on P-05/A-04: "Lower than usual", "Normal", "Higher than usual".
 
 ### Latest status (`town_latest_status`)
-`locality_id, site_id, parameter_id, observation_id, observed_at, local_date, value, status, lower_limit, upper_limit, citation, p10, p90, baseline_first_year, baseline_last_year, condition`.
+`locality_id, site_id, parameter_id, observation_id, observed_at, local_date, value, status, lower_limit, upper_limit, citation, p10, p90, baseline_first_year, baseline_last_year, condition, censored`.
 - The latest usable reading per site and parameter, judged by the per-reading and daily-mean standards that applied to it (a year-to-date annual mean would mislead), else by the flow band, else `no_standard`.
-- `condition`: `exceeds`, `meets`, `lower_than_usual`, `normal`, `higher_than_usual`, `no_baseline`, `no_standard`.
+- `condition`: `exceeds`, `meets`, `not_determinable` (a flagged reading the bound cannot settle, D76; P-03 "Can't compare"), `lower_than_usual`, `normal`, `higher_than_usual`, `no_baseline`, `no_standard`. A certain exceedance of any standard that applied wins.
 - A two-sided standard comes back as one range, `lower_limit`–`upper_limit` (P-03 "6.5–8.5").
 - Built for one town at a time: filter on `locality_id` (it leads the view's `DISTINCT ON`, so the filter is applied before the latest reading is picked), and the standards and flow band are looked up only for that town's sites. One town takes about 10 ms, 50 ms with a gage; the whole county about 0.3 s.
 
@@ -168,6 +180,8 @@ Results on the Mac dev container (Nov 23, 2026), JIT off as on the app's connect
 | Flow-class shares, one gage, 2016–2020 (A-04) | 41 | 42 |
 | Latest status, one town (P-03) | 11 | 9 |
 | Latest status, whole county | 275 | 257 |
+
+**Re-run after 0023 (Nov 24, 2026, same container):** exceedances for 2 towns 62 → 76 ms (Public) and 66 → 81 ms (Analyst); every other row unchanged within noise. The flags are joined once from `censored_observation`; a per-reading function was measured at 456 ms and dropped (comment in `core/sql/0023_censored_comparisons.sql`).
 
 **D53, JIT off.** With PostgreSQL's default `jit = on`, the same latest-status query took 1.5 s, of which about 0.9 s was JIT compilation: row-level security makes the plans look expensive (cost above `jit_above_cost`), so PostgreSQL compiles them, which never pays off at this size. The web connection sets `-c jit=off` (`config/settings.py`). A psql session as `envdb_readonly` still has JIT on; run `SET jit = off;` first for representative timings.
 
