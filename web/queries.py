@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from core.models import Site
 
-from .display import site_display_name
+from .display import MAP_LAYERS, site_display_name
 
 # Degrees, for ST_CoverageSimplify. Measured on the 29 Allegany towns (Nov 23, 2026): 77 KB of GeoJSON
 # becomes 23 KB, no boundary moves more than 22 m, and neighbouring towns still share identical edges
@@ -66,4 +66,91 @@ def map_sites(county):
             'properties': {'id': site.pk, 'name': site_display_name(site.name), 'type': site.site_type.code,
                            'kind': site.site_type.kind, 'town': site.locality.name, 'town_fips': site.locality.fips},
         } for site in sites],
+    }
+
+
+# --- P-03 town summary -------------------------------------------------------------------------------------
+
+LIVE_DAYS = 3  # a series that reported within this many days (Eastern) counts as live (D62)
+
+
+def town_pressures(town):
+    """Pressure types with data anywhere in the town's county, in panel order: this town's count and density,
+    and the county-wide density for comparison (analysis.town_pressure_density, zero rows included)."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT t.site_type_code, t.site_count, t.per_km2, c.per_km2
+            FROM analysis.town_pressure_density t
+            JOIN analysis.town_pressure_density c ON c.locality_id = %(county)s AND c.site_type_code = t.site_type_code
+            WHERE t.locality_id = %(town)s AND c.site_count > 0""", {'town': town.pk, 'county': town.parent_id})
+        found = {code: (count, per_km2, county) for code, count, per_km2, county in cursor.fetchall()}
+    return [{'code': code, 'label': label, 'count': found[code][0], 'per_km2': found[code][1],
+             'county_per_km2': found[code][2]}
+            for code, label, _legend, group in MAP_LAYERS if group == 'pressure' and code in found]
+
+
+STATUS_SQL = """
+SELECT t.site_id, s.name, s.site_type_id, s.source_site_id, t.parameter_id, p.name, u.symbol, t.local_date, t.value,
+       t.lower_limit, t.upper_limit, t.citation, t.p10, t.p90, t.baseline_first_year, t.baseline_last_year, t.condition
+FROM analysis.town_latest_status t
+JOIN core_site s ON s.id = t.site_id
+JOIN core_parameter p ON p.id = t.parameter_id
+JOIN core_unit u ON u.id = p.canonical_unit_id
+WHERE t.locality_id = %(locality)s AND (%(site)s::bigint IS NULL OR t.site_id = %(site)s)
+ORDER BY s.name, p.name
+"""
+STATUS_FIELDS = ('site_id', 'site_name', 'site_type', 'site_code', 'parameter_id', 'parameter', 'unit', 'date', 'value',
+                 'lower_limit', 'upper_limit', 'citation', 'p10', 'p90', 'baseline_first_year', 'baseline_last_year',
+                 'condition')
+
+
+def town_status(locality_id, site_id=None):
+    """Latest usable reading per site and measure in a town (analysis.town_latest_status, which the caller's RLS
+    limits: Public sees validated readings only), optionally for one site.
+
+    Each row also has live (the series reported within LIVE_DAYS) and newer_hidden (the series has readings
+    newer than the one shown, e.g. provisional ones Public cannot see), from public.series_last_reported (D62).
+    """
+    with connection.cursor() as cursor:
+        cursor.execute(STATUS_SQL, {'locality': locality_id, 'site': site_id})
+        rows = [dict(zip(STATUS_FIELDS, r)) for r in cursor.fetchall()]
+        if not rows:
+            return []
+        cursor.execute("SELECT site_id, parameter_id, last_reported, (now() AT TIME ZONE 'America/New_York')::date "
+                       "FROM public.series_last_reported(%s::bigint[])", [sorted({r['site_id'] for r in rows})])
+        last = {(s, p): (day, today) for s, p, day, today in cursor.fetchall()}
+    for row in rows:
+        row['site_name'] = site_display_name(row['site_name'])
+        day, today = last.get((row['site_id'], row['parameter_id']), (None, None))
+        row['last_reported'] = day
+        row['live'] = day is not None and (today - day).days <= LIVE_DAYS
+        row['newer_hidden'] = day is not None and day > row['date']
+    return rows
+
+
+COMPASS = ('north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest')
+
+
+def town_nearest(town):
+    """Monitoring sites in the town and, when there are none, the nearest one (analysis.nearest_monitoring_site:
+    distance from the town's edge). Returns {sites_in_town, site_id, site_name, site_type, town_name, town_fips,
+    locality_id, distance_km, direction}; the site keys are None if the county has no monitoring site at all."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT n.sites_in_town, n.site_id, s.name, s.site_type_id, l.name, l.fips, n.site_locality_id, n.distance_m,
+                   degrees(ST_Azimuth(ST_Centroid(t.boundary)::geography, s.location::geography))
+            FROM analysis.nearest_monitoring_site n
+            JOIN core_locality t ON t.id = n.locality_id
+            LEFT JOIN core_site s ON s.id = n.site_id
+            LEFT JOIN core_locality l ON l.id = n.site_locality_id
+            WHERE n.locality_id = %s""", [town.pk])
+        row = cursor.fetchone()
+    if row is None:
+        return {'sites_in_town': 0, 'site_id': None}
+    count, site_id, name, site_type, town_name, town_fips, locality_id, distance_m, bearing = row
+    return {
+        'sites_in_town': count, 'site_id': site_id, 'site_type': site_type, 'locality_id': locality_id,
+        'site_name': site_display_name(name) if name else None, 'town_name': town_name, 'town_fips': town_fips,
+        'distance_km': round(distance_m / 1000, 1) if distance_m is not None else None,
+        'direction': COMPASS[round(bearing / 45) % 8] if bearing is not None else None,
     }

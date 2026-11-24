@@ -40,7 +40,7 @@ body { margin: 0; }
 .site-map.leaflet-container a.ae-btn--secondary:hover { color: var(--accent-hover); }
 
 .site-town { stroke: var(--map-boundary); stroke-width: 1.5px; stroke-dasharray: 6 4; fill: var(--accent); fill-opacity: 0; }
-.site-town.is-hover, .site-town.is-selected, .site-town.is-spot, .site-town:focus-visible { stroke: var(--accent); stroke-width: 3px; stroke-dasharray: none; outline: none; }
+.site-town.is-hover, .site-town.is-selected, .site-town.is-spot, .site-town.is-focus, .site-town:focus-visible { stroke: var(--accent); stroke-width: 3px; stroke-dasharray: none; outline: none; }
 
 .site-marker { background: none; border: 0; }
 /* 20 px with a surface-colored halo so markers read over busy OSM tiles (forest, roads, place labels).
@@ -74,6 +74,27 @@ body { margin: 0; }
 .ae-spot-input::-webkit-search-cancel-button { appearance: none; }  /* our own clear button replaces Chrome's */
 .ae-spot-foot .ae-small { font-weight: 600; }  /* "All towns" link, as in the mockup */
 .ae-spot-ico > svg:not(.ae-icon) { width: 18px; height: 18px; }  /* site markers in results (bundle: svg.mk) */
+
+/* P-03 town summary: pressures beside the town map, then the status table. */
+.site-town-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); align-items: start; }
+@media (max-width: 900px) { .site-town-grid { grid-template-columns: 1fr; } }
+.site-town-panel { display: grid; gap: var(--space-3); min-width: 0; }
+.site-stat-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.site-stat-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding-block: var(--space-3); }
+.site-stat-list li + li { border-top: 1px solid var(--border); }
+.site-stat-label { display: grid; gap: 2px; }
+.site-stat-list .ae-stat { text-align: right; }
+.site-town-map { display: grid; gap: var(--space-2); min-width: 0; }
+.site-map--town { height: 360px; }
+.site-map-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin: 0; }
+.site-cell-name { font-size: 16px; line-height: 22px; font-weight: 600; }
+.site-date-cell { white-space: nowrap; }
+.site-date-cell .ae-badge { margin-left: var(--space-2); }
+
+/* StatusBadge addition (D62): "Live" = the series reported in the last 3 days. Informational, so the info pair,
+   with ink text; icon + word, never color alone. */
+.ae-badge--live { background: var(--info-tint); color: var(--ink); border-color: var(--info); }
+.ae-badge--live .ae-icon { color: var(--info); }
 
 /* Long text pages with an "On this page" list beside the article (G-11 Methods). Wraps above it on phones. */
 .site-toc-layout { display: flex; flex-wrap: wrap; gap: var(--space-7); align-items: flex-start; }

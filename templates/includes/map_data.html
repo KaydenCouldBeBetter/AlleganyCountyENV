@@ -1,0 +1,8 @@
+{% comment %}Data and marker shapes for static/js/county-map.js (P-01 home map, P-03 town map).
+Context: towns_geojson, sites_geojson, layers_json (web.queries.town_outlines, map_sites; web.views._layers).{% endcomment %}
+{# Marker shapes for county-map.js to clone, one per visible type, plus the town boundary for the legend. #}
+{% for layer in layers_json %}<template id="map-marker-{{ layer.code }}">{% include "includes/map_marker.html" with type=layer.code %}</template>{% endfor %}
+<template id="map-marker-town">{% include "includes/map_marker.html" with type="town" %}</template>
+{{ towns_geojson|json_script:"map-towns" }}
+{{ sites_geojson|json_script:"map-sites" }}
+{{ layers_json|json_script:"map-layers" }}

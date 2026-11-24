@@ -8,8 +8,8 @@ from django.shortcuts import get_object_or_404, render
 
 from core.models import Locality
 
-from .display import MAP_LAYERS, join_words
-from .queries import map_sites, town_outlines
+from .display import MAP_LAYERS, format_number, join_words, status_display
+from .queries import map_sites, town_nearest, town_outlines, town_pressures, town_status
 from .search import search, towns_matching
 
 LAYER_GROUPS = [('monitoring', 'Measured conditions'), ('pressure', 'Pressures')]
@@ -105,6 +105,10 @@ def home(request):
     if view == 'map':
         context['towns_geojson'] = town_outlines(county)
         context['sites_geojson'] = sites
+        # ?town=<fips> (P-03 "Open on the full map"): fit to and outline that town; only a real town's FIPS is used.
+        town = request.GET.get('town', '')
+        fips = {f['properties']['fips'] for f in context['towns_geojson']['features']}
+        context['focus_fips'] = town if town in fips else ''
     else:
         context.update(_town_table(county, props, layers, request.GET.get('q', '')[:MAX_QUERY]))
         context['clear_url'] = _without(request, 'q')
@@ -130,9 +134,39 @@ def town_list(request):
 
 
 def town_detail(request, fips):
-    """P-03 Town summary. Only towns: the county's FIPS (or anything else) is a 404."""
+    """P-03 Town summary. Only towns: the county's FIPS (or anything else) is a 404.
+
+    Latest readings are the town's own sites', or, for a town without one, the nearest site's (no-site state).
+    """
     town = get_object_or_404(Locality.objects.select_related('parent'), level='town', fips=fips)
-    return render(request, 'towns/detail.html', {'town': town})
+    county = town.parent
+    nearest = town_nearest(town)
+    if nearest['sites_in_town']:
+        status = town_status(town.pk)
+    elif nearest['site_id']:
+        status = town_status(nearest['locality_id'], nearest['site_id'])
+    else:
+        status = []
+    for row in status:
+        row.update(status_display(row))
+        row['code'] = row['site_code'].replace('-', ' ', 1)  # 'USGS-04221000' -> 'USGS 04221000'
+    pressures = town_pressures(town)
+    for p in pressures:
+        for key in ('per_km2', 'county_per_km2'):
+            p[f'{key}_text'] = format_number(round(p[key], 2)) if p[key] is not None else None
+    sites = map_sites(county)
+    props = [f['properties'] for f in sites['features']]
+    return render(request, 'towns/detail.html', {
+        'town': town,
+        'nearest': nearest,
+        'pressures': pressures,
+        'status_rows': status,
+        'any_live': any(r['live'] for r in status),
+        'any_newer': any(r['newer_hidden'] for r in status),
+        'towns_geojson': town_outlines(county),
+        'sites_geojson': sites,
+        'layers_json': _layers(props, None),
+    })
 
 
 def methods(request):

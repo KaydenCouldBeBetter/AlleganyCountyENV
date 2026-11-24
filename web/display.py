@@ -1,5 +1,6 @@
 """Display helpers for the public pages. Presentation only: stored values are never changed."""
 import re
+from decimal import Decimal
 
 # Map layers in panel order (P-01 mockup): (SiteType code, panel label, legend label, panel group).
 # Plain language on public pages (design-system README). Only types with sites are shown (hide until data exists).
@@ -48,3 +49,48 @@ def site_display_name(name):
         else:
             words.append(_capitalize(word))
     return ' '.join(words)
+
+
+def format_number(value):
+    """A stored number for reading: trailing zeros dropped, thousands grouped. 82.200000 -> '82.2', 1267 -> '1,267'."""
+    if value is None:
+        return ''
+    return format(Decimal(str(value)).normalize(), ',f')
+
+
+# condition (analysis.town_latest_status) -> (StatusBadge modifier, words, icon). Exceeds is the only solid badge;
+# readings compared with a site's own history are informational, not a standard verdict.
+CONDITION_BADGES = {
+    'exceeds': ('exceeds', 'Exceeds standard', 'alert'),
+    'meets': ('meets', 'Meets standard', 'check'),
+    'lower_than_usual': ('nostd', 'Lower than usual', 'minus'),
+    'normal': ('nostd', 'Within typical range', 'minus'),
+    'higher_than_usual': ('nostd', 'Higher than usual', 'minus'),
+    'no_baseline': ('nostd', 'No typical range yet', 'minus'),
+    'no_standard': ('nostd', 'No standard', 'minus'),
+}
+
+
+def status_display(row):
+    """Wording for one web.queries.town_status row: {value, compared, compared_caption, badge, badge_text, icon}."""
+    unit, condition = row['unit'], row['condition']
+    lo, hi = row['lower_limit'], row['upper_limit']
+    if condition in ('exceeds', 'meets'):
+        if lo is not None and hi is not None:
+            compared = f'{format_number(lo)}–{format_number(hi)} {unit}'
+        elif hi is not None:
+            compared = f'Max {format_number(hi)} {unit}'
+        else:
+            compared = f'Min {format_number(lo)} {unit}'
+        caption = row['citation']
+    elif condition in ('lower_than_usual', 'normal', 'higher_than_usual'):
+        compared = f'Typical range {format_number(row["p10"])}–{format_number(row["p90"])} {unit}'
+        caption = (f'10th–90th percentile for this time of year, '
+                   f'{row["baseline_first_year"]}–{row["baseline_last_year"]}')
+    elif condition == 'no_baseline':
+        compared, caption = 'No typical range yet', 'Too little history at this site'
+    else:
+        compared, caption = 'No standard', 'Shown as measured'
+    badge, text, icon = CONDITION_BADGES.get(condition, CONDITION_BADGES['no_standard'])
+    return {'value': f'{format_number(row["value"])}', 'compared': compared, 'compared_caption': caption,
+            'badge': badge, 'badge_text': text, 'icon': icon}

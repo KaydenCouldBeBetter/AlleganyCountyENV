@@ -164,9 +164,10 @@
       return this.box;
     },
   });
-  const legend = new Legend().addTo(map);
+  const legend = el.dataset.legend === 'off' ? null : new Legend().addTo(map);  // P-03's small map has none
   const visibleCodes = () => layers.filter((l) => map.hasLayer(groups[l.code])).map((l) => l.code);
   function renderLegend() {
+    if (!legend) return;
     const items = visibleCodes().map((code) => h('div', { class: 'ae-legend-item' }, markerSvg(code), layerByCode[code].legend));
     items.push(h('div', { class: 'ae-legend-item' }, markerSvg('town'), 'Town boundary'));
     legend.box.replaceChildren(h('h3', {}, 'Legend'), ...items);
@@ -192,6 +193,16 @@
   });
 
   renderLegend();
-  if (towns.features.length) map.fitBounds(townLayer.getBounds(), { padding: [8, 8] });
-  else map.setView([42.25, -78.0], 10);
+  // data-focus="<fips>" (P-03 town map, home ?town=): fit to that town and keep it outlined. Leaflet creates the
+  // outline element only once the map has a view, so fit first, then mark it.
+  const focus = townByFips[el.dataset.focus];
+  if (focus) {
+    map.fitBounds(focus.getBounds(), { padding: [24, 24] });
+    focus.getElement().classList.add('is-focus');
+    focus.bringToFront();
+  } else if (towns.features.length) {
+    map.fitBounds(townLayer.getBounds(), { padding: [8, 8] });
+  } else {
+    map.setView([42.25, -78.0], 10);
+  }
 })();
