@@ -1,6 +1,6 @@
 # Session 6 plan, part 2: water quality (R3) and water classes and standards (R4)
 
-**Branch:** `feature/water-quality`, from `feature/dec-wells` (it needs `core/importers/wqp.py` and migration 0020) · **Written:** Nov 24, 2026 · **Status:** plan only; nothing here is built yet.
+**Branch:** `feature/water-quality`, from `feature/dec-wells` (it needs `core/importers/wqp.py` and migration 0020) · **Written:** Nov 24, 2026 · **Status:** steps 0–8 and 10 built Nov 24, 2026 (`docs/session-6-progress.md`); step 9, the real import on Fedora, is Kayden's.
 
 Goal (R3, R4, US-03, US-08, US-13, US-16, US-20): `manage.py import_wqp 36003` loads the county's water-quality results since 2016 through `envdb_import`, safe to re-run, and every result with a NY numeric standard is compared with the standard for its site's water class, with the citation shown. Umbrella plan and earlier answers (W-1, W-2, W-3): `docs/session-6-importers-plan.md` sections 6, 7 and 9. Pattern to copy: `docs/session-5-usgs-importer-plan.md`, `core/importers/usgs_loader.py`, `core/importers/dec_spills_loader.py`.
 

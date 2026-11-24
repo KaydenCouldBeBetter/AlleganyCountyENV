@@ -14,7 +14,15 @@ web app for environmental data in Allegany County, NY. Compares pressures (oil a
 PostgreSQL 18 + PostGIS (row-level security, triggers and audit log in SQL) · Django 6.1 (server-rendered) · Leaflet maps and Chart.js charts (planned) · Docker Compose for the database. All open source.
 
 ## Status
-Phase 5 (implementation) is in progress: the database, security layer, reference data, town boundaries and the USGS importer (streamflow, groundwater depth, gage height since 2016) are built and tested. No Water Quality Portal or DEC importers, no analysis views and no pages yet. See `docs/session-5-progress.md` (latest), the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
+Phase 5 (implementation) is in progress. Built and tested (507 tests):
+- the database, security layer and audit log;
+- reference data, including New York's water classes and numeric water-quality standards;
+- town boundaries;
+- the analysis views;
+- the public pages (home map, towns, town summary, Methods) and the staff site;
+- importers for USGS daily values, DEC oil and gas wells, DEC cleanup sites, DEC spills and Water Quality Portal samples.
+
+Not built yet: air and climate data, accounts, the other staff screens. See `docs/session-6-progress.md` (latest), the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
 
 ## Set up from a clean checkout
 Needs Docker with Compose, Python 3, and the GDAL, GEOS and PROJ system libraries (required by `django.contrib.gis`).
@@ -32,7 +40,17 @@ docker compose up -d --wait                # PostgreSQL/PostGIS: creates roles, 
 # Load USGS daily values (first run: 2016 to today, about 3 MB; re-runs fetch only recent and provisional days)
 .venv/bin/python manage.py import_usgs 36003 --dry-run     # report only, saves nothing
 .venv/bin/python manage.py import_usgs 36003
+
+# Load the DEC pressures from data.ny.gov (each is safe to re-run and has --dry-run)
+.venv/bin/python manage.py import_dec_wells 36003          # Active and Inactive oil and gas wells
+.venv/bin/python manage.py import_dec_remediation 36003    # cleanup sites
+.venv/bin/python manage.py import_dec_spills 36003         # spill incidents, placed by town
+
+# Load water-quality samples since 2016 (about 2.7 MB, the whole window every run; sets each site's water class)
+.venv/bin/python manage.py import_wqp 36003 --dry-run
+.venv/bin/python manage.py import_wqp 36003
 ```
+Each import is recorded as an import run. A failed run changes nothing and is recorded as failed. Imports never delete, and never change a value a Steward or Admin has reviewed.
 `USGS_API_KEY` in `.env` is optional; without it USGS rate-limits requests (free key: https://api.waterdata.usgs.gov/signup/).
 
 ## Run the tests
@@ -44,12 +62,19 @@ Tests run in a separate database (`envdb_test`) and never touch real data. If th
 ## Layout
 | Path | What |
 |---|---|
-| `core/` | Django app: 22 models, hand-written SQL migrations (`core/sql/`), identity middleware, `add_locality` and `import_usgs` commands, importers (`core/importers/`) |
+| `core/` | Django app: 22 models, hand-written SQL migrations (`core/sql/`), identity middleware, `add_locality` and the `import_*` commands, importers (`core/importers/`) |
+| `web/` | Public pages: home map, towns, town summary, search, Methods |
 | `config/` | Django settings, URLs, test runner |
 | `db/` | Docker init scripts (`db/init`), bootstrap scripts for existing volumes (`db/bootstrap`), role checks (`db/tests`) |
-| `tests/security/` | Role, RLS, trigger and audit tests |
+| `tests/` | Role, RLS, trigger and audit tests (`security/`), analysis tests (`analysis/`), page tests (`pages/`); importer tests live in `core/tests/` |
 | `docs/` | Security design and per-session progress notes |
 | `allegany-env-ui/` | High-fidelity UI mockups, design system and project documents (requirements, design, decisions) |
 
 ## Data sources and attribution
-Town boundaries: U.S. Census Bureau, TIGER/Line Shapefiles (2025), public domain. Streamflow, groundwater levels and stream stage: U.S. Geological Survey, Water Data APIs (https://api.waterdata.usgs.gov), public domain; provisional values are subject to revision. Every source is registered in the database with its terms and the attribution text shown beside its data.
+- **Town boundaries:** U.S. Census Bureau, TIGER/Line Shapefiles (2025), public domain.
+- **Streamflow, groundwater levels and stream stage:** U.S. Geological Survey, Water Data APIs (https://api.waterdata.usgs.gov), public domain; provisional values are subject to revision.
+- **Oil and gas wells, cleanup sites, spill incidents:** NYS Department of Environmental Conservation, via data.ny.gov (OPEN-NY terms).
+- **Water-quality samples:** Water Quality Portal (National Water Quality Monitoring Council, USGS and EPA, https://doi.org/10.5066/P9QRKUVJ), with data from NYS DEC, USGS and other providers.
+- **Water classes and standards:** 6 NYCRR Parts 701 and 703, and the basin classification tables in Parts 800–941.
+
+Every source is registered in the database with its terms and the attribution text shown beside its data.

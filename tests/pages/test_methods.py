@@ -29,3 +29,14 @@ class MethodsPageTests(PageTestCase):
         for status, word in [('validated', 'Validated'), ('provisional', 'Provisional'), ('rejected', 'Rejected')]:
             with self.subTest(status=status):
                 self.assertRegex(self.html, rf'<span class="ae-badge ae-badge--{status}"><svg class="ae-icon"[^>]*>.*?</svg>{word}</span>')
+
+    def test_explains_which_standards_apply_and_readings_below_detection(self):
+        """D74-D77 on the public page: what is compared where, and how a non-detect is shown and judged."""
+        for text in ('Only where the water is a drinking-water source: Classes A and AA, and groundwater (Class GA)',
+                     'Water temperature, conductance, alkalinity, phosphorus</td><td>No standard',
+                     'We show that amount with a less-than sign, such as &lt; 1 µg/L. Such a reading never counts as '
+                     'exceeding a maximum.',
+                     'Can’t compare',
+                     'A site without a known class is not compared.'):
+            with self.subTest(text=text[:40]):
+                self.assertIn(text, self.html)
