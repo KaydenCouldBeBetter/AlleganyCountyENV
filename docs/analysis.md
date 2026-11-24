@@ -41,6 +41,7 @@ Ids are `bigint`. "Status" is the reading's data status: `validated` or `provisi
 | `flow_baseline` | view | (gage, day of year 1–365): p10, p50, p90 | P-05 |
 | `flow_condition` | view | (gage, local day): flow and its class | P-05, A-04 |
 | `town_latest_status` | view | (site, parameter): latest reading and its verdict | P-03, P-06 |
+| `public.series_last_reported(site_ids)` | function, SECURITY DEFINER (in `public`, not `analysis`: every `analysis` object runs as the caller) | (site, parameter): date the series last reported, any status but rejected (D62) | P-03 "Live" badge |
 | `include_provisional()`, `local_date(ts)`, `day_of_year(d)`, `check_radius(km)` | helpers | | |
 
 ### Readings against standards (`obs_vs_standard`, `exceedance`)
