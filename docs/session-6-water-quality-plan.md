@@ -203,14 +203,18 @@ A value with flag `<` means "below this number"; `>` means "above it" (USGS `GRE
 - The `<`-with-a-minimum case counts as an exceedance only when certain, that is when the detection limit is at or below the minimum (Kayden, Nov 24). W-1 was about maximum limits; read literally, it would hide a reading certainly below a minimum such as dissolved oxygen. The case cannot occur in today's data: DO non-detects are only at GA wells, which have no DO standard.
 - A daily or annual mean that includes censored readings is treated as `<` if all of them are `<`, as `>` if all are `>`, and as not determinable if they're mixed.
 
-**SQL changes.** These are `CREATE OR REPLACE` with new columns appended, so grants and dependants stay. The reverse drops and recreates the 0011 and 0018 definitions and their grants.
-- `analysis.usable_observation`: add `censored text` (`'<'`, `'>'` or NULL), from the qualifier junction.
-- `analysis.obs_vs_standard`: add `censored` and `verdict` (`exceeds`, `meets` or `not_determinable`). `exceeds` stays a boolean that means "certainly exceeds" (true only when the verdict is `exceeds`), so A-02 totals and `exceedance` keep their meaning.
-- `analysis.town_latest_status`: add `censored`. `condition` gains `not_determinable`.
-- `web/display.py` and `web/queries.py`:
+**SQL changes (built Nov 24, 2026).** The three views are changed with `CREATE OR REPLACE`, new columns last, so grants and dependants stay. The reverse drops the three views and recreates the 0011 definitions verbatim; checked identical to the earlier state (definitions, options, owners, grants).
+- New view `analysis.censored_observation` (`observation_id`, `censored`): one row per reading flagged `<`, `>` or both (`<>`, never decidable). It is read under the caller's row-level security, which shows flags with their reading, so every role gets the same verdict.
+- `analysis.obs_vs_standard`: adds `censored` and `verdict` (`exceeds`, `meets` or `not_determinable`). `exceeds` is true only when the verdict is `exceeds`, so A-02 totals and `exceedance` keep their meaning. `difference` and `ratio` are empty for censored rows: a distance from a bound is not a distance from the value.
+- `analysis.exceedance`: adds `censored`, so A-02 can show "> 7,560".
+- `analysis.town_latest_status`: adds `censored`. `condition` gains `not_determinable`; a certain exceedance of any applicable standard still wins.
+- **Changed from the first version of this plan:** `analysis.usable_observation` is untouched. It feeds the summaries, trends and flow views, which would all have had to be dropped and recreated to reverse a new column.
+- `web/queries.py` and `web/display.py`:
   - show `< 1` and `> 7,560` with the sign;
-  - new badge "Can't compare" with the caption "Not detected; the detection limit is above the standard".
-- **Timing:** rerun `db/tests/analysis-timing.sql`. The `censored` lookup is an indexed probe on `observation_qualifier_uniq (observation_id, qualifier_id)`. NFR P1 is < 3 s; today's worst case is 275 ms.
+  - new neutral badge "Can't compare", whose caption gives the reason ("Not detected; the detection limit is above the standard").
+- **Timing** (`db/tests/analysis-timing.sql`, Mac, Nov 24):
+  - The 2-town exceedance list goes from 62 to 76 ms; every other analysis is unchanged within noise. NFR P1 is < 3 s.
+  - Two slower designs were measured and dropped: a per-reading function (456 ms) and an inlined `EXISTS` version (over 1 s). Flagged readings are few, so one joined view is cheap.
 - **Out of scope:** `monthly_summary`, `annual_summary` and `trend` still average a `<` value as its limit. Listed on Methods; follow-up: count censored readings in summaries.
 
 ## 5. Decisions (D69–D77; add to `allegany-env-ui/docs/project-record.md` when built)

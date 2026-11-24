@@ -1,6 +1,7 @@
 """P-03 town summary (web.views.town_detail, towns/detail.html): latest readings with the Live badge (D62), the
 no-site state, pressures, and the town map. Fixture county 99001: Alfred (Alfred gage), Almond (Almond gage),
 Wellsville (no site), side by side west to east, each 0.1° wide."""
+import html as html_lib
 import re
 
 from django.db import connections
@@ -11,11 +12,12 @@ ALFRED, ALMOND, WELLSVILLE = '/towns/9900101000/', '/towns/9900102000/', '/towns
 
 
 def status_rows(html):
-    """[{name, measure, value, compared, badge, date, live}] from the status table."""
+    """[{name, measure, value, compared, badge, date, live}] from the status table, as a reader sees the text."""
     table = re.search(r'<table class="ae-table ae-table--rich">.*?<tbody>(.*?)</tbody>', html, re.S)
     rows = []
     for tr in re.findall(r'<tr>(.*?)</tr>', table.group(1) if table else '', re.S):
-        text = lambda pattern: re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', re.search(pattern, tr, re.S).group(1))).strip()
+        text = lambda pattern: re.sub(r'\s+', ' ', html_lib.unescape(
+            re.sub(r'<[^>]+>', '', re.search(pattern, tr, re.S).group(1)))).strip()
         rows.append({
             'name': text(r'class="site-cell-name">(.*?)</span>'),
             'measure': text(r'<span class="ae-caption">(.*?) · '),
@@ -54,6 +56,17 @@ class TownStatusTests(PageTestCase):
         cls.stale = parameter('stale', 'Stale measure')
         reading(cls.alfred_site, cls.stale, 40, 'validated', 7)
 
+        # D76: non-detects stored at their detection limit with '<', against a maximum of 50.
+        for code, name, limit_value in (('nd_high', 'High-limit non-detect', 100), ('nd_low', 'Low-limit non-detect', 10)):
+            param = parameter(code, name)
+            cur.execute("INSERT INTO core_standard (parameter_id, comparator, limit_value, compare_statistic, averaging_period, "
+                        "citation, effective_from) VALUES (%s, 'max', 50, 'value', 'single_sample', 'Test citation', '2000-01-01')",
+                        [param])
+            reading(cls.alfred_site, param, 5, 'validated', limit_value)
+            cur.execute("INSERT INTO core_observationqualifier (observation_id, qualifier_id) "
+                        "SELECT o.id, q.id FROM core_observation o, core_qualifier q WHERE o.parameter_id = %s AND q.code = '<'",
+                        [param])
+
     def html(self, path):
         r = self.get(path)
         self.assertEqual(r.status_code, 200)
@@ -79,6 +92,14 @@ class TownStatusTests(PageTestCase):
     def test_readings_without_a_standard_say_so(self):
         row = self.row(self.html(ALFRED), 'Stale measure')
         self.assertEqual((row['compared'], row['badge']), ('No standard', 'No standard'))
+
+    def test_a_non_detect_is_shown_with_its_sign_and_never_as_an_exceedance(self):
+        html = self.html(ALFRED)
+        high = self.row(html, 'High-limit non-detect')
+        self.assertEqual((high['value'], high['compared'], high['badge']), ('< 100 mg/L', 'Max 50 mg/L', 'Can’t compare'))
+        self.assertIn('Not detected; the detection limit is above the standard', html)
+        low = self.row(html, 'Low-limit non-detect')
+        self.assertEqual((low['value'], low['badge']), ('< 10 mg/L', 'Meets standard'))
 
     def test_town_with_sites_says_how_many(self):
         self.assertIn('1 monitoring site in this town.', self.html(ALFRED))

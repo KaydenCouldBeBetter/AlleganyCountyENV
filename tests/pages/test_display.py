@@ -1,7 +1,7 @@
 """Display helpers (web/display.py). No database."""
 from django.test import SimpleTestCase
 
-from web.display import join_words, site_display_name
+from web.display import censored_value, join_words, site_display_name, status_display
 
 
 class JoinWordsTests(SimpleTestCase):
@@ -33,3 +33,30 @@ class SiteDisplayNameTests(SimpleTestCase):
         for name in ('Local number, Ag-261, at Alfred NY', 'Alfred gage', 'pH test site'):
             with self.subTest(name=name):
                 self.assertEqual(site_display_name(name), name)
+
+
+class CensoredDisplayTests(SimpleTestCase):
+    """D76: bounds are shown with their sign; an undecided comparison says why, without alarm."""
+
+    def row(self, **kw):
+        return {'unit': 'µg/L', 'condition': 'not_determinable', 'lower_limit': None, 'upper_limit': 50,
+                'citation': '6 NYCRR 703.5 Table 1', 'value': 100, 'censored': '<', **kw}
+
+    def test_values_carry_their_sign(self):
+        self.assertEqual(censored_value(1, '<'), '<\u00a01')
+        self.assertEqual(censored_value(7560, '>'), '>\u00a07,560')
+        self.assertEqual(censored_value(1, None), '1')
+        self.assertEqual(censored_value(1, '<>'), '1')   # contradictory flags: no sign rather than a wrong one
+
+    def test_not_determinable_names_the_limit_and_the_reason(self):
+        shown = status_display(self.row())
+        self.assertEqual((shown['value'], shown['compared'], shown['badge'], shown['badge_text']),
+                         ('<\u00a0100', 'Max 50 µg/L', 'nostd', 'Can’t compare'))
+        self.assertEqual(shown['compared_caption'], 'Not detected; the detection limit is above the standard')
+        self.assertEqual(status_display(self.row(censored='>', value=10))['compared_caption'],
+                         'Above the reported value, which is below the standard')
+
+    def test_a_decided_bound_keeps_the_citation(self):
+        shown = status_display(self.row(condition='meets', value=10))
+        self.assertEqual((shown['value'], shown['badge_text'], shown['compared_caption']),
+                         ('<\u00a010', 'Meets standard', '6 NYCRR 703.5 Table 1'))
