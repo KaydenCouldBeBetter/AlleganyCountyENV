@@ -17,7 +17,8 @@ class StandardOverlapTests(TestCase):
         unit = Unit.objects.using('migrator').create(name='pH units', symbol='pH')
         cls.ph = Parameter.objects.using('migrator').create(
             code='PH', name='pH', canonical_unit=unit, plausible_min=0, plausible_max=14)
-        cls.class_c = WaterClass.objects.using('migrator').create(code='C', description='Class C')
+        # Not 'C': the real class codes are seeded by migration 0022.
+        cls.class_c = WaterClass.objects.using('migrator').create(code='test-C', description='Class C')
 
     def standard(self, **kw):
         defaults = dict(parameter=self.ph, water_class=None, comparator='max', limit_value=8.5,

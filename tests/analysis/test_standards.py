@@ -13,8 +13,9 @@ class StandardsTests(AnalysisTestCase):
     def setUpTestData(cls):
         super().setUpTestData()
         cur = cls.cursor()
-        class_c = cls.make_water_class(cur, 'C')
-        class_ct = cls.make_water_class(cur, 'C(T)')
+        # Stored as test-<code>: the real class codes are seeded by migration 0022.
+        class_c = cls.make_water_class(cur, 'test-C')
+        class_ct = cls.make_water_class(cur, 'test-C(T)')
         # Two water-quality sites in Wellsville (towns are 0.1° wide; Wellsville is -107.8 to -107.7).
         cls.site_c = cls.make_site(cur, 'Creek, class C', 'water_quality_site', -107.75, 42.30, class_c)
         cls.site_ct = cls.make_site(cur, 'Creek, class C(T)', 'water_quality_site', -107.75, 42.40, class_ct)
@@ -164,3 +165,53 @@ class StandardsTests(AnalysisTestCase):
         """D50: envdb_readonly is fixed at Public, even if a session claims an Admin's identity and the toggle."""
         self.assertEqual(self.checked('kayden', 'cl', provisional=True, role='envdb_readonly'),
                          self.checked('public', 'cl'))
+
+
+class SeededStandardsTests(AnalysisTestCase):
+    """The classes and standards seeded by migration 0022, used the way the pages use them (D74)."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cur = cls.cursor()
+        cur.execute("SELECT code, id FROM core_waterclass WHERE code IN ('C', 'C(T)', 'C(TS)', 'GA')")
+        wc = dict(cur.fetchall())
+        cur.execute("SELECT code, id FROM core_parameter WHERE code IN ('ph', 'dissolved_oxygen', 'chloride', 'arsenic')")
+        cls.p = dict(cur.fetchall())
+        site = lambda name, lat, code: cls.make_site(cur, name, 'water_quality_site', -107.75, lat, wc[code])
+        cls.c, cls.ct, cls.ts, cls.ga = (site('Class C creek', 42.1, 'C'), site('Trout creek', 42.2, 'C(T)'),
+                                         site('Spawning creek', 42.3, 'C(TS)'), site('GA well', 42.4, 'GA'))
+        r = lambda s, code, value: cls.make_reading(cur, s, cls.p[code], local(2025, 8, 5), value)
+        for s in (cls.c, cls.ct, cls.ts):
+            r(s, 'dissolved_oxygen', 5.5)   # one grab sample: the day's mean is the same value
+        r(cls.c, 'ph', 8.7)
+        r(cls.c, 'chloride', 300)           # no chloride standard for class C
+        r(cls.ga, 'chloride', 300)          # 250 mg/L for GA
+        r(cls.ga, 'arsenic', 26)            # 25 ug/L for GA
+
+    def verdicts(self, site, code):
+        return sorted(self.rows('public', 'SELECT compare_statistic, comparator, limit_value, exceeds FROM analysis.obs_vs_standard '
+                                          'WHERE site_id = %s AND parameter_id = %s', [site, self.p[code]]))
+
+    def test_dissolved_oxygen_depends_on_the_trout_designation(self):
+        """5.5 mg/L meets nontrout limits, fails the trout daily average, and fails trout spawning outright."""
+        self.assertEqual(self.verdicts(self.c, 'dissolved_oxygen'),
+                         [('daily_mean', 'min', Decimal('5.0'), False), ('value', 'min', Decimal('4.0'), False)])
+        self.assertEqual(self.verdicts(self.ct, 'dissolved_oxygen'),
+                         [('daily_mean', 'min', Decimal('6.0'), True), ('value', 'min', Decimal('5.0'), False)])
+        self.assertEqual(self.verdicts(self.ts, 'dissolved_oxygen'),
+                         [('daily_mean', 'min', Decimal('6.0'), True), ('value', 'min', Decimal('7.0'), True)])
+
+    def test_ph_range_for_class_c(self):
+        self.assertEqual(self.verdicts(self.c, 'ph'),
+                         [('value', 'max', Decimal('8.5'), True), ('value', 'min', Decimal('6.5'), False)])
+
+    def test_drinking_water_limits_apply_to_groundwater_not_class_c(self):
+        self.assertEqual(self.verdicts(self.c, 'chloride'), [])
+        self.assertEqual(self.verdicts(self.ga, 'chloride'), [('value', 'max', Decimal('250'), True)])
+        self.assertEqual(self.verdicts(self.ga, 'arsenic'), [('value', 'max', Decimal('25'), True)])
+
+    def test_latest_status_shows_the_range_and_its_citation(self):
+        row = self.rows('public', 'SELECT lower_limit, upper_limit, citation, condition FROM analysis.town_latest_status '
+                                  'WHERE site_id = %s AND parameter_id = %s', [self.c, self.p['ph']])
+        self.assertEqual(row, [(Decimal('6.5'), Decimal('8.5'), '6 NYCRR 703.3 (pH)', 'exceeds')])
