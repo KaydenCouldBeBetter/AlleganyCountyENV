@@ -72,8 +72,8 @@ Goal (R3, R4, US-03, US-08, US-13, US-16, US-20): `manage.py import_wqp 36003` l
 - **Result:** 37 of 38 agree letter for letter.
 - **Classes in the county's layer:** A, A(T), AA(T), B, B(T), C, C(T), C(TS) and D.
 - **Close calls:**
-  - `24832` (Genesee at Wellsville, 04-UGNS-137.8) is on item 5, C(T), "dam at Belmont to the mouth of Dyke Creek" (0 m). Item 6, **A(T)** (drinking-water class), starts 29 m away at the Dyke Creek mouth. Planned: item 5. **Kayden to confirm** (it decides whether the drinking-water standards apply there).
-  - `48100` (04-SPMI-3.3, Spring Mills Creek): DEC's layer says item 821-481 with no class, and **Part 821 has no item 481** (480, then 482). Left unclassified (no comparison) until a Steward finds the citation.
+  - `24832` (Genesee at Wellsville, 04-UGNS-137.8) is on item 5, C(T), "dam at Belmont to the mouth of Dyke Creek" (0 m). Item 6, **A(T)** (drinking-water class), starts 29 m away at the Dyke Creek mouth. **Item 5, C(T)** (Kayden, Nov 24): the geometry puts the site on item 5; a Steward can change it if the sampling spot proves to be above the Dyke Creek mouth.
+  - `48100` (04-SPMI-3.3, Spring Mills Creek): DEC's layer says item 821-481 with no class, and **Part 821 has no item 481** (480, then 482). **Left unclassified** (Kayden, Nov 24): no comparison, and it is listed among the unclassified sites until a Steward finds the citation. Its tributaries (item 482, C) are not used as a stand-in, because their citation does not cover this stream.
   - `48086` (Genesee, 04-UGNS-115.7) is 93 m from item 4 (C): a wide river; no other segment nearby.
 
 ## 2. R3 design: `core/importers/wqp_loader.py` + `import_wqp`
@@ -200,7 +200,7 @@ A value with flag `<` means "below this number"; `>` means "above it" (USGS `GRE
 | plain | as today | as today |
 
 - This keeps W-1 ("a non-detect never counts as exceeding a maximum") and is exact in every case.
-- The `<`-with-a-minimum case cannot occur in today's data: DO non-detects are only at GA wells, which have no DO standard.
+- The `<`-with-a-minimum case counts as an exceedance only when certain, that is when the detection limit is at or below the minimum (Kayden, Nov 24). W-1 was about maximum limits; read literally, it would hide a reading certainly below a minimum such as dissolved oxygen. The case cannot occur in today's data: DO non-detects are only at GA wells, which have no DO standard.
 - A daily or annual mean that includes censored readings is treated as `<` if all of them are `<`, as `>` if all are `>`, and as not determinable if they're mixed.
 
 **SQL changes.** These are `CREATE OR REPLACE` with new columns appended, so grants and dependants stay. The reverse drops and recreates the 0011 and 0018 definitions and their grants.
@@ -220,10 +220,10 @@ A value with flag `<` means "below this number"; `>` means "above it" (USGS `GRE
 | D70 | Non-detects are stored as their detection or quantitation limit with `<` (W-1); the unit comes from the limit when the result has none. No limit, systematic contamination, or any other detection condition: not loaded, reported. |
 | D71 | WQP Accepted/Final/Validated → validated, Preliminary → provisional (as D55). `J`, `J+` and Estimated → `e`; `CON` adds nothing; other codes are loaded without a flag and warned about (as D57). |
 | D72 | WQP `Well` stations → `groundwater_well`, others → `water_quality_site` (Kayden, Nov 24). Only stations with a loadable result become sites. `source_site_id` widened to 120 characters (0021). |
-| D73 | Site water classes (W-2, revised): a reviewed table in `core/importers/water_classes.py`, built from DEC's Water Quality Classifications layer and checked item by item against Parts 801.4, 802.4, 811.6 and 821.6. WQP wells are GA (701.15). The importer sets a class only on a site without one, never overwriting a Steward's. |
+| D73 | Site water classes (W-2, revised): a reviewed table in `core/importers/water_classes.py`, built from DEC's Water Quality Classifications layer and checked item by item against Parts 801.4, 802.4, 811.6 and 821.6. WQP wells are GA (701.15). The importer sets a class only on a site without one, never overwriting a Steward's. `24832` is item 5, C(T); `48100` (DEC item 821-481, not in the regulation) stays unclassified (Kayden, Nov 24). |
 | D74 | Standards seed: the 10 classes in use and 73 class-specific rows from 703.3 and 703.5 Table 1. The most stringent type applies (703.5(b)); trout-spawning waters also get trout standards (701.25(b)). `effective_from` 2008-06-12, the latest amendment affecting fresh waters. |
 | D75 | Screening choices: grab samples against "at any time" limits; daily-average DO against the day's mean; total arsenic against dissolved-form limits (conservative); GA iron + manganese not compared. |
-| D76 | Censored comparisons (section 4): verdict exceeds / meets / not determinable; a `<` value never exceeds a maximum. |
+| D76 | Censored comparisons (section 4): verdict exceeds / meets / not determinable; a `<` value never exceeds a maximum, and exceeds a minimum only when its limit is at or below it (Kayden, Nov 24). |
 | D77 | No comparison for water temperature, specific conductance, alkalinity, and phosphorus (DEC guidance values only, Kayden Nov 24), nor for surface-water turbidity (narrative standard). These show "No standard". |
 
 ## 6. Site water class table (`core/importers/water_classes.py`)
@@ -248,7 +248,7 @@ Generated Nov 24, 2026 from DEC's layer (nearest classified segment), every row 
 | `21NYDECA_WQX-24799` | 04-RSHC-2.5 | C(TS) | 6 NYCRR 821.6 Table I, item 393 | 6 m |
 | `21NYDECA_WQX-24807` | 04-SLAD-1.2 | C(T) | 6 NYCRR 821.6 Table I, item 292 | 16 m |
 | `21NYDECA_WQX-24830` | 04-UGNS-132.0 | C(T) | 6 NYCRR 821.6 Table I, item 5 | 4 m |
-| `21NYDECA_WQX-24832` | 04-UGNS-137.8 | C(T) | 6 NYCRR 821.6 Table I, item 5 (**confirm**: item 6, A(T), 29 m) | 0 m |
+| `21NYDECA_WQX-24832` | 04-UGNS-137.8 | C(T) | 6 NYCRR 821.6 Table I, item 5 (item 6, A(T), starts 29 m away; item 5 confirmed Nov 24) | 0 m |
 | `21NYDECA_WQX-24834` | 04-UGNS-146.5 | C(T) | 6 NYCRR 821.6 Table I, item 7 | 8 m |
 | `21NYDECA_WQX-24841` | 04-VANM-8.2 | C(TS) | 6 NYCRR 821.6 Table I, item 429.1 | 34 m |
 | `21NYDECA_WQX-24865` | 04-WHIC-0.1 | C | 6 NYCRR 821.6 Table I, item 411 | 8 m |
@@ -270,7 +270,7 @@ Generated Nov 24, 2026 from DEC's layer (nearest classified segment), every row 
 | `CHESAPEAKEMONITORINGCOOP-CMC.NYWS.KARVALCRE8.92` | KARVALCRE 8.92 | C | 6 NYCRR 811.6 Table I, item 103 | 0 m |
 | `CHESAPEAKEMONITORINGCOOP-CMC.NYWS.UNTCANRIV0.15` | UNTCANRIV 0.15 | C | 6 NYCRR 811.6 Table I, item 137 | 16 m |
 
-Only 37 of 38 sites have a class, and all 37 are C, C(T) or C(TS). So the drinking-water standards (chloride, nitrate, iron, arsenic 50) apply today only at the 12 GA wells, plus at `24832` if Kayden picks item 6.
+Only 37 of 38 sites have a class, and all 37 are C, C(T) or C(TS). So the drinking-water standards (chloride, nitrate, iron, arsenic 50) apply today only at the 12 GA wells.
 
 ## 7. Build steps (one piece at a time; each explained, reviewed by Kayden, then tested)
 | Step | Piece | Files | Tests |
