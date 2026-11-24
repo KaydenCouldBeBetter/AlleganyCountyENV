@@ -67,10 +67,36 @@ R3 and R4 are the Musts; if time is short, do them before R10/R11. The order abo
 
 - **What exists since 2016:** 52 sites. By organization: USGS-NY 3,930 results (last sample Sep 15, 2021 in the legacy service), NYSDEC `21NYDECA_WQX` 1,430 (to Oct 14, 2025), Chesapeake Monitoring Cooperative 192, Army Corps CENAB 72, NALMS 71.
 - **The catch:** WQP's legacy (WQX 2.2) service no longer receives new USGS data; USGS results after early 2024 are only in the **WQX 3.0** service (beta) or USGS's own Samples API. A WQX 3.0 request on Nov 23 returned only part of the data and an "INCOMPLETE DATA … PLEASE RETRY" row. **Step 1 is research:** pick the source per organization (likely legacy WQP for non-USGS organizations and USGS's Samples API for USGS), and make sure the same sample is never loaded twice.
-- **Parameters:** start with characteristics that have NY standards and enough data: pH, dissolved oxygen, water temperature, specific conductance, chloride, nitrate, total dissolved solids, iron, turbidity, alkalinity (≈10–12). Map by characteristic + sample fraction + unit; convert units to the parameter's canonical unit (µg/L ↔ mg/L); everything else is reported, not loaded.
-- **Results below detection** (no value, a detection limit and a "Not Detected" flag): store the detection limit with the `<` qualifier (seeded in 0013), or skip. Decision W-1.
+- **Research result (Nov 24, 2026): one source, the legacy WQP service, is complete for Allegany.**
+  - USGS has **no** Allegany samples after Sep 15, 2021 in any service: the Samples API and WQP (`providers=NWIS`) both return 0 results from Oct 1, 2021. The Samples API returned only 96 of USGS's 3,930 rows since 2016 (`basicphyschem` profile), so it is the *less* complete source here. No second client is needed.
+  - USGS's 3,930 results are 19 sampling visits to **12 groundwater wells** (2016, 2018, 2020, 2021; mostly pesticide and VOC screens, 2,821 "Not Detected"). None is one of the 4 USGS sites already loaded.
+  - **DEC** (`21NYDECA_WQX`) is the stream data: 28 sites, 90 visits, 1,430 results, Apr 2021 – Oct 2025, all "Accepted"; 351 "Not Detected". DEC also sampled PFAS (ng/L) — out of scope for now.
+  - Chesapeake Monitoring Cooperative (8 sites, 2016–17, field measurements), Army Corps CENAB (2 sites, 8 samples, 2016–19), NALMS (2 lakes, Secchi depth only, no standard).
+  - **Units differ by organization:** DEC reports alkalinity, nitrate + nitrite, magnesium, hardness in µg/L, others in mg/L; characteristic names differ too ("Temperature" vs "Temperature, water"). The importer maps (characteristic, fraction, unit) to our parameter and converts.
+  - **Detection limits:** WQP's default result profile (not `narrowResult`) carries `DetectionQuantitationLimitMeasure`: 3,153 of the 3,172 "Not Detected" rows have one.
+- **Parameters (Kayden, Nov 24: the core set with NY standards).** The 12 measurements come in 37 spellings across the five organizations. Mapping, by (characteristic, fraction, unit), and for USGS by parameter code, because one USGS visit can report the same measurement twice (field and lab pH 00400/00403, field and lab conductance 00095/90095, measured and calculated TDS 70300/70301):
+
+  | Our code | Canonical unit | Accepted | Left out (reported) |
+  |---|---|---|---|
+  | `ph` | pH units | pH (DEC, CMC, CENAB); USGS field pH 00400 | USGS lab pH 00403 |
+  | `dissolved_oxygen` | mg/L | Dissolved oxygen (DO), mg/L | DO saturation (%) |
+  | `water_temperature` | °C | "Temperature" (DEC), "Temperature, water" | |
+  | `specific_conductance` | µS/cm at 25 °C | µS/cm (all); USGS field 00095 | USGS lab 90095 |
+  | `chloride` | mg/L | DEC Total µg/L ÷ 1000; USGS Dissolved mg/L | |
+  | `nitrate_n` | mg/L as N | DEC Total µg/L as N ÷ 1000; USGS "mg/l as N" | USGS "mg/l asNO3" (same sample); CENAB (basis not given) |
+  | `nitrate_nitrite_n` | mg/L as N | DEC "Nitrate + Nitrite" µg/L as N ÷ 1000 | |
+  | `total_dissolved_solids` | mg/L | mg/L (all); USGS measured 70300 | USGS calculated 70301, "tons/ac ft" |
+  | `iron` | µg/L | DEC Total; USGS Recoverable (unfiltered) | USGS Dissolved (filtered: a different measure) |
+  | `turbidity` | NTU | Turbidity, NTU | |
+  | `alkalinity` | mg/L as CaCO3 | DEC µg/L as CaCO3 ÷ 1000; USGS Total mg/l CaCO3 | USGS Dissolved (same sample); CENAB "Alkalinity, carbonate" (a different measure) |
+  | `phosphorus` | mg/L as P | DEC Total mg/L as P | |
+  | `arsenic` | µg/L | Total µg/L (DEC, USGS) | |
+
+  The basis of DEC's nitrate ("as N"), alkalinity ("as CaCO3") and phosphorus ("as P") is not in the legacy profile; it was read from the same DEC results in the WQX 3.0 service (`Result_MethodSpeciation`) on Nov 24. Each USGS parameter code in the table is to be confirmed against the data when the mapping is built. NALMS Secchi depths have no standard and are not loaded.
+- **Results below detection (W-1, Kayden, Nov 24): store the detection limit with the `<` qualifier** (seeded in 0013). Shown as "< 1 µg/L", never counted as exceeding a standard. The 19 "Not Detected" rows without a limit are skipped and reported.
+- **Time:** every result has a start time with EST/EDT; stored as that instant (unlike USGS daily values, which are local days).
 - **Status:** WQP `ResultStatusIdentifier` Accepted/Final → validated, Preliminary → provisional (like D55).
-- **Record id:** activity id + characteristic + fraction (+ result id in WQX 3.0), so re-runs never duplicate (US-13).
+- **Record id:** WQP activity id + our parameter code (`nwisny.01.01603683:ph`). The mapping keeps at most one result per parameter per visit, so the id is unique and re-runs never duplicate (US-13); two results that still collide are reported, not guessed.
 - **New:** parameters, units, the `water_quality_site` type is already seeded.
 
 ## 7. R4 Water classes and standards
@@ -96,5 +122,6 @@ Answered by Kayden on Nov 23, 2026 unless marked open. Each becomes a numbered d
 | S-1 | How to place spills, which have no coordinates | **Town from the SWIS code**: a point inside the town, flagged approximate, never drawn as an exact dot |
 | S-2 | Spill window: full history (1,667) or since 2016 (524) | **Full history**, like wells |
 | W-2 | Who assigns water classes to the ~52 sites | **Seeded in a migration with citations**; Stewards can change them |
-| W-1 | Water-quality results below the detection limit | Open (recommendation: store the limit with the `<` qualifier and treat it as "not exceeding") |
+| W-1 | Water-quality results below the detection limit | **Store the detection limit with the `<` qualifier**; never counted as exceeding |
+| W-3 | Which water-quality measurements | **The core set with NY standards** (13 parameters, section 6) |
 | A-1 | Air data from outside the county | Open (recommendation: defer until R10, R11, R3 and R4 are done) |
