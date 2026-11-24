@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% comment %}P-04 / P-05 Site detail for a monitoring site (screens/public-account/P04-*.html, P05-*.html).
+Data: web.views.site_detail, web.sites (source_last_retrieved 0025, series_last_reported D62, pressures_near D67).
+The chart, the table and the measure and period controls are added in later steps (docs/session-7-site-pages-plan.md).{% endcomment %}
+
+{% block title %}{{ header.name }} — Allegany Env Data{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'web:home' %}">Home</a></li>
+      <li><a href="{% url 'web:town_list' %}">Towns</a></li>
+      <li><a href="{% url 'web:town_detail' town.fips %}">Town of {{ town.name }}</a></li>
+      <li><span aria-current="page">{{ header.name }}</span></li>
+    </ol>
+  </nav>
+  <div class="site-intro">
+    <p class="ae-caption site-type-line">{% include "includes/map_marker.html" with type=site.site_type_id %}{{ header.type_label }}{% if header.code %} · <span class="ae-code">{{ header.code }}</span>{% endif %}{% if header.live %} <span class="ae-badge ae-badge--live"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"></circle><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"></path></svg>Live</span>{% endif %}</p>
+    <h1>{{ header.name }}</h1>
+    <p class="ae-meta-line">
+      <span><a href="{% url 'web:town_detail' town.fips %}">Town of {{ town.name }}</a></span>
+      {% if site.water_class %}<span>Water class {{ site.water_class.code }} · {{ site.water_class_citation }}</span>{% else %}<span>No water class</span>{% endif %}
+      <span>Source: {{ site.data_source.name }}{% if header.retrieved %} · retrieved {{ header.retrieved|date:"Y-m-d" }}{% endif %}</span>
+    </p>
+  </div>
+  <div class="ae-disclaimer">
+    <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+    <p>Indicative only: shows proximity and screening comparisons, not cause. <a href="{% url 'web:methods' %}">Read the methods</a></p>
+  </div>
+
+  <div class="site-detail-grid">
+    <aside class="site-detail-aside">
+      <section class="ae-panel site-detail-panel" aria-labelledby="about-title">
+        <h2 id="about-title" class="site-panel-title">About this site</h2>
+        <dl class="ae-dl">
+          <dt>Site ID</dt><dd class="ae-code">{{ site.source_site_id }}</dd>
+          <dt>Type</dt><dd>{{ site.site_type.name }}</dd>
+          <dt>Town</dt><dd><a href="{% url 'web:town_detail' town.fips %}">{{ town.name }}</a></dd>
+          <dt>Water class</dt><dd>{% if site.water_class %}{{ site.water_class.code }}{% else %}None assigned{% endif %} <a class="ae-help-link" href="{% url 'web:methods' %}#standards">What is a water class?</a></dd>
+          <dt>Location</dt><dd class="ae-tnum">{{ header.coordinates }}</dd>
+          <dt>Measures</dt><dd>{% for m in header.measures %}{{ m.name }}{% if not forloop.last %}, {% endif %}{% empty %}None yet{% endfor %}</dd>
+          <dt>Readings</dt><dd class="ae-tnum">{% if header.readings %}{{ header.readings_text }}, {{ header.first_year|date:"Y" }}{% if header.last_year.year != header.first_year.year %}–{{ header.last_year|date:"Y" }}{% endif %}{% else %}None yet{% endif %}</dd>
+        </dl>
+        {% if header.live %}<p class="ae-caption"><b>Live</b>: this site has reported in the last 3 days.</p>{% endif %}
+      </section>
+
+      <section class="ae-panel site-detail-panel" aria-labelledby="near-title">
+        <h2 id="near-title" class="site-panel-title">Pressures within {{ near.km }} km</h2>
+        {% if near.counts %}
+        <ul class="site-near-list ae-small">
+          {% for p in near.counts %}<li>{{ p.count }} {{ p.label }}</li>{% endfor %}
+        </ul>
+        {% else %}
+        <p class="ae-small ae-muted">None within {{ near.km }} km.</p>
+        {% endif %}
+        {% if near.town_only %}<p class="ae-caption">{{ near.town_only }} spill{{ near.town_only|pluralize }} in the Town of {{ town.name }} {{ near.town_only|pluralize:"is,are" }} known only to the town, so not counted here.</p>{% endif %}
+        <p class="ae-caption">Straight-line distances. Being near a pressure doesn’t mean a reading was affected by it.</p>
+        <a class="ae-small" href="{% url 'web:home' %}?town={{ town.fips }}">See them on the map</a>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}

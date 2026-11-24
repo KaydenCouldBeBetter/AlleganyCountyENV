@@ -3,14 +3,15 @@ so row-level security decides what each visitor sees (Public: validated readings
 from collections import Counter
 
 from django.conf import settings
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 
-from core.models import Locality
+from core.models import Locality, Site
 
 from .display import MAP_LAYERS, format_number, join_words, status_display
 from .queries import map_sites, town_nearest, town_outlines, town_pressures, town_status
 from .search import search, towns_matching
+from .sites import pressures_near, site_header
 
 LAYER_GROUPS = [('monitoring', 'Measured conditions'), ('pressure', 'Pressures')]
 MAX_QUERY = 100  # characters; longer search text is cut, never folded or matched in full
@@ -180,6 +181,23 @@ def town_detail(request, fips):
         'towns_geojson': town_outlines(county),
         'sites_geojson': sites,
         'layers_json': _layers(props, None),
+    })
+
+
+def site_detail(request, pk):
+    """P-04 / P-05 Site detail for a monitoring site: water-quality site, stream gage or groundwater well.
+
+    Every site is public (RLS read_all on core_site); an unknown id is a 404. Pressure sites get their own page
+    (P-06, sites/pressure_detail.html) in a later step; until then they are a 404 too.
+    """
+    site = get_object_or_404(Site.objects.select_related('site_type', 'locality', 'water_class', 'data_source'), pk=pk)
+    if site.site_type.kind != 'monitoring':
+        raise Http404('No page for pressure sites yet.')
+    return render(request, 'sites/detail.html', {
+        'site': site,
+        'town': site.locality,
+        'header': site_header(site),
+        'near': pressures_near(site),
     })
 
 

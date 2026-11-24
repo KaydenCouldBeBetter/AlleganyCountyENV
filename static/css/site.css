@@ -78,6 +78,15 @@ body { margin: 0; }
 /* P-03 town summary: pressures beside the town map, then the status table. */
 .site-town-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); align-items: start; }
 @media (max-width: 900px) { .site-town-grid { grid-template-columns: 1fr; } }
+
+/* P-04 / P-05 site detail: readings (chart and table) beside an aside with About and nearby pressures. */
+.site-type-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.site-type-line svg { width: 14px; height: 14px; }
+.site-detail-grid { display: flex; flex-wrap: wrap; gap: var(--space-5); align-items: flex-start; }
+.site-detail-main { flex: 999 1 560px; min-width: 0; display: grid; gap: var(--space-4); }
+.site-detail-aside { flex: 1 1 280px; min-width: 0; display: grid; gap: var(--space-4); }
+.site-detail-panel { display: grid; gap: var(--space-3); padding: var(--space-5); }
+.site-near-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .site-town-panel { display: grid; gap: var(--space-3); min-width: 0; }
 .site-stat-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .site-stat-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding-block: var(--space-3); }
