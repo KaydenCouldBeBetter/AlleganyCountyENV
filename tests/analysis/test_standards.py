@@ -18,7 +18,8 @@ class StandardsTests(AnalysisTestCase):
         # Two water-quality sites in Wellsville (towns are 0.1° wide; Wellsville is -107.8 to -107.7).
         cls.site_c = cls.make_site(cur, 'Creek, class C', 'water_quality_site', -107.75, 42.30, class_c)
         cls.site_ct = cls.make_site(cur, 'Creek, class C(T)', 'water_quality_site', -107.75, 42.40, class_ct)
-        P = {code: cls.make_parameter(cur, code) for code in ('cl', 'ph', 'do2', 'temp', 'nh3', 'so4')}
+        # Stored as test_<code>: real codes such as 'ph' are seeded by migration 0020.
+        P = {code: cls.make_parameter(cur, f'test_{code}') for code in ('cl', 'ph', 'do2', 'temp', 'nh3', 'so4')}
         cls.P = P
 
         cls.make_standard(cur, P['cl'], 'max', 250)
