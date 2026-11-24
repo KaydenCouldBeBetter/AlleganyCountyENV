@@ -74,9 +74,9 @@ D69 mapping and one reading per visit · D70 non-detects stored at their limit w
   - only text still as seeded is changed, so an Admin's edit survives (checked in `envdb_test`).
 - **Spring Mills Creek:** researched, still unclassified; the open item names the exact check left.
 - **R9 climate:** no token needed. NOAA's Access Data Service answered without one, and 12 GHCN-Daily stations lie in the county's towns, 4 with temperature (project record, open items).
-- **Air (A-1):** no monitor in the county; the nearest, Pinnacle State Park, is 69 km away.
+- **Air (A-1), decided (D78):** no air data. There is no monitor in the county; the nearest, Pinnacle State Park, is 70 km from the county's centroid and 44 km beyond its edge. The Methods page says so and links to AirNow and EPA.
 
 ## Next
 1. **Fedora:** `git pull`, then `.venv/bin/python manage.py migrate --database=migrator` (0015–0024), `import_wqp 36003 --dry-run` (expect about 890 added at 50 sites), `import_wqp 36003`, and `import_wqp 36003` again (expect 0 added).
 2. The site page (P-04/P-05, US-03): chart per measure with its standard or typical range, plus water class and citation.
-3. R9 climate (no token needed) and the air decision A-1.
+3. R9 climate (no token needed).

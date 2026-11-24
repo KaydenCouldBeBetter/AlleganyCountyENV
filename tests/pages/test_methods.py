@@ -40,3 +40,11 @@ class MethodsPageTests(PageTestCase):
                      'A site without a known class is not compared.'):
             with self.subTest(text=text[:40]):
                 self.assertIn(text, self.html)
+
+    def test_air_quality_is_not_shown_and_says_why(self):
+        """D78 (A-1): no monitor in the county; the nearest is named with its distance, and the reader is pointed on."""
+        row = re.search(r'<tr><td>Air quality</td>(.*?)</tr>', self.html, re.S).group(1)
+        self.assertIn('There is no air-quality monitor in Allegany County', row)
+        self.assertIn('Pinnacle State Park in Steuben County, is 44 km beyond the county line', row)
+        self.assertIn('href="https://www.airnow.gov/"', row)
+        self.assertNotIn('planned', self.html.lower().split('<section id="standards">')[1].split('</section>')[0])
