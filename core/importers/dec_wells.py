@@ -1,22 +1,14 @@
-"""NYS DEC Oil, Gas & Other Regulated Wells client (R5): fetch a county's wells from data.ny.gov (Socrata SODA 2).
+"""NYS DEC Oil, Gas & Other Regulated Wells client (R5): fetch a county's wells from data.ny.gov.
 
 No database access. Returns plain dataclasses; core/importers/dec_wells_loader.py maps them to Site + WellDetail.
 Dataset szye-wmt3, checked Nov 23, 2026: one row per well (unique 14-digit API number), updated quarterly.
 Code meanings are copied from DEC's data dictionary (NYSDEC_OilGasAndOtherRegulatedWells_DataDictionary.pdf).
+HTTP, paging and checksums: core/importers/socrata.py.
 """
-import hashlib
-import json
-import time
-import urllib.parse
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal, InvalidOperation
 
-from core.importers.usgs import RETRY_STATUSES, MAX_RETRY_WAIT, USER_AGENT, _retry_after, urllib_transport
-
-BASE_URL = 'https://data.ny.gov/resource/szye-wmt3.json'
-PAGE_LIMIT = 10000
-NY_STATE_FIPS = '36'
+from core.importers.socrata import SocrataClient, SocrataError, day, number, ny_county_code, text
 
 # Only what the loader stores or reports. county is read only to report rows DEC files under another county.
 COLUMNS = ('api_well_number', 'well_name', 'company_name', 'well_type', 'well_status', 'status_date',
@@ -44,10 +36,6 @@ WELL_STATUSES = {
 LOADED_STATUSES = frozenset({'AC', 'IN'})  # D63: Active and Inactive wells only
 
 
-class DecError(Exception):
-    """data.ny.gov could not be reached or did not answer as documented."""
-
-
 @dataclass(frozen=True)
 class WellRecord:
     api_well_number: str        # 14 digits, e.g. '31003721660000'
@@ -63,140 +51,54 @@ class WellRecord:
     county: str                 # DEC's county name, for reporting only (filtering is by code, never by name)
 
 
-def format_api(number):
+def format_api(api_number):
     """'31003721660000' -> '31-003-72166-00-00' (state, county, hole, sidetrack, completion)."""
-    return f'{number[:2]}-{number[2:5]}-{number[5:10]}-{number[10:12]}-{number[12:14]}'
+    n = api_number
+    return f'{n[:2]}-{n[2:5]}-{n[5:10]}-{n[10:12]}-{n[12:14]}'
 
 
-class DecWellsClient:
-    def __init__(self, *, base_url=BASE_URL, transport=urllib_transport, sleep=time.sleep, tries=3, timeout=60,
-                 page_limit=PAGE_LIMIT):
-        self.base_url = base_url
-        self.transport = transport
-        self.sleep = sleep
-        self.tries = tries
-        self.timeout = timeout
-        self.page_limit = page_limit
-        self._sha256 = hashlib.sha256()
-        self.bytes_read = 0
-
-    @property
-    def checksum(self):
-        """SHA-256 over every response body accepted so far, in fetch order (ImportRun.file_sha256)."""
-        return self._sha256.hexdigest()
-
-    def get(self, url):
-        """GET one page and return its JSON list, retrying transient failures."""
-        headers = {'Accept': 'application/json', 'User-Agent': USER_AGENT}
-        problem = None
-        for attempt in range(1, self.tries + 1):
-            wait = None
-            try:
-                status, response_headers, body = self.transport(url, headers, self.timeout)
-            except OSError as exc:  # DNS, refused connection, timeout
-                problem = f'network error: {exc}'
-            else:
-                if status == 200:
-                    return self._accept(url, body)
-                problem = f'HTTP {status}{_api_message(body)}'
-                if status not in RETRY_STATUSES:
-                    raise DecError(f'data.ny.gov refused {url}: {problem}')
-                wait = _retry_after(response_headers)
-            if attempt < self.tries:
-                self.sleep(min(wait if wait is not None else 2 ** attempt, MAX_RETRY_WAIT))
-        raise DecError(f'data.ny.gov did not answer {url} after {self.tries} tries: {problem}')
-
-    def _accept(self, url, body):
-        try:
-            data = json.loads(body)
-        except ValueError as exc:
-            raise DecError(f'data.ny.gov sent something other than JSON for {url}: {exc}') from exc
-        if not isinstance(data, list):
-            raise DecError(f'data.ny.gov sent an unexpected JSON document for {url}.')
-        self._sha256.update(body)
-        self.bytes_read += len(body)
-        return data
+class DecWellsClient(SocrataClient):
+    DATASET = 'szye-wmt3'
 
     def county_wells(self, county_fips):
         """Every well DEC files under this county code, as (records, problems). county_fips is the 5-digit state +
         county code; DEC's county_code is the county part (Allegany 36003 -> 3). Problems are row-level
         messages for rows that could not be read; they are reported, not fatal."""
-        if len(county_fips) != 5 or not county_fips.isdigit() or county_fips[:2] != NY_STATE_FIPS:
-            raise DecError(f'{county_fips!r} is not a New York county FIPS code (36xxx); DEC covers New York only.')
+        where = f'county_code={ny_county_code(county_fips)}'
         records, problems, seen = [], [], set()
-        offset = 0
-        while True:
-            query = urllib.parse.urlencode({
-                '$select': ','.join(COLUMNS),
-                '$where': f'county_code={int(county_fips[2:])}',
-                '$order': 'api_well_number',   # stable order, so offset paging neither skips nor repeats rows
-                '$limit': self.page_limit,
-                '$offset': offset,
-            })
-            page = self.get(f'{self.base_url}?{query}')
-            for row in page:
-                record, problem = parse_row(row)
-                if problem:
-                    problems.append(problem)
-                    continue
-                if record.api_well_number in seen:
-                    raise DecError(f'data.ny.gov returned well {record.api_well_number} twice; the dataset may have '
-                                   'changed during the download. Run the import again.')
-                seen.add(record.api_well_number)
-                records.append(record)
-            if len(page) < self.page_limit:
-                return records, problems
-            offset += self.page_limit
+        for row in self.rows(select=COLUMNS, where=where, order='api_well_number'):
+            record, problem = parse_row(row)
+            if problem:
+                problems.append(problem)
+                continue
+            if record.api_well_number in seen:
+                raise SocrataError(f'data.ny.gov returned well {record.api_well_number} twice; the dataset may have '
+                               'changed during the download. Run the import again.')
+            seen.add(record.api_well_number)
+            records.append(record)
+        return records, problems
 
 
 def parse_row(row):
     """One data.ny.gov row -> (WellRecord, None), or (None, problem) when it cannot be used at all."""
     if not isinstance(row, dict):
         return None, 'a row that is not a JSON object'
-    number = str(row.get('api_well_number') or '').strip()
-    if len(number) != 14 or not number.isdigit():
-        return None, f'a row with API well number {number!r} (expected 14 digits)'
-    lat, lon = _number(row.get('surface_latitude')), _number(row.get('surface_longitude'))
+    api_number = str(row.get('api_well_number') or '').strip()
+    if len(api_number) != 14 or not api_number.isdigit():
+        return None, f'a row with API well number {api_number!r} (expected 14 digits)'
+    lat, lon = number(row.get('surface_latitude')), number(row.get('surface_longitude'))
     located = lat is not None and lon is not None and -90 <= lat <= 90 and -180 <= lon <= 180 and (lat, lon) != (0, 0)
-    depth = _number(row.get('true_vertical_depth_ft')) or _number(row.get('drilled_depth_ft'))
+    depth = number(row.get('true_vertical_depth_ft')) or number(row.get('drilled_depth_ft'))
     return WellRecord(
-        api_well_number=number,
-        name=_text(row.get('well_name')),
-        company=_text(row.get('company_name')),
-        well_type=_text(row.get('well_type')).upper(),
-        well_status=_text(row.get('well_status')).upper(),
-        status_date=_date(row.get('status_date')),
-        spud_date=_date(row.get('date_spudded')),
+        api_well_number=api_number,
+        name=text(row.get('well_name')),
+        company=text(row.get('company_name')),
+        well_type=text(row.get('well_type')).upper(),
+        well_status=text(row.get('well_status')).upper(),
+        status_date=day(row.get('status_date')),
+        spud_date=day(row.get('date_spudded')),
         total_depth_ft=int(depth) if depth and depth > 0 else None,
         lat=float(lat) if located else None,
         lon=float(lon) if located else None,
-        county=_text(row.get('county')),
+        county=text(row.get('county')),
     ), None
-
-
-def _text(value):
-    return ' '.join(str(value).split()) if value is not None else ''
-
-
-def _number(value):
-    try:
-        return Decimal(str(value)) if value not in (None, '') else None
-    except InvalidOperation:
-        return None
-
-
-def _date(value):
-    """Socrata floating timestamps: '1902-09-19T00:00:00.000' -> date(1902, 9, 19)."""
-    try:
-        return date.fromisoformat(str(value)[:10]) if value else None
-    except ValueError:
-        return None
-
-
-def _api_message(body):
-    """Socrata errors carry a JSON 'message' (e.g. 'No such column')."""
-    try:
-        message = json.loads(body).get('message')
-    except (ValueError, AttributeError):
-        return ''
-    return f': {str(message)[:200]}' if message else ''

@@ -9,8 +9,8 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
-from core.importers.dec_wells import (LOADED_STATUSES, WELL_STATUSES, DecError, DecWellsClient, WellRecord, format_api,
-                                      parse_row)
+from core.importers.dec_wells import LOADED_STATUSES, WELL_STATUSES, DecWellsClient, WellRecord, format_api, parse_row
+from core.importers.socrata import SocrataError
 
 FIXTURE = Path(__file__).resolve().parent / 'fixtures' / 'dec_wells' / 'allegany_sample.json'
 ROWS = json.loads(FIXTURE.read_bytes())
@@ -111,7 +111,7 @@ class QueryTests(SimpleTestCase):
 
     def test_a_well_twice_means_the_dataset_changed_mid_download(self):
         c, _ = client(ok(ROWS[:2]), ok(ROWS[1:2]), page_limit=2)
-        with self.assertRaisesMessage(DecError, 'returned well 31003007660000 twice'):
+        with self.assertRaisesMessage(SocrataError, 'returned well 31003007660000 twice'):
             c.county_wells('36003')
 
     def test_unreadable_rows_are_reported_and_the_rest_kept(self):
@@ -123,7 +123,7 @@ class QueryTests(SimpleTestCase):
     def test_only_new_york_counties(self):
         c, transport = client()
         for fips in ['42003', '3600', '36abc']:
-            with self.subTest(fips=fips), self.assertRaisesMessage(DecError, 'not a New York county FIPS code'):
+            with self.subTest(fips=fips), self.assertRaisesMessage(SocrataError, 'not a New York county FIPS code'):
                 c.county_wells(fips)
         self.assertEqual(transport.urls, [])
 
@@ -136,19 +136,19 @@ class HttpTests(SimpleTestCase):
 
     def test_gives_up_after_the_last_try(self):
         c, _ = client((503, {}, b''), (503, {}, b''), (503, {}, b''))
-        with self.assertRaisesMessage(DecError, 'did not answer'):
+        with self.assertRaisesMessage(SocrataError, 'did not answer'):
             c.county_wells('36003')
 
     def test_a_client_error_is_not_retried_and_shows_socrata_message(self):
         c, transport = client((400, {}, json.dumps({'message': 'No such column: county_cod'}).encode()))
-        with self.assertRaisesMessage(DecError, 'HTTP 400: No such column: county_cod'):
+        with self.assertRaisesMessage(SocrataError, 'HTTP 400: No such column: county_cod'):
             c.county_wells('36003')
         self.assertEqual(len(transport.urls), 1)
 
     def test_rejects_documents_that_are_not_a_json_list(self):
         for body in [b'<html>', b'{"error": true}']:
             c, _ = client(ok(body))
-            with self.subTest(body=body), self.assertRaises(DecError):
+            with self.subTest(body=body), self.assertRaises(SocrataError):
                 c.county_wells('36003')
 
     def test_checksum_and_size_cover_every_page(self):

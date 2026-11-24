@@ -14,8 +14,9 @@ from django.core.management.base import CommandError
 from django.db import connections
 from django.test import TestCase
 
-from core.importers.dec_wells import DecError, WellRecord
+from core.importers.dec_wells import WellRecord
 from core.importers.dec_wells_loader import import_dec_wells
+from core.importers.socrata import SocrataError
 from core.models import ImportRun, Locality, Site, WellDetail
 
 DB = 'superuser'
@@ -47,7 +48,7 @@ class FakeClient:
     def county_wells(self, county_fips):
         self.asked = county_fips
         if self.fail:
-            raise DecError('data.ny.gov did not answer')
+            raise SocrataError('data.ny.gov did not answer')
         return self.records, self.problems
 
 
@@ -184,11 +185,11 @@ class BadDataTests(DecWellsTestCase):
         self.assertIn("1 row(s) could not be read, e.g. a row with API well number '12'", result.warnings[0])
 
     def test_a_failure_changes_nothing_but_records_the_run(self):
-        with self.assertRaises(DecError):
+        with self.assertRaises(SocrataError):
             self.run_import([ACTIVE], fail=True)
         self.assertEqual(Site.objects.using(DB).count(), 0)
         run = ImportRun.objects.using(DB).get()
-        self.assertEqual((run.status, run.error_message), ('failed', 'DecError: data.ny.gov did not answer'))
+        self.assertEqual((run.status, run.error_message), ('failed', 'SocrataError: data.ny.gov did not answer'))
 
 
 class CommandTests(DecWellsTestCase):

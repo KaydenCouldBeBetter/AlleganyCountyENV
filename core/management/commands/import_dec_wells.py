@@ -10,8 +10,9 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DatabaseError, connections, transaction
 
-from core.importers.dec_wells import DecError, DecWellsClient
+from core.importers.dec_wells import DecWellsClient
 from core.importers.dec_wells_loader import import_dec_wells
+from core.importers.socrata import SocrataError
 from core.management.commands.add_locality import fips5
 from core.models import Locality
 
@@ -43,7 +44,7 @@ class Command(BaseCommand):
                     transaction.set_rollback(True, using=alias)
             else:
                 run, result = import_dec_wells(alias, county, client)
-        except (DecError, DatabaseError, ImproperlyConfigured) as exc:
+        except (SocrataError, DatabaseError, ImproperlyConfigured) as exc:
             where = 'Nothing was saved (dry run).' if dry_run else 'Nothing was changed; the run is recorded as failed.'
             raise CommandError(f'DEC wells import failed: {exc}\n{where}') from exc
         self.report(run, result, dry_run)
