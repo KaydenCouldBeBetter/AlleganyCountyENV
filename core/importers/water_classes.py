@@ -8,8 +8,12 @@ against the regulation's own table text (Parts 801.4 Olean Creek, 802.4 Alleghen
 
 The WQP importer sets a class only on a site that has none, so a Steward's change (US-16) survives every re-run.
 Not listed, on purpose:
-  - 21NYDECA_WQX-48100 (04-SPMI-3.3, Spring Mills Creek): DEC's layer says item 821-481 without a class, and Part 821
-    has no item 481. Unclassified until a Steward finds the citation (Kayden, Nov 24).
+  - 21NYDECA_WQX-48100 (04-SPMI-3.3, Spring Mills Creek): DEC's layer says item 821-481 without a class, and the
+    published Part 821 table (Cornell LII copy) has no item 481. Unclassified until a Steward finds the citation
+    (Kayden, Nov 24). Checked Nov 24: the creek is Ont. 117-201-11-2, trib. 2 of Wileyville Creek (Cryder Creek
+    basin). Its tributaries are item 482 (C) and Wileyville Creek above its mouth is item 479 (C(TS)), so its own row
+    would be item 481. DEC Region 9 fisheries reports (2020, 2024) call it a wild brook trout stream. The official
+    NYCRR (govt.westlaw.com/nycrr, 6 NYCRR 821.6) or DEC Region 9 can settle it; do not borrow a neighbour's item.
   - NALMS-F947916, NALMS-F963105 (Cuba Lake, Rushford Lake): Secchi depth only, so no site is created.
 Close call: 21NYDECA_WQX-24832 (04-UGNS-137.8) lies on item 5, C(T); item 6, A(T), starts 29 m away at the mouth of
 Dyke Creek. Item 5 confirmed by Kayden, Nov 24.

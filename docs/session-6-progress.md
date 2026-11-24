@@ -66,8 +66,17 @@ D69 mapping and one reading per visit · D70 non-detects stored at their limit w
 - **The Water Quality Portal's legacy service no longer receives new USGS data.** It is complete for Allegany today, because USGS has no samples there after Sep 2021. The client refuses short downloads, so a broken service shows up as a failed run.
 - **A WQP activity id belongs to one site and one instant.** The loader refuses a repeat rather than guess.
 
+## Follow-ups (Nov 24, afternoon, after the merge to `main`)
+- **This Mac's `envdb`** is migrated and loaded with real data: runs #11–#16, then #17, the re-run (0 added, 890 unchanged).
+- **HTTPS on this Mac:** python.org Python ships without CA certificates, so every importer failed. `SSL_CERT_FILE=/etc/ssl/cert.pem` in `.env` fixes it without changing the Python install; it is documented in `.env.example`.
+- **Migration `0024_usgs_attribution`:**
+  - the USGS terms and provisional-data statement were read, and the stale "Streamflow… NWIS" attribution replaced;
+  - only text still as seeded is changed, so an Admin's edit survives (checked in `envdb_test`).
+- **Spring Mills Creek:** researched, still unclassified; the open item names the exact check left.
+- **R9 climate:** no token needed. NOAA's Access Data Service answered without one, and 12 GHCN-Daily stations lie in the county's towns, 4 with temperature (project record, open items).
+- **Air (A-1):** no monitor in the county; the nearest, Pinnacle State Park, is 69 km away.
+
 ## Next
-1. **Fedora:** `git pull`, then `.venv/bin/python manage.py migrate --database=migrator` (0021–0023), `import_wqp 36003 --dry-run` (expect about 890 added at 50 sites), `import_wqp 36003`, and `import_wqp 36003` again (expect 0 added).
-2. **The Mac's `envdb` is empty** (migrated to 0012, no towns). To work with real data here, copy Fedora's database or re-run the imports.
-3. Merge `feature/water-quality` (which contains `feature/dec-wells` and `feature/public-pages`) into `main`.
-4. R9 climate (needs Kayden's NCEI token) and the air decision A-1.
+1. **Fedora:** `git pull`, then `.venv/bin/python manage.py migrate --database=migrator` (0015–0024), `import_wqp 36003 --dry-run` (expect about 890 added at 50 sites), `import_wqp 36003`, and `import_wqp 36003` again (expect 0 added).
+2. The site page (P-04/P-05, US-03): chart per measure with its standard or typical range, plus water class and citation.
+3. R9 climate (no token needed) and the air decision A-1.
