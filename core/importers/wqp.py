@@ -56,6 +56,7 @@ class Result:
     limit_unit: str
     status: str           # 'Accepted', 'Final', 'Preliminary', ...
     value_type: str       # 'Actual', 'Estimated', 'Calculated', ...
+    measure_qualifier: str  # WQX MeasureQualifierCode, e.g. 'J' (estimated), 'CON' (confirmed); '' when none
     usgs_pcode: str       # USGS parameter code, '' for other organizations
 
 
@@ -109,6 +110,7 @@ class WqpClient:
                 limit_value=text('DetectionQuantitationLimitMeasure/MeasureValue'),
                 limit_unit=text('DetectionQuantitationLimitMeasure/MeasureUnitCode'),
                 status=text('ResultStatusIdentifier'), value_type=text('ResultValueTypeName'),
+                measure_qualifier=text('MeasureQualifierCode'),
                 usgs_pcode=text('USGSPCode')))
         return results, problems
 
