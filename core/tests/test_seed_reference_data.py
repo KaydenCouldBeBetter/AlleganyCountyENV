@@ -22,6 +22,15 @@ class SeedRowsTests(TestCase):
             self.assertTrue(src.terms, name)
             self.assertTrue(src.terms_url.startswith('https://'), name)
 
+    def test_usgs_attribution_covers_what_the_source_now_gives(self):
+        """0024: checked against USGS's Copyrights and Credits page and Provisional Data Statement, Nov 24, 2026."""
+        src = DataSource.objects.using('migrator').get(name='USGS Water Data APIs')
+        self.assertTrue(src.attribution.startswith('Credit: U.S. Geological Survey.'))
+        for words in ('Streamflow, groundwater levels and stream stage', 'Water Data APIs', 'subject to revision'):
+            self.assertIn(words, src.attribution)
+        self.assertNotIn('National Water Information System', src.attribution)
+        self.assertIn('https://waterdata.usgs.gov/provisional-data-statement/', src.terms)
+
     def test_streamflow_parameter_uses_cubic_feet_per_second(self):
         p = Parameter.objects.using('migrator').select_related('canonical_unit').get(code='streamflow')
         self.assertEqual(p.canonical_unit.symbol, 'ft³/s')

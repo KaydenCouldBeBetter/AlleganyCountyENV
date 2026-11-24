@@ -128,4 +128,4 @@ Answered by Kayden on Nov 23, 2026 unless marked open. Each becomes a numbered d
 | W-2 | Who assigns water classes to the ~52 sites | **Seeded in a migration with citations**; Stewards can change them. **Revised Nov 24:** a migration cannot classify sites the importer has not created yet, so a reviewed table in code is applied by the WQP importer to sites without a class (D73) |
 | W-1 | Water-quality results below the detection limit | **Store the detection limit with the `<` qualifier**; never counted as exceeding |
 | W-3 | Which water-quality measurements | **The core set with NY standards** (13 parameters, section 6) |
-| A-1 | Air data from outside the county | Open (recommendation: defer until R10, R11, R3 and R4 are done) |
+| A-1 | Air data from outside the county | **Not loaded** (Kayden, Nov 24; D78): the nearest monitor, Pinnacle State Park, is 44 km beyond the county line. The Methods page names it and links to AirNow and EPA |

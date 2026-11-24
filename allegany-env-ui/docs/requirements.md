@@ -27,9 +27,9 @@ Roles are cumulative for reading. Restore and deleting audit rows or validated o
 | R3 | Water Quality Portal (county filter `US:36:003`) | Discrete water-quality samples | Must |
 | R4 | 6 NYCRR Parts 701, 703, 800–941 | Water classes and standards | Must |
 | R5 | NYS DEC Oil, Gas & Other Regulated Wells (data.ny.gov, daily) | Well locations, type, status | Must |
-| R6 | EPA AQS Data Mart API (free key; monitor in county unconfirmed → regional sites, labeled) | Historical air quality | Should |
-| R7 | NYS DEC Air Monitoring Stations (data.ny.gov) | Station locations | Should |
-| R8 | EPA NAAQS (40 CFR 50) | Air standards | Should |
+| R6 | EPA AQS Data Mart API (free key; monitor in county unconfirmed → regional sites, labeled) | Historical air quality | Should → not loaded (D78: no monitor in the county) |
+| R7 | NYS DEC Air Monitoring Stations (data.ny.gov) | Station locations | Should → not loaded (D78) |
+| R8 | EPA NAAQS (40 CFR 50) | Air standards | Should → not loaded (D78) |
 | R9 | NOAA NCEI CDO API v2, GHCN-Daily (free token; `FIPS:36003`) | Daily temperature/precipitation | Should |
 | R10 | NYS DEC Environmental Remediation Sites (data.ny.gov; boundary shapefiles not redistributable, credit DEC) | Cleanup sites | Should |
 | R11 | NYS DEC Spill Incidents | Spills | Should |
