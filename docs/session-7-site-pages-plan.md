@@ -1,0 +1,178 @@
+# Session 7 plan: site pages (P-04, P-05, P-06)
+
+**Branch:** `feature/site-pages`, stacked on `data-followups` (PR #7; merge it first) · **Written:** Nov 24, 2026 · **Status:** plan only; nothing here is built yet.
+
+Goal (US-03, US-10, US-07 in part, US-09 in part, A2, P1): every site in the county has a page at `/sites/<id>/`, linked from the town page, the map and Spotlight search. That covers water-quality sites, stream gages, groundwater wells, and the pressure sites (oil and gas wells, cleanup sites, spills).
+- **Monitoring sites** show a chart per measure, with the standard line and its citation, or the gage's typical range. They also show the water class with its citation, the source and its retrieval date, and a table alternative.
+- **Pressure sites** show their DEC facts and the nearest monitoring sites.
+
+This completes the public browsing path of UC-1: home → town → site chart. Answers from Kayden, Nov 24: all three screens; Chart.js core only; the Analyst provisional toggle is built now.
+
+## 0. Where things stand (`main` + PR #7)
+- **Pages:** home map (P-01), towns (P-02), town summary (P-03), Methods (G-11), Spotlight search. There is no `/sites/` route.
+- **Links that lead nowhere yet:**
+  - the town page's status table names each site but does not link it;
+  - Spotlight's site results go to the site's town (`web/search.py`);
+  - map popups name sites without links.
+- **Analysis views ready to use** (`docs/analysis.md`):
+
+  | Object | Use |
+  |---|---|
+  | `obs_vs_standard` | Readings with verdict and `censored` (0023) |
+  | `flow_baseline` | p10/p50/p90 per day of year |
+  | `flow_condition` | Daily flow class |
+  | `monthly_summary` | Monthly figures |
+  | `pressures_near(site, km, types)` | Pressures around a site |
+  | `nearest_monitoring_sites(site, n)` | Nearest monitoring sites |
+  | `town_latest_status` | Latest status, filterable by `site_id` |
+  | `public.series_last_reported` | Live badge (D62) |
+
+- **Data on the Mac's `envdb`:**
+
+  | Kind | Sites | Readings |
+  |---|---|---|
+  | Water-quality sites | 38 | Median 12 per site, across 11 measures |
+  | WQP groundwater wells | 12 | Samples |
+  | USGS groundwater wells | 2 | Daily depth to water |
+  | Stream gages | 2 | Daily; the longest series is 3,980 days of streamflow |
+  | Oil and gas wells | 2,690 | — |
+  | Cleanup sites | 18 | — |
+  | Spills | 1,616 | All known only to their town (D67) |
+
+- **Design:**
+  - mockups: `allegany-env-ui/screens/public-account/P04-desktop.html`, `P04-analyst.html`, `P04-empty.html`, `P04-phone.html`, `P05-*`, `P06-*`;
+  - notes: `allegany-env-ui/docs/annotations.md` (P-04 to P-06);
+  - routes and templates: `allegany-env-ui/docs/screen-index.md` (`/sites/<id>/`, `sites/detail.html`, `sites/pressure_detail.html`).
+- **Facts checked while planning:**
+  - **Retrieval date:** Public cannot read `core_importrun`; only Stewards and Admins can (0009). The "retrieved" date of US-03 needs a narrow definer function, as D62 did for the Live badge.
+  - **No well operator:** DEC well operators are not stored (`dec_wells_loader.DETAIL_FIELDS`), so P-06's "Operator" line is left out (section 6).
+  - **Chart.js:** current release 4.6.2 (MIT), checked on npm Nov 24.
+
+## 1. Pages
+
+### Monitoring site (`sites/detail.html`): water-quality site (P-04), stream gage (P-05), groundwater well (variant)
+- **Header:**
+  - the site type and its source code (e.g. "Stream gage · USGS 04221000"), and the tidied site name (`site_display_name`);
+  - the town (linked);
+  - the water class with its citation, linked to `methods#standards` ("What is a water class?"), or "No water class" when the site has none;
+  - "Source: <name> · retrieved <date>" (section 3), and the disclaimer with the Methods link (US-04).
+- **Controls** form a `GET` form, so the page works without JavaScript and the state lives in the URL (P-04 notes):
+  - **Measure:** the site's measures, by name with unit.
+  - **Period:** "Last 12 months", "Last 5 years", or "Since 2016".
+  - **Include provisional data:** shown only to signed-in Analysts and above; off on every visit; only `?provisional=1` keeps it (D46).
+- **Chart** (Chart.js, progressive enhancement over the table):
+  - **Readings:** points (water quality: a few samples a year) or a line (daily series).
+  - **Standard:** each applicable standard is a horizontal dataset labelled "Standard: max 250 mg/L · 6 NYCRR 703.5 Table 1 (…)". A two-sided standard (pH) gets two lines. A standard that changed within the period is drawn as a step.
+  - **Readings outside the standard** are drawn in the design system's danger colour, with "Above the standard" or "Below the standard" in the legend. Colour is never the only cue: the table says so in words.
+  - **Non-detects** (`<`, D76) are drawn at their detection limit with a down-pointing triangle; the legend reads "Below detection limit (shown at the limit)". A `>` value uses an up-pointing triangle.
+  - **Provisional readings** (Analyst toggle only) are hollow points, with the notice from `P04-analyst.html`.
+  - **Gage (P-05):** a p10–p90 band for the time of year from `flow_baseline` (validated data only, the same for everyone; D51), drawn as two datasets with the fill between. Above the chart, "Latest daily flow" with its class ("Normal for late October", D33-style) and "No regulatory standard applies to stream flow".
+  - **Groundwater level and stage:** no standard and no band yet. The chart says "No standard applies; shown as measured".
+- **Table** (Chart/Table toggle; the table is always in the page, A2):
+  - columns: date, value (with `<` or `>`), status badge (validated or provisional, with icon and word), and the verdict against the standard ("Meets", "Exceeds", "Can't compare", or "No standard");
+  - for a gage, the class ("Lower than usual"…) instead of the verdict.
+- **About this site:** site id; type; town; water class; location (4 decimals); measures; "N readings since 2016"; and "Live" when the series still reports (D62).
+- **Pressures within 2 km:** counts per pressure type from `pressures_near(site, 2, NULL)`, with "See them on the map" linking to the home map focused on the town. Spills known only to their town are not counted (D67); a note says so when the town has any.
+- **Empty state** (`P04-empty.html`): "No <measure> readings from <start> to <end>", with "Show 2016–2026" and "Reset to last 12 months".
+
+### Pressure site (`sites/pressure_detail.html`, P-06): oil and gas well, cleanup site, spill
+- **Header:** the pressure type, the name, the town, and the source with its retrieval date.
+- **Facts per type:**
+  - **Oil and gas well:** API number; type and status as DEC labels them (`dec_wells.WELL_TYPES`, `WELL_STATUSES`, with unknown codes shown as written); spud date; depth.
+  - **Cleanup site:** DEC site number; program and site class with DEC's labels (`dec_remediation.PROGRAM_TYPES`, `SITE_CLASSES`). The class is shown prominently so a closed case is never mistaken for an open one (D66).
+  - **Spill:** spill number; date; closed date or "Open"; materials; gallons ("not reported" when absent, D68).
+  - Every type: the caution from the mockup ("a well on this list is a potential pressure, not evidence of a problem"), worded per type.
+- **Map:** the site and its town (Leaflet, as P-03). A spill known only to its town shows the town outline with "Location known only to the town", and no point (D67).
+- **Nearest monitoring sites:** `nearest_monitoring_sites(site, 3)` with distance and latest status (from `town_latest_status` by site). Not shown for a spill known only to its town: there is no point to measure from (D67).
+
+### Links into the pages
+- **Town page:** each status row's site name links to the site page.
+- **Map popups:** site markers link to their page.
+- **Spotlight:** site results go to the site page (`web/search.py`; its tests change).
+- **Monitoring site page:** "Pressures within 2 km" links to the map.
+
+## 2. Data and queries (`web/queries.py`, new `web/sites.py` if it grows)
+- **`site_header(site)`:** type, town, class and citation, source, retrieval date, Live.
+- **`site_measures(site)`:** the parameters this site has usable readings for, with unit and count, read under the caller's RLS so Public counts validated only.
+- **`site_series(site, parameter, start, end, provisional)`:** readings joined with `analysis.censored_observation`.
+  - Rows: date, value, status, censored, and the verdict from `obs_vs_standard` for value standards. The daily-mean verdict is used when it is the only one.
+  - The provisional setting is applied the way the analysis layer expects (`set_config('app.include_provisional', …)`, D52), and only for Analysts and above. RLS still decides: Public never gets provisional or rejected readings, whatever the URL says.
+- **`site_standards(site, parameter, start, end)`:** the standards in force for the site's class within the period (min/max, statistic, citation, effective dates), for the chart lines and the legend.
+- **Gage:** `flow_condition` rows for the period, plus `flow_baseline` for the band (one query per page).
+- **Pressure site:** detail row, `nearest_monitoring_sites`, `pressures_near` counts.
+- **Chart payload:** built in Python and embedded with Django's `json_script` (no extra endpoint, no escaping risk). The payload is limited to what the table shows.
+- **Long daily series** ("Since 2016", about 3,980 points): sent as daily values and thinned in the browser by Chart.js's built-in decimation, so the table and the chart use the same data. The table is paginated (the design system's Pager) above 400 rows.
+- **Period defaults:** water-quality sites and WQP wells default to "Since 2016" (median 12 readings, mostly 2016–2025, so "Last 12 months" would open most pages empty). Daily series default to "Last 12 months". Recorded as a decision (D79).
+
+## 3. Database (migration 0025): the retrieval date
+`public.source_last_retrieved(p_source_ids bigint[]) RETURNS TABLE (data_source_id bigint, last_retrieved date)`:
+- **What it returns:** the local date of each source's latest **succeeded** import run, and nothing else: no counts, no errors, no user.
+- **Security:** `SECURITY DEFINER`, owned by `envdb_definer` with a narrow read policy on `core_importrun`, `SET search_path`, and EXECUTE for `envdb_web` and `envdb_readonly` only. The same pattern as `series_last_reported` (0015, D62).
+- **Reverse file** included.
+- **Tests:**
+  - Public gets the date, but still cannot read `core_importrun`;
+  - failed and running runs are ignored;
+  - the catalog checks for definer functions pass;
+  - `docs/security.md` gets a matrix note.
+
+## 4. Front end
+- **Vendor Chart.js 4.6.2** under `static/vendor/chartjs/`: `chart.umd.min.js` and `LICENSE`, plus a README with version, source tarball, npm integrity and per-file SHA-256, like `static/vendor/leaflet/README.md`. No plugins (Kayden, Nov 24). The standard lines and the band are datasets; the time axis is a linear axis over day numbers with date labels; decimation is built in.
+- **`static/js/site-chart.js`:**
+  - reads the `json_script` payload and draws the chart;
+  - wires the Chart/Table toggle (`aria-pressed`, focus kept);
+  - respects `prefers-reduced-motion` (no animation);
+  - colours come from the design-system tokens (`--chart-*`, checked for contrast in the design system), read with `getComputedStyle`.
+- **Accessibility (A1, A2):**
+  - the chart canvas has `role="img"` and an `aria-label` summary ("Chloride, 12 readings 2021–2025, 1 above the standard");
+  - the table is the full alternative, and the toggle is reachable by keyboard;
+  - hollow and triangle points carry legend words, never colour alone;
+  - phone layout from `P04-phone.html`.
+- **No new third-party requests:** Chart.js is served from `static/`, as Leaflet is.
+
+## 5. Decisions to record (D79–D82)
+| # | Decision |
+|---|---|
+| D79 | Site page periods: "Last 12 months", "Last 5 years", "Since 2016". The default is "Since 2016" for sampled sites (water quality, WQP wells) and "Last 12 months" for daily series. Measure and period live in the URL. |
+| D80 | Charts use Chart.js core only (4.6.2, vendored): standard lines and the p10–p90 band are datasets, and the time axis is linear (Kayden, Nov 24). The table is the complete alternative and holds the same rows. |
+| D81 | The retrieval date of a source is the date of its latest succeeded import run, shown through a definer function that reveals only that date (0025), because Public cannot read import runs. |
+| D82 | Pressure pages: DEC facts with DEC's own labels and a "potential pressure, not evidence" caution. Spills known only to their town show the town and no point or distances (D67). The well operator is not shown: it is not stored. |
+
+## 6. Out of scope (later sessions)
+- "Follow this site" (Watch, US-25) and "Analyze this site": need accounts.
+- The well operator (needs a `WellDetail.operator` column and an importer change).
+- The wells map layer (D65).
+- A typical-range band for groundwater depth (`flow_baseline` covers streamflow only).
+- CSV export from the site page (A-pages, logged).
+
+## 7. Build steps (one piece at a time; each explained, reviewed by Kayden, then tested)
+| Step | Piece | Files | Tests |
+|---|---|---|---|
+| 0 | Branch; commit this plan | this file | — |
+| 1 | Migration 0025 `source_last_retrieved` (section 3) | `core/sql/0025_*.sql` + reverse, `core/migrations/0025_*.py`, `docs/security.md` | `tests/security/test_source_last_retrieved.py`; catalog; reverse identical |
+| 2 | Route, view, header and "About" for monitoring sites; 404 for unknown ids and for sites Public may not see | `web/urls.py`, `web/views.py`, `web/queries.py`, `templates/sites/detail.html` | `tests/pages/test_site.py`: header, class and citation, retrieved date, measures |
+| 3 | Series, standards and table: periods, empty state, verdicts, `<`/`>`, status badges, pager | queries, template, `web/display.py` | table rows match hand SQL; Public never sees provisional or rejected (also with `?provisional=1`); verdict words; empty state |
+| 4 | Gage variant: latest flow and class, band, class column | queries, template | against `flow_condition`/`flow_baseline` rows; "no standard" wording |
+| 5 | Vendor Chart.js; `site-chart.js`; Chart/Table toggle | `static/vendor/chartjs/`, `static/js/site-chart.js`, `static/css/site.css` | payload equals the table; the toggle works without JS (table visible); README hashes checked |
+| 6 | Analyst provisional toggle (D46): hidden for Public, off by default, `?provisional=1`, hollow points, notice | view, template, JS | Analyst with and without the toggle; Public with `?provisional=1` gets validated only; the toggle is not saved |
+| 7 | Pressure page (P-06): facts per type, map, nearest monitoring sites, spill-by-town state | `templates/sites/pressure_detail.html`, queries | per type; spill without point or distances; DEC labels; unknown codes shown as written |
+| 8 | Links: town page rows, map popups, Spotlight results | `templates/towns/detail.html`, `static/js/county-map.js`, `web/search.py` | link targets; Spotlight tests updated |
+| 9 | Deliberate breaks (RLS bypass via the toggle, wrong standard class, censored drawn as plain, a spill given distances); timing on real data (P1: pages < 2 s) | — | — |
+| 10 | Docs: D79–D82 in the project record, `docs/analysis.md` (the queries), Methods links, README status, `docs/session-7-progress.md` | docs | `tests/pages/test_methods.py` if wording changes |
+
+## 8. Checks Kayden runs at the end
+```bash
+.venv/bin/python manage.py test tests core
+.venv/bin/python manage.py migrate --database=migrator        # 0025
+.venv/bin/python manage.py runserver                          # then open a town, follow a site link
+```
+Pages to look at:
+- a water-quality site with an exceedance (Vandermark Creek, `04-VANM-8.2`, dissolved oxygen 2024);
+- a site with non-detects (the Burns sites);
+- the Wellsville gage (USGS 04221000) with its band;
+- an oil well, a cleanup site, and a spill (town only).
+
+## 9. Risks
+- **Chart.js is the first chart library in the project.** Keeping to core only, vendoring it, and having the table hold every value keeps it replaceable.
+- **Definer functions widen what Public can learn.** 0025 returns one date per source, no more; the tests pin that.
+- **Sparse water-quality data look thin on a chart.** That is why the default period is "Since 2016" and readings are drawn as points.
+- **Accounts do not exist yet.** The provisional toggle is reachable only in tests until the accounts session (Analyst sign-in, G-02/G-03).
