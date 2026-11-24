@@ -37,6 +37,18 @@ def _without(request, key):
     return f'{request.path}?{params.urlencode()}' if params else request.path
 
 
+# D65: oil and gas wells (~2,700) get their own on-demand dot layer later. Until then they stay off the maps;
+# the town tables and the pressures panel still count them.
+OFF_MAP_TYPES = {'oil_gas_well'}
+
+
+def _on_map(sites):
+    """map_sites() without what is not drawn as a marker: the OFF_MAP_TYPES, and sites known only to their town
+    (D67), whose point is a stand-in, not a place."""
+    return {**sites, 'features': [f for f in sites['features'] if f['properties']['type'] not in OFF_MAP_TYPES
+                                  and not f['properties'].get('town_only')]}
+
+
 def _layers(props, requested):
     """One layer per site type that has sites, in panel order. `requested` is ?layers= (None: all on)."""
     per_type = Counter(p['type'] for p in props)
@@ -90,6 +102,8 @@ def home(request):
     county = _home_county()
     view = 'table' if request.GET.get('view') == 'table' else 'map'
     sites = map_sites(county)
+    if view == 'map':
+        sites = _on_map(sites)
     props = [f['properties'] for f in sites['features']]
     layers = _layers(props, request.GET.get('layers'))
     layer_groups = [(title, [l for l in layers if l['group'] == group]) for group, title in LAYER_GROUPS]
@@ -154,7 +168,7 @@ def town_detail(request, fips):
     for p in pressures:
         for key in ('per_km2', 'county_per_km2'):
             p[f'{key}_text'] = format_number(round(p[key], 2)) if p[key] is not None else None
-    sites = map_sites(county)
+    sites = _on_map(map_sites(county))
     props = [f['properties'] for f in sites['features']]
     return render(request, 'towns/detail.html', {
         'town': town,

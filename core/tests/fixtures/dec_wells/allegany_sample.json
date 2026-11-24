@@ -1,0 +1,42 @@
+[
+ {
+  "api_well_number": "31003000060000",
+  "well_name": "Tait EC-479",
+  "company_name": "National Fuel Gas Supply Corporation",
+  "well_type": "ST",
+  "well_status": "AC",
+  "status_date": "2009-12-31T00:00:00.000",
+  "date_spudded": "1978-02-28T00:00:00.000",
+  "true_vertical_depth_ft": "5030",
+  "drilled_depth_ft": "5030",
+  "surface_latitude": "42.038429999999998",
+  "surface_longitude": "-77.877849999999995",
+  "county": "Allegany"
+ },
+ {
+  "api_well_number": "31003007660000",
+  "well_name": "Brandes 08327",
+  "company_name": "Stark Eric",
+  "well_type": "OD",
+  "well_status": "IN",
+  "true_vertical_depth_ft": "0",
+  "drilled_depth_ft": "0",
+  "surface_latitude": "42.076610000000002",
+  "surface_longitude": "-77.880809999999997",
+  "county": "Allegany"
+ },
+ {
+  "api_well_number": "31003000050000",
+  "well_name": "Hilligass SC-473",
+  "company_name": "National Fuel Gas Supply Corporation",
+  "well_type": "NL",
+  "well_status": "PA",
+  "status_date": "1979-02-25T00:00:00.000",
+  "date_spudded": "1979-02-14T00:00:00.000",
+  "true_vertical_depth_ft": "4825",
+  "drilled_depth_ft": "4825",
+  "surface_latitude": "42.042079999999999",
+  "surface_longitude": "-77.862549999999999",
+  "county": "Allegany"
+ }
+]

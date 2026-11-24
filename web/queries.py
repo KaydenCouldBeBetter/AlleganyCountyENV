@@ -52,7 +52,8 @@ def map_sites(county):
     """Every site in the county's towns as a GeoJSON FeatureCollection of points, sorted by name.
 
     Properties: id, name (tidied for display, web.display), type (SiteType code, which picks the marker),
-    kind (monitoring or pressure), town, town_fips.
+    kind (monitoring or pressure), town, town_fips, and town_only: true on sites known only to their town (D67),
+    whose point is a stand-in; they count in the town tables but are never drawn (web.views._on_map).
     """
     sites = (Site.objects.filter(locality__parent=county)
              .select_related('site_type', 'locality')
@@ -64,7 +65,8 @@ def map_sites(county):
             'geometry': {'type': 'Point', 'coordinates': [round(site.location.x, COORD_DECIMALS),
                                                           round(site.location.y, COORD_DECIMALS)]},
             'properties': {'id': site.pk, 'name': site_display_name(site.name), 'type': site.site_type.code,
-                           'kind': site.site_type.kind, 'town': site.locality.name, 'town_fips': site.locality.fips},
+                           'kind': site.site_type.kind, 'town': site.locality.name, 'town_fips': site.locality.fips,
+                           **({'town_only': True} if site.location_precision == 'town' else {})},
         } for site in sites],
     }
 

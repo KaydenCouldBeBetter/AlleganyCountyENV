@@ -132,15 +132,41 @@ class HomeTableTests(PageTestCase):
         self.assertIn('All 3 towns in Test County with their monitoring sites.', html)
         self.assertIn('<a href="/towns/">browse all 3 towns</a>', html)
 
-    def test_a_pressure_type_gets_a_layer_and_a_column_once_it_has_sites(self):
+    def add_site(self, site_type, name):
         cur = connections[DB].cursor()
         cur.execute('RESET ROLE')
         cur.execute("INSERT INTO core_site (name, site_type_id, data_source_id, source_site_id, water_class_citation, location) "
-                    "VALUES ('Test well', 'oil_gas_well', %s, 'W1', '', ST_SetSRID(ST_MakePoint(-107.85, 42.3), 4326))",
-                    [self.source])
+                    "VALUES (%s, %s, %s, %s, '', ST_SetSRID(ST_MakePoint(-107.85, 42.3), 4326))",
+                    [name, site_type, self.source, name])
+
+    def test_a_pressure_type_gets_a_layer_and_a_column_once_it_has_sites(self):
+        self.add_site('spill', 'Test spill')
         table = self.html('/?view=table')
-        self.assertIn('<th scope="col" class="ae-num">Oil and gas wells</th>', table)
+        self.assertIn('<th scope="col" class="ae-num">Spills</th>', table)
         self.assertEqual(table_rows(table)[1], ('Almond', '/towns/9900102000/', 1, [1]))
         map_html = self.html('/')
         self.assertIn('>Pressures<', map_html)
-        self.assertEqual(layer_boxes(map_html), {'stream_gage': True, 'oil_gas_well': True})
+        self.assertEqual(layer_boxes(map_html), {'stream_gage': True, 'spill': True})
+
+    def test_a_site_known_only_to_its_town_is_counted_but_never_drawn(self):
+        """D67: its point is a stand-in inside the town, not a place."""
+        self.add_site('spill', 'Town spill')
+        connections[DB].cursor().execute("UPDATE core_site SET location_precision = 'town' WHERE name = 'Town spill'")
+        self.assertEqual(table_rows(self.html('/?view=table'))[1], ('Almond', '/towns/9900102000/', 1, [1]))
+        for path in ('/', '/towns/9900102000/'):
+            with self.subTest(path=path):
+                self.assertNotIn('Town spill', self.html(path))
+        self.assertEqual(layer_boxes(self.html('/')), {'stream_gage': True})
+
+    def test_oil_and_gas_wells_are_counted_in_the_table_but_kept_off_the_maps(self):
+        """D65: wells wait for their own on-demand layer; ~2,700 markers would weigh down every map page."""
+        self.add_site('oil_gas_well', 'Test well')
+        table = self.html('/?view=table')
+        self.assertIn('<th scope="col" class="ae-num">Oil and gas wells</th>', table)
+        self.assertEqual(table_rows(table)[1], ('Almond', '/towns/9900102000/', 1, [1]))
+        for path in ('/', '/towns/9900102000/'):
+            with self.subTest(path=path):
+                html = self.html(path)
+                self.assertNotIn('Test well', html)
+                self.assertNotIn('oil_gas_well', re.search(r'id="map-(?:sites|layers)".*', html, re.S).group(0))
+        self.assertEqual(layer_boxes(self.html('/')), {'stream_gage': True})

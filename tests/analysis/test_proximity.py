@@ -103,3 +103,40 @@ class ProximityTests(AnalysisTestCase):
         self.assertEqual(self.near(5, who='public'),
                          self.rows(None, 'SELECT site_id, distance_m FROM analysis.pressures_near(%s, 5, NULL)',
                                    [self.alfred_site], role='envdb_readonly'))
+
+
+class TownOnlyLocationTests(AnalysisTestCase):
+    """D67: a pressure known only to its town (DEC spills: a SWIS code) sits at a stand-in point inside the town.
+    The worst case is tested: the stand-in lies right on the Alfred gage, so any distance from it would be 0 m."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cur = cls.cursor()
+        cls.p = {k: cls.make_site(cur, k, t, lon, lat) for k, (t, lon, lat) in PRESSURES.items()}
+        cls.town_spill = cls.make_site(cur, 'town-only spill', 'spill', *GAGE)
+        cur.execute("UPDATE core_site SET location_precision = 'town' WHERE id = %s", [cls.town_spill])
+
+    near = ProximityTests.near
+
+    def test_no_distance_from_a_site_is_given_for_it(self):
+        self.assertNotIn(self.town_spill, {r[0] for r in self.near(25)})
+
+    def test_it_is_in_its_own_town_at_0_m(self):
+        rows = self.rows('public', 'SELECT site_id, distance_m FROM analysis.pressures_near_town(%s, %s)',
+                         [self.alfred, 0.5])
+        self.assertIn((self.town_spill, 0), rows)
+
+    def test_it_is_not_near_another_town_even_if_its_stand_in_point_is(self):
+        """The gage is 5 km from Almond's edge; a 25 km radius would reach the stand-in point."""
+        rows = self.rows('public', 'SELECT site_id FROM analysis.pressures_near_town(%s, %s)', [self.almond, 25])
+        self.assertNotIn(self.town_spill, {r[0] for r in rows})
+
+    def test_it_still_counts_in_its_towns_density(self):
+        got = {(r[0], r[1]): r[2] for r in self.rows(
+            'public', 'SELECT locality_id, site_type_code, site_count FROM analysis.town_pressure_density')}
+        self.assertEqual(got[(self.alfred, 'spill')], 2)
+
+    def test_only_exact_or_town_is_accepted(self):
+        with self.assertDbError('23514'):
+            self.cursor().execute("UPDATE core_site SET location_precision = 'road' WHERE id = %s", [self.town_spill])

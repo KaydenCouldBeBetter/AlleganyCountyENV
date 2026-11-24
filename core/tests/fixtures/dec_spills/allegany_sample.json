@@ -1,0 +1,63 @@
+[
+ {
+  "spill_number": "9975675",
+  "swis_code": "0270",
+  "spill_date": "2000-02-04T00:00:00.000",
+  "close_date": "2000-03-08T00:00:00.000",
+  "material_name": "waste oil/used oil",
+  "quantity": "50.00",
+  "units": "Gallons"
+ },
+ {
+  "spill_number": "0210544",
+  "swis_code": "0200",
+  "spill_date": "2003-01-20T00:00:00.000",
+  "close_date": "2003-01-22T00:00:00.000",
+  "material_name": "hydraulic oil",
+  "quantity": "0.00",
+  "units": "Gallons"
+ },
+ {
+  "spill_number": "0210544",
+  "swis_code": "0200",
+  "spill_date": "2003-01-20T00:00:00.000",
+  "close_date": "2003-01-22T00:00:00.000",
+  "material_name": "waste oil/used oil",
+  "quantity": "0.00",
+  "units": "Gallons"
+ },
+ {
+  "spill_number": "0210544",
+  "swis_code": "0200",
+  "spill_date": "2003-01-20T00:00:00.000",
+  "close_date": "2003-01-22T00:00:00.000",
+  "material_name": "diesel",
+  "quantity": "20.00",
+  "units": "Gallons"
+ },
+ {
+  "spill_number": "0111273",
+  "swis_code": "0230",
+  "spill_date": "2002-02-27T00:00:00.000",
+  "close_date": "2009-06-03T00:00:00.000",
+  "material_name": "BTEX",
+  "quantity": "0.00"
+ },
+ {
+  "spill_number": "0111273",
+  "swis_code": "0230",
+  "spill_date": "2002-02-27T00:00:00.000",
+  "close_date": "2009-06-03T00:00:00.000",
+  "material_name": "gasoline",
+  "quantity": "0.00",
+  "units": "Gallons"
+ },
+ {
+  "spill_number": "0111273",
+  "swis_code": "0230",
+  "spill_date": "2002-02-27T00:00:00.000",
+  "close_date": "2009-06-03T00:00:00.000",
+  "material_name": "MTBE (methyl-tert-butyl ether)",
+  "quantity": "0.00"
+ }
+]

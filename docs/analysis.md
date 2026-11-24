@@ -32,8 +32,8 @@ Ids are `bigint`. "Status" is the reading's data status: `validated` or `provisi
 | `obs_vs_standard` | view | (reading or mean, standard that applied) | P-03, P-04, A-02 |
 | `exceedance` | view | row of `obs_vs_standard` beyond its limit | A-02, A-05 |
 | `town_pressure_density` | view | (town or county, pressure type), zeros included | P-03, A-05 |
-| `pressures_near(site, km, types)` | function | pressure within `km` of a site | A-03, P-04 |
-| `pressures_near_town(town, km, types)` | function | pressure within `km` of a town's boundary (inside = 0 m) | A-03 |
+| `pressures_near(site, km, types)` | function | pressure within `km` of a site; sites known only to their town are left out (D67, 0018) | A-03, P-04 |
+| `pressures_near_town(town, km, types)` | function | pressure within `km` of a town's boundary (inside = 0 m); a site known only to its town counts for that town alone, at 0 m (D67, 0018) | A-03 |
 | `nearest_monitoring_sites(site, n = 3)` | function | monitoring site, nearest first | P-06 |
 | `nearest_monitoring_site` | view | town: its monitoring-site count and nearest site | P-03 (US-02) |
 | `monthly_summary`, `annual_summary` | views | (site, parameter, local month / year) | P-04, P-05, A-04 |

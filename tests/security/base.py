@@ -62,7 +62,9 @@ class SecurityTestCase(TestCase):
             cur.execute('INSERT INTO core_stewardassignment (user_id, locality_id, created_at) VALUES (%s,%s,now())', [uid, loc])
 
         cls.source = one("INSERT INTO core_datasource (name, attribution, home_url, terms, terms_url) VALUES ('Test source','Test','','','') RETURNING id")
-        unit = one("INSERT INTO core_unit (name, symbol) VALUES ('milligrams per liter','mg/L') RETURNING id")
+        # mg/L is seeded by migration 0020; reuse it (the no-op update makes RETURNING give the existing row).
+        unit = one("INSERT INTO core_unit (name, symbol) VALUES ('milligrams per liter','mg/L') "
+                   "ON CONFLICT (symbol) DO UPDATE SET symbol = EXCLUDED.symbol RETURNING id")
         cls.param = one("INSERT INTO core_parameter (code,name,canonical_unit_id,plausible_min,plausible_max) VALUES ('DO','Dissolved oxygen',%s,0,25) RETURNING id", [unit])
         cls.alfred_site = cls.insert_site(cur, 'Alfred gage', 'A1', -107.95, 42.25)
         cls.almond_site = cls.insert_site(cur, 'Almond gage', 'B1', -107.85, 42.25)
