@@ -175,6 +175,10 @@ class Site(models.Model):
     data_source = models.ForeignKey(DataSource, on_delete=models.PROTECT, related_name='sites')
     source_site_id = models.CharField(max_length=60, help_text='Unique within the data source.')
     location = models.PointField(srid=4326)
+    # D67: 'town' when the source names only the town (DEC spills: a SWIS code, no coordinates). The point is then a
+    # stand-in inside that town (ST_PointOnSurface): right for counts per town, never drawn or measured as a place.
+    PRECISIONS = [('exact', 'Exact point'), ('town', 'Town only: the point is a stand-in inside the town')]
+    location_precision = models.CharField(max_length=5, choices=PRECISIONS, default='exact', db_default='exact')
     # Set by the site_set_locality trigger from the location (refused if outside every town).
     locality = models.ForeignKey(Locality, on_delete=models.PROTECT, related_name='sites', editable=False)
     water_class = models.ForeignKey(WaterClass, null=True, blank=True, on_delete=models.PROTECT, related_name='sites')
@@ -190,6 +194,8 @@ class Site(models.Model):
                 condition=Q(water_class__isnull=True) | ~Q(water_class_citation=''),
                 name='site_water_class_needs_citation',
             ),
+            models.CheckConstraint(condition=Q(location_precision__in=['exact', 'town']),
+                                   name='site_location_precision_valid'),
         ]
         indexes = [models.Index(fields=['locality'], name='site_locality_idx')]
 

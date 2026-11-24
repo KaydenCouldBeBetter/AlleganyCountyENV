@@ -148,6 +148,16 @@ class HomeTableTests(PageTestCase):
         self.assertIn('>Pressures<', map_html)
         self.assertEqual(layer_boxes(map_html), {'stream_gage': True, 'spill': True})
 
+    def test_a_site_known_only_to_its_town_is_counted_but_never_drawn(self):
+        """D67: its point is a stand-in inside the town, not a place."""
+        self.add_site('spill', 'Town spill')
+        connections[DB].cursor().execute("UPDATE core_site SET location_precision = 'town' WHERE name = 'Town spill'")
+        self.assertEqual(table_rows(self.html('/?view=table'))[1], ('Almond', '/towns/9900102000/', 1, [1]))
+        for path in ('/', '/towns/9900102000/'):
+            with self.subTest(path=path):
+                self.assertNotIn('Town spill', self.html(path))
+        self.assertEqual(layer_boxes(self.html('/')), {'stream_gage': True})
+
     def test_oil_and_gas_wells_are_counted_in_the_table_but_kept_off_the_maps(self):
         """D65: wells wait for their own on-demand layer; ~2,700 markers would weigh down every map page."""
         self.add_site('oil_gas_well', 'Test well')

@@ -43,8 +43,10 @@ OFF_MAP_TYPES = {'oil_gas_well'}
 
 
 def _on_map(sites):
-    """map_sites() without the types that are not drawn as markers."""
-    return {**sites, 'features': [f for f in sites['features'] if f['properties']['type'] not in OFF_MAP_TYPES]}
+    """map_sites() without what is not drawn as a marker: the OFF_MAP_TYPES, and sites known only to their town
+    (D67), whose point is a stand-in, not a place."""
+    return {**sites, 'features': [f for f in sites['features'] if f['properties']['type'] not in OFF_MAP_TYPES
+                                  and not f['properties'].get('town_only')]}
 
 
 def _layers(props, requested):
