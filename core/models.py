@@ -173,7 +173,8 @@ class Site(models.Model):
     name = models.CharField(max_length=200)
     site_type = models.ForeignKey(SiteType, to_field='code', on_delete=models.PROTECT, related_name='sites')
     data_source = models.ForeignKey(DataSource, on_delete=models.PROTECT, related_name='sites')
-    source_site_id = models.CharField(max_length=60, help_text='Unique within the data source.')
+    # 120 (D72): Water Quality Portal station ids reach 71 characters (Chesapeake Monitoring Cooperative).
+    source_site_id = models.CharField(max_length=120, help_text='Unique within the data source.')
     location = models.PointField(srid=4326)
     # D67: 'town' when the source names only the town (DEC spills: a SWIS code, no coordinates). The point is then a
     # stand-in inside that town (ST_PointOnSurface): right for counts per town, never drawn or measured as a place.
