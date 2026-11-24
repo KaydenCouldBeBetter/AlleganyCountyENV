@@ -1,0 +1,11 @@
+{% comment %}Map marker shape for a site type (design-system README, "Maps"): shape and color differ by type.
+Used by the layer panel, the map legend, and (cloned from a <template>) the Leaflet markers in static/js/county-map.js.
+Usage: {% include "includes/map_marker.html" with type="stream_gage" %}; type="town" draws the dashed boundary line.{% endcomment %}
+{% if type == 'water_quality_site' %}<svg viewBox="-8 -8 16 16" aria-hidden="true"><circle class="m-monitor" r="6"></circle></svg>
+{% elif type == 'stream_gage' %}<svg viewBox="-8 -8 16 16" aria-hidden="true"><polygon class="m-gage" points="0,-8 7,5 -7,5"></polygon></svg>
+{% elif type == 'groundwater_well' %}<svg viewBox="-8 -8 16 16" aria-hidden="true"><circle class="m-gw" r="5.5"></circle><circle class="m-gw-dot" r="2"></circle></svg>
+{% elif type == 'oil_gas_well' %}<svg viewBox="-8 -8 16 16" aria-hidden="true"><polygon class="m-well" points="0,-6 6,0 0,6 -6,0"></polygon></svg>
+{% elif type == 'spill' %}<svg viewBox="-8 -8 16 16" aria-hidden="true"><polygon class="m-spill" points="-7,-5 7,-5 0,7"></polygon></svg>
+{% elif type == 'remediation_site' %}<svg viewBox="-8 -8 16 16" aria-hidden="true"><rect class="m-remed" x="-6" y="-6" width="12" height="12"></rect></svg>
+{% elif type == 'town' %}<svg viewBox="0 0 16 16" aria-hidden="true"><line class="m-town" x1="0" y1="8" x2="16" y2="8"></line></svg>
+{% endif %}

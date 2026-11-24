@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}P-03 Town summary (screens/public-account/P03-*.html). FIPS shown as county-subdivision, e.g. 36003-01209.
+Data: web.views.town_detail (town_pressure_density, town_latest_status, nearest_monitoring_site, series_last_reported).
+A town without a monitoring site shows the nearest site and its readings (P03-nosite). Live badge: D62.{% endcomment %}
+
+{% block title %}Town of {{ town.name }} — Allegany Env Data{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'web:home' %}">Home</a></li>
+      <li><a href="{% url 'web:town_list' %}">Towns</a></li>
+      <li><span aria-current="page">Town of {{ town.name }}</span></li>
+    </ol>
+  </nav>
+  <div class="site-intro">
+    <h1>Town of {{ town.name }}</h1>
+    <p class="ae-meta-line">
+      <span>{{ town.parent.name }}, NY</span>
+      <span>FIPS <span class="ae-code">{{ town.fips|slice:":5" }}-{{ town.fips|slice:"5:" }}</span></span>
+      {% if town.land_area_km2 is not None %}<span>{{ town.land_area_km2 }} km² land area</span>{% endif %}
+    </p>
+  </div>
+  <div class="ae-disclaimer">
+    <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+    <p>Indicative only: shows proximity and screening comparisons, not cause. <a href="{% url 'web:methods' %}">Read the methods</a></p>
+  </div>
+
+  <div class="site-town-grid">
+    <section class="ae-panel site-town-panel" aria-labelledby="pressures-title">
+      <h2 id="pressures-title" class="site-panel-title">Pressures in this town</h2>
+      {% if pressures %}
+      <ul class="site-stat-list">
+        {% for p in pressures %}
+        <li>
+          <div class="site-stat-label">
+            <span>{{ p.label }}</span>
+            {% if p.county_per_km2_text is not None %}<span class="ae-caption">County average {{ p.county_per_km2_text }} per km²</span>{% endif %}
+          </div>
+          <div class="ae-stat">
+            <b>{{ p.count }}</b>
+            {% if p.per_km2_text is not None %}<span>{{ p.per_km2_text }} per km²</span>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="ae-muted">No pressure data is loaded yet. Oil and gas wells, spills and cleanup sites appear here once they are imported.</p>
+      {% endif %}
+      <a class="ae-help-link" href="{% url 'web:methods' %}#pressures"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"></path></svg>What counts as a pressure?</a>
+    </section>
+
+    <section class="site-town-map" aria-label="Town map">
+      <div id="county-map" class="ae-map site-map site-map--town" data-focus="{{ town.fips }}" data-legend="off"
+           aria-label="Map of the Town of {{ town.name }} and nearby sites.">
+        <noscript><p class="site-map-noscript">The map needs JavaScript.</p></noscript>
+      </div>
+      <p class="site-map-foot"><span class="ae-caption">Map of the town and nearby sites.</span>
+        <a class="ae-small" href="{% url 'web:home' %}?town={{ town.fips }}">Open on the full map</a></p>
+    </section>
+  </div>
+
+  <section class="ae-panel site-town-panel" aria-labelledby="status-title">
+    <h2 id="status-title" class="site-panel-title">Latest monitoring status</h2>
+    {% if nearest.sites_in_town %}
+    <p class="ae-small ae-muted">{{ nearest.sites_in_town }} monitoring site{{ nearest.sites_in_town|pluralize }} in this town. Each reading is compared with the standard for that stream’s water class, or with the site’s typical range where no standard exists.</p>
+    {% elif nearest.site_id %}
+    <p class="ae-small">There’s no monitoring site in the Town of {{ town.name }}. The nearest is <b>{{ nearest.site_name }}</b>, {{ nearest.distance_km }} km {{ nearest.direction }} in the <a href="{% url 'web:town_detail' nearest.town_fips %}">Town of {{ nearest.town_name }}</a> (straight-line distance from the town’s edge). Its latest readings are below.</p>
+    {% else %}
+    <p class="ae-small ae-muted">There’s no monitoring site in the county yet.</p>
+    {% endif %}
+
+    {% if status_rows %}
+    <div class="ae-table-wrap">
+      <table class="ae-table ae-table--rich">
+        <caption class="ae-visually-hidden">Latest monitoring status{% if not nearest.sites_in_town %} at the nearest site{% endif %}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Site and measure</th>
+            <th scope="col" class="ae-num">Latest value</th>
+            <th scope="col">Compared with</th>
+            <th scope="col">Status</th>
+            <th scope="col">Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in status_rows %}
+          <tr>
+            <td>
+              <div class="ae-cell-main">
+                <span class="ae-spot-ico">{% include "includes/map_marker.html" with type=row.site_type %}</span>
+                <span class="ae-spot-text">
+                  <span class="site-cell-name">{{ row.site_name }}</span>
+                  <span class="ae-caption">{{ row.parameter }} · <span class="ae-code">{{ row.code }}</span></span>
+                </span>
+              </div>
+            </td>
+            <td class="ae-num">{{ row.value }} <span class="ae-unit">{{ row.unit }}</span></td>
+            <td><span class="ae-small">{{ row.compared }}</span><br><span class="ae-caption">{{ row.compared_caption }}</span></td>
+            <td>
+              <span class="ae-badge ae-badge--{{ row.badge }}">
+                {% if row.icon == 'alert' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                {% elif row.icon == 'check' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
+                {% else %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>{% endif %}{{ row.badge_text }}</span>
+            </td>
+            <td class="site-date-cell">
+              <span class="ae-tnum ae-small">{{ row.date|date:"Y-m-d" }}</span>
+              {% if row.live %}<span class="ae-badge ae-badge--live"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"></circle><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"></path></svg>Live</span>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if any_live or any_newer %}
+    <p class="ae-caption">{% if any_live %}<b>Live</b>: the site has reported in the last 3 days. {% endif %}{% if any_newer %}Readings newer than the date shown are provisional (not yet reviewed), so they are not shown here; this page shows the latest validated reading.{% endif %}</p>
+    {% endif %}
+    <a class="ae-help-link" href="{% url 'web:methods' %}#standards"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"></path></svg>What does “exceeds” mean here?</a>
+  </section>
+
+  <p class="ae-caption">Sources: {% for source in footer_sources %}{{ source.name }}{% if not forloop.last %} · {% endif %}{% endfor %}. Validated data only.</p>
+
+  {% include "includes/map_data.html" %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/county-map.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% comment %}G-10 404 (screens/public-account/G10-404.html). Django renders it with the request, so base.html works.
+Only used when DEBUG is off; with DEBUG on Django shows its own debug page.{% endcomment %}
+
+{% block title %}Page not found — Allegany Env Data{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <div class="site-error">
+    <div class="site-error-icon"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></div>
+    <p class="ae-caption site-error-code">ERROR 404</p>
+    <h1>We can’t find that page</h1>
+    <p>There’s no town, site or page at this address. It may have been moved, or the link may have a typo. Search for what you need:</p>
+    {% include "includes/spotlight.html" with mode="search" %}
+    <div class="ae-row">
+      <a class="ae-btn ae-btn--primary" href="{% url 'web:home' %}">Go to the map</a>
+      <a class="ae-btn ae-btn--secondary" href="{% url 'web:town_list' %}">All towns</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'django.contrib.gis',
     'django.contrib.postgres',
     'core',
+    'web',
 ]
 
 MIDDLEWARE = [
@@ -77,6 +78,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.staff_role',
+                'web.context_processors.footer_sources',
             ],
         },
     },
@@ -197,6 +199,9 @@ MAILERS = {
 # USGS Water Data APIs (manage.py import_usgs). Optional: without a key USGS rate-limits requests (HTTP 429).
 # Free key: https://api.waterdata.usgs.gov/signup/. Sent only as the X-Api-Key header, never in a URL.
 USGS_API_KEY = os.environ.get('USGS_API_KEY', '')
+
+# The county the home map shows (P-01). Locality is data (D1): another county loaded with add_locality can be shown here.
+HOME_COUNTY_FIPS = os.environ.get('HOME_COUNTY_FIPS', '36003')
 
 # Tests run inside rolled-back transactions on the existing database (no role can CREATEDB).
 TEST_RUNNER = 'config.test_runner.ExistingDatabaseRunner'

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% comment %}P-02 Towns list (screens/public-account/P02-*.html): the rich table of towns (D45, includes/town_table.html),
+filtered by ?q=. Also the no-JS target of the home page search. Still to come: sort links (?sort=) and Download CSV.{% endcomment %}
+
+{% block title %}Towns — Allegany Env Data{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol><li><a href="{% url 'web:home' %}">Home</a></li><li><span aria-current="page">Towns</span></li></ol>
+  </nav>
+  <div class="site-intro">
+    <h1>Towns</h1>
+    <p class="ae-muted">All {{ town_total }} towns in {{ county.name }} with their monitoring sites. Open a town for details.</p>
+  </div>
+  {% include "includes/town_table.html" %}
+</div>
+{% endblock %}

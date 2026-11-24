@@ -37,6 +37,7 @@ Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) 
 | Object | What it does and why |
 |---|---|
 | `app_user_id()`, `app_role()`, `app_localities()` | SECURITY DEFINER, owner `envdb_definer`, `search_path = pg_catalog, public, pg_temp`, EXECUTE only for roles that evaluate policies. Called as `(SELECT …)` so PostgreSQL evaluates them once per query (D40). |
+| `series_last_reported(site_ids)` | SECURITY DEFINER, owner `envdb_definer`, pinned `search_path`; EXECUTE for `envdb_web` and `envdb_readonly` only. Returns (site, parameter, last date) for the P-03 "Live" badge (D62): the only thing Public learns about provisional readings is that one exists on a date. The definer reads observations through its own policy `definer_last_reported` (status <> 'rejected'), and needs nothing on `core_site` because the caller passes the site ids. Migration 0015; tested in `tests/security/test_series_last_reported.py`. |
 | `site_set_locality` | BEFORE INSERT/UPDATE on site: sets `locality_id` from `ST_Covers` on the town polygons; refuses a point outside every town (23514). The Steward's RLS check then sees the trigger's value. |
 | `observation_check_range` | Refuses a value outside the parameter's plausible range (23514). |
 | `observation_stamp_review` | Stamps `reviewed_by` / `reviewed_at` from `app_user_id()` when status changes; the client cannot forge them. |

@@ -1,0 +1,34 @@
+{% comment %}Spotlight (D44; design-system Spotlight README). One per page; static/js/spotlight.js enhances it.
+  mode="search": "Find a town or monitoring site" combobox; results from /search/. Without JS: GET /towns/?q=.
+  mode="filter": "Filter towns" above a town table; narrows the rows live. Without JS: GET this page with ?q=.
+Context: q (current query), spot_hidden [(name, value)] other parameters to keep when the form submits.
+Not built yet: recent towns (per-viewer storage) and the phone full-screen sheet.{% endcomment %}
+<form class="ae-spot" role="search" method="get" data-spotlight="{{ mode }}"
+      action="{% if mode == 'search' %}{% url 'web:town_list' %}{% endif %}"{% if mode == 'search' %} data-search-url="{% url 'web:search' %}"{% endif %}>
+  <div class="ae-spot-head">
+    <label class="ae-label" for="spot-q">{% if mode == 'search' %}Find a town or monitoring site{% else %}Filter towns{% endif %}</label>
+    <span class="ae-caption">Press <kbd class="ae-kbd">/</kbd> to {% if mode == 'search' %}search{% else %}filter{% endif %}</span>
+  </div>
+  <div class="ae-spot-field">
+    <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+    <input id="spot-q" class="ae-input ae-spot-input" type="search" name="q" value="{% if mode == 'filter' %}{{ q }}{% endif %}" autocomplete="off" spellcheck="false"
+           {% if mode == 'search' %}role="combobox" aria-expanded="false" aria-controls="spot-list" aria-autocomplete="list"{% else %}aria-controls="town-table-meta"{% endif %}>
+    <button type="button" class="ae-icon-btn ae-spot-clear" aria-label="Clear search"{% if mode == 'search' or not q %} hidden{% endif %}><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+    {% if mode == 'search' %}
+    <div class="ae-spot-panel" hidden>
+      <ul class="ae-spot-list" id="spot-list" role="listbox" aria-label="Search results"></ul>
+      <div class="ae-spot-none" hidden></div>
+      <div class="ae-spot-foot">
+        <span class="ae-caption"><kbd class="ae-kbd">↑</kbd> <kbd class="ae-kbd">↓</kbd> move · <kbd class="ae-kbd">Enter</kbd> open · <kbd class="ae-kbd">Esc</kbd> close</span>
+        <a href="{% url 'web:town_list' %}" class="ae-small" data-all-towns>All towns</a>
+      </div>
+    </div>
+    {# Result icons for spotlight.js: a map pin for towns, the map marker for each monitoring site type. #}
+    <template data-spot-icon="town"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg></template>
+    <template data-spot-icon="water_quality_site">{% include "includes/map_marker.html" with type="water_quality_site" %}</template>
+    <template data-spot-icon="stream_gage">{% include "includes/map_marker.html" with type="stream_gage" %}</template>
+    <template data-spot-icon="groundwater_well">{% include "includes/map_marker.html" with type="groundwater_well" %}</template>
+    {% endif %}
+  </div>
+  {% for name, value in spot_hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+</form>

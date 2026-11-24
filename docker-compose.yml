@@ -13,7 +13,7 @@ services:
       ENVDB_READONLY_PASSWORD: ${ENVDB_READONLY_PASSWORD}
       ENVDB_BACKUP_PASSWORD: ${ENVDB_BACKUP_PASSWORD}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       # PostgreSQL 18+ images keep data under /var/lib/postgresql/<major>/docker
       - pgdata:/var/lib/postgresql

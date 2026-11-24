@@ -1,0 +1,174 @@
+"""Public pages. Every query runs as envdb_web inside DatabaseIdentityMiddleware's transaction,
+so row-level security decides what each visitor sees (Public: validated readings only)."""
+from collections import Counter
+
+from django.conf import settings
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, render
+
+from core.models import Locality
+
+from .display import MAP_LAYERS, format_number, join_words, status_display
+from .queries import map_sites, town_nearest, town_outlines, town_pressures, town_status
+from .search import search, towns_matching
+
+LAYER_GROUPS = [('monitoring', 'Measured conditions'), ('pressure', 'Pressures')]
+MAX_QUERY = 100  # characters; longer search text is cut, never folded or matched in full
+
+
+def _home_county():
+    return get_object_or_404(Locality, level='county', fips=settings.HOME_COUNTY_FIPS)
+
+
+def _view_url(request, view):
+    """The same page in the other view (?view=table), keeping every other parameter (layers, q)."""
+    params = request.GET.copy()
+    if view == 'table':
+        params['view'] = 'table'
+    else:
+        params.pop('view', None)
+    return f'?{params.urlencode()}' if params else request.path
+
+
+def _without(request, key):
+    """This page's URL without one parameter (e.g. the filter's ?q=), keeping the rest."""
+    params = request.GET.copy()
+    params.pop(key, None)
+    return f'{request.path}?{params.urlencode()}' if params else request.path
+
+
+def _layers(props, requested):
+    """One layer per site type that has sites, in panel order. `requested` is ?layers= (None: all on)."""
+    per_type = Counter(p['type'] for p in props)
+    visible = set(requested.split(',')) if requested is not None else None
+    return [{'code': code, 'label': label, 'legend': legend, 'group': group, 'count': per_type[code],
+             'on': visible is None or code in visible}
+            for code, label, legend, group in MAP_LAYERS if per_type[code]]
+
+
+def _town_table(county, props, layers, q):
+    """Context for includes/town_table.html (P-01 table view, P-02 Towns list).
+
+    Every site type counts, whatever ?layers= says: the table is the map's full equivalent. ?q= keeps the towns
+    whose name, or one of whose monitoring sites' names, contains the query (web.search.towns_matching).
+    """
+    per_town = Counter((p['town_fips'], p['type']) for p in props)
+    site_names = {}
+    for p in props:
+        if p['kind'] == 'monitoring':
+            site_names.setdefault(p['town_fips'], []).append(p['name'])
+    monitoring = [l for l in layers if l['group'] == 'monitoring']
+    pressures = [l for l in layers if l['group'] == 'pressure']  # one column each, in panel order
+    towns = list(county.children.filter(level='town').order_by('name'))
+    keep = towns_matching(county, q)
+    rows = [{
+        'town': town,
+        'monitoring': sum(per_town[(town.fips, l['code'])] for l in monitoring),
+        'pressures': [per_town[(town.fips, l['code'])] for l in pressures],
+        # Every row is sent; rows the filter drops are hidden, so the live filter (static/js/spotlight.js)
+        # can bring them back. search_text is what both filters match: the town's name and its monitoring
+        # sites' names, one per line so a query never matches across two names.
+        'shown': keep is None or town.fips in keep,
+        'search_text': '\n'.join([town.name, *site_names.get(town.fips, [])]),
+    } for town in towns]
+    return {
+        'q': q.strip(),
+        'town_total': len(towns),
+        'town_shown': sum(r['shown'] for r in rows),
+        'pressure_layers': pressures,
+        'monitoring_note': join_words(l['label'].lower() for l in monitoring),
+        'town_rows': rows,
+    }
+
+
+def home(request):
+    """P-01 Home with map, or the equivalent table of towns (?view=table, filtered by ?q=).
+
+    ?layers=code,code lists the visible layers (absent: all on; unknown codes ignored). Only site types
+    with sites in the county get a layer at all.
+    """
+    county = _home_county()
+    view = 'table' if request.GET.get('view') == 'table' else 'map'
+    sites = map_sites(county)
+    props = [f['properties'] for f in sites['features']]
+    layers = _layers(props, request.GET.get('layers'))
+    layer_groups = [(title, [l for l in layers if l['group'] == group]) for group, title in LAYER_GROUPS]
+
+    context = {
+        'county': county,
+        'view': view,
+        'map_url': _view_url(request, 'map'),
+        'table_url': _view_url(request, 'table'),
+        'layer_groups': [(title, group_layers) for title, group_layers in layer_groups if group_layers],
+        'layers_json': layers,
+    }
+    if view == 'map':
+        context['towns_geojson'] = town_outlines(county)
+        context['sites_geojson'] = sites
+        # ?town=<fips> (P-03 "Open on the full map"): fit to and outline that town; only a real town's FIPS is used.
+        town = request.GET.get('town', '')
+        fips = {f['properties']['fips'] for f in context['towns_geojson']['features']}
+        context['focus_fips'] = town if town in fips else ''
+    else:
+        context.update(_town_table(county, props, layers, request.GET.get('q', '')[:MAX_QUERY]))
+        context['clear_url'] = _without(request, 'q')
+        context['spot_hidden'] = [(k, v) for k, v in request.GET.items() if k != 'q']  # keep view=table, layers
+    return render(request, 'pages/home.html', context)
+
+
+def search_results(request):
+    """Spotlight results as JSON (/search/?q=), for static/js/spotlight.js. Same county as the home map."""
+    response = JsonResponse(search(_home_county(), request.GET.get('q', '')[:MAX_QUERY]))
+    response['Cache-Control'] = 'no-store'  # results change with every import
+    return response
+
+
+def town_list(request):
+    """P-02 Towns list: the rich table of towns, filtered by ?q= (also the no-JS target of the home search)."""
+    county = _home_county()
+    props = [f['properties'] for f in map_sites(county)['features']]
+    context = {'county': county, 'clear_url': _without(request, 'q'),
+               'spot_hidden': [(k, v) for k, v in request.GET.items() if k != 'q'],
+               **_town_table(county, props, _layers(props, None), request.GET.get('q', '')[:MAX_QUERY])}
+    return render(request, 'towns/list.html', context)
+
+
+def town_detail(request, fips):
+    """P-03 Town summary. Only towns: the county's FIPS (or anything else) is a 404.
+
+    Latest readings are the town's own sites', or, for a town without one, the nearest site's (no-site state).
+    """
+    town = get_object_or_404(Locality.objects.select_related('parent'), level='town', fips=fips)
+    county = town.parent
+    nearest = town_nearest(town)
+    if nearest['sites_in_town']:
+        status = town_status(town.pk)
+    elif nearest['site_id']:
+        status = town_status(nearest['locality_id'], nearest['site_id'])
+    else:
+        status = []
+    for row in status:
+        row.update(status_display(row))
+        row['code'] = row['site_code'].replace('-', ' ', 1)  # 'USGS-04221000' -> 'USGS 04221000'
+    pressures = town_pressures(town)
+    for p in pressures:
+        for key in ('per_km2', 'county_per_km2'):
+            p[f'{key}_text'] = format_number(round(p[key], 2)) if p[key] is not None else None
+    sites = map_sites(county)
+    props = [f['properties'] for f in sites['features']]
+    return render(request, 'towns/detail.html', {
+        'town': town,
+        'nearest': nearest,
+        'pressures': pressures,
+        'status_rows': status,
+        'any_live': any(r['live'] for r in status),
+        'any_newer': any(r['newer_hidden'] for r in status),
+        'towns_geojson': town_outlines(county),
+        'sites_geojson': sites,
+        'layers_json': _layers(props, None),
+    })
+
+
+def methods(request):
+    """G-11 Methods and disclaimer."""
+    return render(request, 'pages/methods.html')
