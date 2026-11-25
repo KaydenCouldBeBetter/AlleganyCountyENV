@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from django.db import connections
 from django.test import SimpleTestCase
 
-from web.sites import coordinates, default_measure, is_daily, pager, site_code, years_before
+from web.sites import coordinates, default_measure, is_daily, pager, part_of_month, site_code, years_before
 
 from .base import DB, PageTestCase
 
@@ -58,6 +58,11 @@ class SiteHelperTests(SimpleTestCase):
         self.assertIs(default_measure([a, b, c], {}), c)                                       # most readings, by name
         self.assertIs(default_measure([a, b, c], {'a': date(2024, 7, 1)}), a)                  # an exceedance wins
         self.assertIs(default_measure([a, b, c], {'a': date(2020, 1, 1), 'b': date(2024, 1, 1)}), b)   # most recent
+
+    def test_part_of_month(self):
+        self.assertEqual([part_of_month(date(2026, 10, d)) for d in (1, 10, 11, 20, 21, 31)],
+                         ['early October', 'early October', 'mid October', 'mid October', 'late October',
+                          'late October'])
 
     def test_pager(self):
         from django.http import QueryDict
@@ -154,6 +159,13 @@ class SitePageTests(PageTestCase):
         # Daily: 40 readings on 40 consecutive days.
         cls.daily_well = place('Daily well', 'groundwater_well', -107.97, 42.24)
         readings(cls.daily_well, cls.temp, 10, range(1, 41))
+        # Stream gage (P-05): streamflow rising from 1 (40 days ago) to 40 ft³/s (yesterday). Each day's band is
+        # its ±7-day neighbours (analysis.flow_baseline): yesterday is higher than usual, day 20 normal, day 40 lower.
+        cls.flow_gage = place('Flow gage', 'stream_gage', -107.99, 42.24)
+        cur.execute("SELECT id FROM core_parameter WHERE code = 'streamflow'")
+        streamflow = cur.fetchone()[0]
+        for d in range(1, 41):
+            readings(cls.flow_gage, streamflow, 41 - d, [d])
 
     def page(self, site=None, who=None):
         r = self.get(f'/sites/{site or self.alfred_site}/', who)
@@ -346,6 +358,38 @@ class SitePageTests(PageTestCase):
     def test_the_source_caption_says_validated_only(self):
         self.assertIn(f'Source: Test source, retrieved {self.retrieved:%Y-%m-%d}. Showing validated readings only.',
                       text(self.page()))
+
+    # --- the stream gage variant (P-05, step 4) ---
+
+    def days_ago(self, n):
+        cur = connections[DB].cursor()
+        cur.execute("SELECT ((now() - %s * interval '1 day') AT TIME ZONE 'America/New_York')::date", [n])
+        return cur.fetchone()[0]
+
+    def test_a_gage_shows_its_latest_daily_flow_against_its_typical_range(self):
+        yesterday = self.days_ago(1)
+        shown = text(self.page(self.flow_gage))
+        self.assertIn(f'Latest daily flow, {yesterday:%Y-%m-%d} 40 ft³/s Higher than usual for {part_of_month(yesterday)}',
+                      shown)
+        self.assertRegex(shown, r'Typical range then: 33\.7–39\.3 ft³/s \(p10–p90, \d{4}–\d{4}\) Flow classes:')
+
+    def test_a_gage_table_compares_each_day_with_the_typical_range(self):
+        page = self.page(self.flow_gage)
+        shown = self.readings(page)
+        self.assertIn('Compared with the typical range', shown)
+        for n, value, words in ((1, 40, 'Higher than usual'), (20, 21, 'Within typical range'),
+                                (40, 1, 'Lower than usual')):
+            with self.subTest(days_ago=n):
+                self.assertIn(f'{self.days_ago(n):%Y-%m-%d} {value} ft³/s Validated {words}', shown)
+        self.assertIn('No regulatory standard applies to stream flow', shown)
+        self.assertIn('href="/methods/#typical-ranges">How typical ranges work</a>', page)
+
+    def test_other_daily_series_have_no_typical_range(self):
+        """Only streamflow has a band (flow_baseline): a daily groundwater series is shown against its standard."""
+        page = self.page(self.daily_well)
+        self.assertNotIn('Latest daily flow', page)
+        self.assertNotIn('No regulatory standard applies to stream flow', page)
+        self.assertIn('Compared with the standard', self.readings(page))
 
     def test_unknown_sites_and_pressure_sites_are_not_found(self):
         self.assertEqual(self.get('/sites/999999999/').status_code, 404)

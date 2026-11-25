@@ -31,6 +31,26 @@ The chart, the table and the measure and period controls are added in later step
 
   <div class="site-detail-grid">
     <div class="site-detail-main">
+      {% if flow %}
+      {# P-05: the latest validated daily flow against this gage's typical range for the time of year. #}
+      <section class="ae-panel site-detail-panel" aria-label="Latest daily flow">
+        <div class="site-flow">
+          <div class="ae-stat"><span>Latest daily flow, {{ flow.row.date|date:"Y-m-d" }}</span><b>{{ flow.row.value }} <span class="site-flow-unit">{{ flow.row.unit }}</span></b></div>
+          <div class="site-flow-class">
+            <span class="ae-badge ae-badge--nostd"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>{{ flow.class_text }}</span>
+            {% if flow.condition != 'no_baseline' %}<span class="ae-caption">Typical range then: {{ flow.p10 }}–{{ flow.p90 }} {{ flow.row.unit }} (p10–p90, {{ flow.first_year }}–{{ flow.last_year }})</span>{% endif %}
+          </div>
+          <div class="site-flow-key ae-small">
+            <span><b>Flow classes:</b></span>
+            <span>Below p10 — lower than usual</span>
+            <span>p10 to p90 — normal</span>
+            <span>Above p90 — higher than usual</span>
+          </div>
+        </div>
+        {% if flow.row.newer_hidden %}<p class="ae-caption">Newer daily flows are provisional (not yet approved by USGS), so they aren’t shown here.</p>{% endif %}
+      </section>
+      {% endif %}
+
       <section class="ae-panel site-detail-panel" aria-labelledby="latest-title">
         <h2 id="latest-title" class="site-panel-title">Latest results</h2>
         {% if latest_rows %}
@@ -95,7 +115,7 @@ The chart, the table and the measure and period controls are added in later step
                 <th scope="col">{% if selection.daily %}Date{% else %}Date and time{% endif %}</th>
                 <th scope="col" class="ae-num">Value</th>
                 <th scope="col">Status</th>
-                <th scope="col">Compared with the standard</th>
+                <th scope="col">{% if table.gage %}Compared with the typical range{% else %}Compared with the standard{% endif %}</th>
                 <th scope="col">Notes</th>
               </tr>
             </thead>
@@ -136,6 +156,9 @@ The chart, the table and the measure and period controls are added in later step
         {% endif %}
         {% endif %}
 
+        {% if table.gage %}
+        <p class="ae-small">No regulatory standard applies to stream flow; it’s compared with this gage’s own history for the time of year. <a href="{% url 'web:methods' %}#typical-ranges">How typical ranges work</a></p>
+        {% endif %}
         <p class="ae-caption">Source: {{ site.data_source.name }}{% if header.retrieved %}, retrieved {{ header.retrieved|date:"Y-m-d" }}{% endif %}. Showing validated readings only.</p>
       </section>
       {% endif %}

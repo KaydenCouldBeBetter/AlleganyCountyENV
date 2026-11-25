@@ -91,6 +91,11 @@ body { margin: 0; }
 .site-controls { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
 .site-controls .ae-field { min-width: 220px; flex: 0 1 auto; }
 .site-empty { max-width: none; }   /* P04-empty.html: the empty state fills the readings panel */
+/* P-05 "Latest daily flow": value, class and range, key on the right; stacks on phones. */
+.site-flow { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: center; }
+.site-flow-unit { font-size: 16px; font-weight: 600; }
+.site-flow-class, .site-flow-key { display: grid; gap: 4px; }
+.site-flow-key { margin-left: auto; }
 .site-town-panel { display: grid; gap: var(--space-3); min-width: 0; }
 .site-stat-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .site-stat-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding-block: var(--space-3); }

@@ -219,6 +219,44 @@ def site_standards(site, measure, start, end):
         return [dict(zip(STANDARD_FIELDS, row)) for row in cursor.fetchall()]
 
 
+# --- Stream gage (P-05, step 4) ---------------------------------------------------------------------------------
+
+FLOW_CLASSES = ('lower_than_usual', 'normal', 'higher_than_usual', 'no_baseline')   # analysis.flow_condition
+FLOW_WORDS = {'lower_than_usual': 'Lower than usual', 'normal': 'Normal', 'higher_than_usual': 'Higher than usual'}
+
+
+def part_of_month(day):
+    """date(2026, 9, 30) -> 'late September' (days 1–10 early, 11–20 mid, 21 on late), as P-05 words it."""
+    return f'{"early" if day.day <= 10 else "mid" if day.day <= 20 else "late"} {day:%B}'
+
+
+def latest_flow(latest_rows):
+    """The P-05 'Latest daily flow' box, from the Latest results row judged against the gage's typical range (only
+    streamflow has one: analysis.flow_baseline). None when the site has no such row.
+    Returns {row, class_text, condition, p10, p90, first_year, last_year}."""
+    row = next((r for r in latest_rows if r['condition'] in FLOW_CLASSES), None)
+    if row is None:
+        return None
+    if row['condition'] == 'no_baseline':
+        class_text = 'No typical range yet'
+    else:
+        class_text = f'{FLOW_WORDS[row["condition"]]} for {part_of_month(row["date"])}'
+    return {'row': row, 'class_text': class_text, 'condition': row['condition'],
+            'p10': format_number(row['p10']), 'p90': format_number(row['p90']),
+            'first_year': row['baseline_first_year'], 'last_year': row['baseline_last_year']}
+
+
+def flow_classes(site, measure, start, end):
+    """{local date: flow class} for the measure's days in the period (analysis.flow_condition, streamflow only; the
+    band is built from validated readings, the same for everyone, D51). Empty for any other measure."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT local_date, flow_class FROM analysis.flow_condition
+            WHERE site_id = %s AND parameter_id = %s AND local_date BETWEEN %s AND %s""",
+                       [site.pk, measure['id'], start, end])
+        return dict(cursor.fetchall())
+
+
 # --- The readings table (step 3e) --------------------------------------------------------------------------------
 
 PAGE_SIZE = 400        # rows per page: a year of daily values fits on one (plan section 2)
@@ -274,6 +312,10 @@ def readings_table(site, selection, params):
     measure = {**selection['measure'], 'unclassified': site.water_class_id is None}
     readings = site_readings(site, measure, selection['start'], selection['end'])
     meanings = qualifier_meanings() if readings else {}
+    # Stream gage (P-05): streamflow has no standard; each day is compared with the gage's typical range instead.
+    classes = flow_classes(site, measure, selection['start'], selection['end']) if readings else {}
+    for r in readings if classes else ():
+        r['verdict'] = classes.get(r['local_date'], 'no_baseline')
     newest_first = readings[::-1]
     pages = pager(params, len(readings))
     rows = [reading_display(r, measure, selection['daily'], meanings)
@@ -292,6 +334,7 @@ def readings_table(site, selection, params):
         'unit': measure['unit'],
         'count': count,
         'count_text': format_number(count),
+        'gage': bool(classes),
         'rows': rows,
         'pager': pages,
         'few': ({'words': NUMBER_WORDS[count], 'dates': [r['local_date'] for r in readings]}

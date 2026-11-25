@@ -11,7 +11,7 @@ from core.models import Locality, Site
 from .display import MAP_LAYERS, format_number, join_words, status_display
 from .queries import map_sites, town_nearest, town_outlines, town_pressures, town_status
 from .search import search, towns_matching
-from .sites import pressures_near, readings_table, site_header, site_selection
+from .sites import latest_flow, pressures_near, readings_table, site_header, site_selection
 
 LAYER_GROUPS = [('monitoring', 'Measured conditions'), ('pressure', 'Pressures')]
 MAX_QUERY = 100  # characters; longer search text is cut, never folded or matched in full
@@ -212,6 +212,7 @@ def site_detail(request, pk):
         'table': readings_table(site, selection, request.GET) if selection else None,   # ?page=
         'near': pressures_near(site),
         'latest_rows': latest,
+        'flow': latest_flow(latest),                                       # P-05 "Latest daily flow"
         'any_live': any(r['live'] for r in latest),
         'any_newer': any(r['newer_hidden'] for r in latest),
     })
