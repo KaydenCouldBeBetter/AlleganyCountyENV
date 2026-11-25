@@ -30,6 +30,22 @@ The chart, the table and the measure and period controls are added in later step
   </div>
 
   <div class="site-detail-grid">
+    <div class="site-detail-main">
+      <section class="ae-panel site-detail-panel" aria-labelledby="latest-title">
+        <h2 id="latest-title" class="site-panel-title">Latest results</h2>
+        {% if latest_rows %}
+        <p class="ae-small ae-muted">The latest reading of each measure at this site, compared with the standard for its water class, or with the site’s typical range where no standard exists.</p>
+        {% include "includes/status_table.html" with rows=latest_rows caption="Latest results at this site" site_page=True %}
+        {% if any_live or any_newer %}
+        <p class="ae-caption">{% if any_live %}<b>Live</b>: the site has reported in the last 3 days. {% endif %}{% if any_newer %}Readings newer than the date shown are provisional (not yet reviewed), so they are not shown here; this page shows the latest validated reading.{% endif %}</p>
+        {% endif %}
+        {% else %}
+        <p class="ae-small ae-muted">No validated readings here yet.</p>
+        {% endif %}
+        <a class="ae-help-link" href="{% url 'web:methods' %}#standards"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"></path></svg>What does “exceeds” mean here?</a>
+      </section>
+    </div>
+
     <aside class="site-detail-aside">
       <section class="ae-panel site-detail-panel" aria-labelledby="about-title">
         <h2 id="about-title" class="site-panel-title">About this site</h2>

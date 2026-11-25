@@ -56,11 +56,13 @@ This completes the public browsing path of UC-1: home → town → site chart. A
   - the town (linked);
   - the water class with its citation, linked to `methods#standards` ("What is a water class?"), or "No water class" when the site has none;
   - "Source: <name> · retrieved <date>" (section 3), and the disclaimer with the Methods link (US-04).
+- **Latest results** (Kayden, Nov 25), first on every monitoring site: one row per measure with its latest usable reading, its date, the standard (or typical range) and the verdict badge. These are the town page's status rows filtered to this site (`town_status(locality, site)`), so both pages word a reading the same way. Why: on Fedora's `envdb` (Nov 25), 37 of the 50 sampled sites were visited once, and the median site has **1** reading per measure (90th percentile 2), so a chart per measure would mostly be a single dot. This table answers "what was found here?" on every page.
 - **Controls** form a `GET` form, so the page works without JavaScript and the state lives in the URL (P-04 notes):
-  - **Measure:** the site's measures, by name with unit.
+  - **Measure:** the site's measures, by name with unit. The default is the measure with the most recent exceedance, else the one with the most readings.
   - **Period:** "Last 12 months", "Last 5 years", or "Since 2016".
   - **Include provisional data:** shown only to signed-in Analysts and above; off on every visit; only `?provisional=1` keeps it (D46).
 - **Chart** (Chart.js, progressive enhancement over the table):
+  - **Only with 3 or more readings** of the measure in the period (Kayden, Nov 25). With 1 or 2, a sentence takes its place ("Only one dissolved-oxygen reading here (2024-07-11).") and the table below still lists them.
   - **Readings:** points (water quality: a few samples a year) or a line (daily series).
   - **Standard:** each applicable standard is a horizontal dataset labelled "Standard: max 250 mg/L · 6 NYCRR 703.5 Table 1 (…)". A two-sided standard (pH) gets two lines. A standard that changed within the period is drawn as a step.
   - **Readings outside the standard** are drawn in the design system's danger colour, with "Above the standard" or "Below the standard" in the legend. Colour is never the only cue: the table says so in words.
@@ -93,6 +95,7 @@ This completes the public browsing path of UC-1: home → town → site chart. A
 
 ## 2. Data and queries (`web/queries.py`, new `web/sites.py` if it grows)
 - **`site_header(site)`:** type, town, class and citation, source, retrieval date, Live.
+- **Latest results:** `web.queries.town_status(site.locality_id, site.pk)` plus `web.display.status_display`, unchanged (it already filters by site for P-03's no-site state). Its markup moves from `towns/detail.html` into a shared include used by both pages.
 - **`site_measures(site)`:** the parameters this site has usable readings for, with unit and count, read under the caller's RLS so Public counts validated only.
 - **`site_series(site, parameter, start, end, provisional)`:** readings joined with `analysis.censored_observation`.
   - Rows: date, value, status, censored, and the verdict from `obs_vs_standard` for value standards. The daily-mean verdict is used when it is the only one.
@@ -132,9 +135,10 @@ This completes the public browsing path of UC-1: home → town → site chart. A
 ## 5. Decisions to record (D79–D82)
 | # | Decision |
 |---|---|
-| D79 | Site page periods: "Last 12 months", "Last 5 years", "Since 2016". The default is "Since 2016" for sampled sites (water quality, WQP wells) and "Last 12 months" for daily series. Measure and period live in the URL. |
+| D79 | Site page periods: "Last 12 months", "Last 5 years", "Since 2016". The default is "Since 2016" for sampled sites (water quality, WQP wells) and "Last 12 months" for daily series. Measure and period live in the URL. Every monitoring site opens with a "Latest results" table (each measure's latest reading, standard and verdict, as on the town page), and a measure is charted only with 3 or more readings in the period, else a sentence names the reading (Kayden, Nov 25: 37 of 50 sampled sites were visited once). |
 | D80 | Charts use Chart.js core only (4.6.2, vendored): standard lines and the p10–p90 band are datasets, and the time axis is linear (Kayden, Nov 24). The table is the complete alternative and holds the same rows. |
 | D81 | The retrieval date of a source is the date of its latest succeeded import run, shown through a definer function that reveals only that date (0025), because Public cannot read import runs. |
+| D83 | At a site with no water class (D73), a measure that has a standard in some class reads "Not compared · This site has no water class yet" (neutral badge), on the site page and the town page; "No standard" is kept for measures with no standard in any class (D77) (Kayden, Nov 25: Spring Mills Creek showed "No standard" for arsenic and pH) |
 | D82 | Pressure pages: DEC facts with DEC's own labels and a "potential pressure, not evidence" caution. Spills known only to their town show the town and no point or distances (D67). The well operator is not shown: it is not stored. |
 
 ## 6. Out of scope (later sessions)
@@ -150,7 +154,7 @@ This completes the public browsing path of UC-1: home → town → site chart. A
 | 0 | Branch; commit this plan | this file | — |
 | 1 | Migration 0025 `source_last_retrieved` (section 3) | `core/sql/0025_*.sql` + reverse, `core/migrations/0025_*.py`, `docs/security.md` | `tests/security/test_source_last_retrieved.py`; catalog; reverse identical |
 | 2 | Route, view, header and "About" for monitoring sites; 404 for unknown ids and for sites Public may not see | `web/urls.py`, `web/views.py`, `web/queries.py`, `templates/sites/detail.html` | `tests/pages/test_site.py`: header, class and citation, retrieved date, measures |
-| 3 | Series, standards and table: periods, empty state, verdicts, `<`/`>`, status badges, pager | queries, template, `web/display.py` | table rows match hand SQL; Public never sees provisional or rejected (also with `?provisional=1`); verdict words; empty state |
+| 3 | Latest results table (shared include with P-03); series, standards and table: periods, empty state, fewer than 3 readings, verdicts, `<`/`>`, status badges, pager | queries, template, `templates/includes/status_table.html`, `web/display.py` | table rows match hand SQL; Public never sees provisional or rejected (also with `?provisional=1`); verdict words; empty state |
 | 4 | Gage variant: latest flow and class, band, class column | queries, template | against `flow_condition`/`flow_baseline` rows; "no standard" wording |
 | 5 | Vendor Chart.js; `site-chart.js`; Chart/Table toggle | `static/vendor/chartjs/`, `static/js/site-chart.js`, `static/css/site.css` | payload equals the table; the toggle works without JS (table visible); README hashes checked |
 | 6 | Analyst provisional toggle (D46): hidden for Public, off by default, `?provisional=1`, hollow points, notice | view, template, JS | Analyst with and without the toggle; Public with `?provisional=1` gets validated only; the toggle is not saved |

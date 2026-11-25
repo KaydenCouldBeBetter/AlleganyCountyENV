@@ -42,8 +42,14 @@ class SitePageTests(PageTestCase):
         cur = connections[DB].cursor()
         cur.execute('RESET ROLE')
         cur.execute("SELECT id FROM core_waterclass WHERE code = 'C(T)'")
+        c_t = cur.fetchone()[0]
         cur.execute("UPDATE core_site SET water_class_id = %s, water_class_citation = '6 NYCRR 821.6 Table I, item 5' "
-                    "WHERE id = %s", [cur.fetchone()[0], cls.alfred_site])
+                    "WHERE id = %s", [c_t, cls.alfred_site])
+        # A made-up minimum for the fixture's dissolved oxygen in class C(T): the 5 mg/L readings fall below it.
+        cur.execute("INSERT INTO core_standard (parameter_id, water_class_id, comparator, limit_value, compare_statistic, "
+                    "averaging_period, citation, effective_from) "
+                    "VALUES (%s, %s, 'min', 6, 'value', 'single_sample', 'Test citation 703.3', '2008-06-12')",
+                    [cls.param, c_t])
         # A succeeded import three days ago, then a failed one yesterday: the page shows the success (0025, D81).
         for days_ago, status in ((3, 'succeeded'), (1, 'failed')):
             cur.execute("INSERT INTO core_importrun (data_source_id, started_at, finished_at, status, rows_added, "
@@ -61,6 +67,11 @@ class SitePageTests(PageTestCase):
         cls.near_well = place('Near well', 'oil_gas_well', -107.94, 42.25)            # about 0.8 km from the gage
         place('Far cleanup', 'remediation_site', -107.95, 42.30)                       # about 5.5 km
         place('Town spill', 'spill', -107.96, 42.26, precision='town')                 # D67: no real point
+        cls.empty_well = place('Empty well', 'groundwater_well', -107.94, 42.24)       # no readings at all
+        cls.unchecked_well = place('Unchecked well', 'groundwater_well', -107.93, 42.24)
+        cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, "
+                    "entered_by_id, status, reject_reason) VALUES (%s, %s, now(), 7, %s, %s, 'provisional', '')",
+                    [cls.unchecked_well, cls.param, cls.source, cls.kayden])           # Public must never see it
 
     def page(self, site=None, who=None):
         r = self.get(f'/sites/{site or self.alfred_site}/', who)
@@ -106,6 +117,44 @@ class SitePageTests(PageTestCase):
         self.assertNotIn('cleanup site', shown.split('Pressures within 2 km')[1].split('Straight-line')[0])
         self.assertIn('1 spill in the Town of Alfred is known only to the town, so not counted here.', shown)
         self.assertIn('href="/?town=9900101000"', self.page())
+
+    def latest(self, site=None, who=None):
+        """The 'Latest results' panel as a reader sees it."""
+        shown = text(self.page(site, who))
+        return shown.split('Latest results', 1)[1].split('What does “exceeds” mean here?')[0]
+
+    def test_latest_results_compare_each_measure_with_its_standard(self):
+        """Kayden, Nov 25: the site opens with each measure's latest reading, worded as on the town page."""
+        page = self.page()
+        self.assertIn('<caption class="ae-visually-hidden">Latest results at this site</caption>', page)
+        self.assertIn('Dissolved oxygen 5 mg/L Min 6 mg/L Test citation 703.3 Exceeds standard', self.latest())
+
+    def test_latest_results_name_only_the_measure(self):
+        """The page is the site, so the first column has no site name or code (unlike the town page)."""
+        latest = self.latest()
+        self.assertNotIn('Alfred gage', latest)
+        self.assertNotIn('Site and measure', latest)
+        self.assertIn('Measure Latest value Compared with Status Date', latest)
+
+    def test_latest_results_at_a_site_without_a_class_are_not_compared(self):
+        """Almond gage has no water class, but dissolved oxygen has a standard (for C(T)): 'Not compared', not
+        'No standard' (Kayden, Nov 25)."""
+        latest = self.latest(self.almond_site)
+        self.assertIn('Dissolved oxygen 5 mg/L Not compared This site has no water class yet Not compared', latest)
+        self.assertNotIn('No standard', latest)
+
+    def test_latest_results_never_show_provisional_readings_to_public(self):
+        """RLS hides the well's only (provisional) reading from Public, also with ?provisional=1 in the URL."""
+        for path in (f'/sites/{self.unchecked_well}/', f'/sites/{self.unchecked_well}/?provisional=1'):
+            with self.subTest(path=path):
+                r = self.get(path)
+                self.assertEqual(r.status_code, 200)
+                shown = text(r.content.decode())
+                self.assertIn('Latest results No validated readings here yet.', shown)
+                self.assertNotIn('7 mg/L', shown)
+
+    def test_latest_results_empty_when_a_site_has_no_readings(self):
+        self.assertIn('No validated readings here yet.', self.latest(self.empty_well))
 
     def test_unknown_sites_and_pressure_sites_are_not_found(self):
         self.assertEqual(self.get('/sites/999999999/').status_code, 404)

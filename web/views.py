@@ -148,6 +148,15 @@ def town_list(request):
     return render(request, 'towns/list.html', context)
 
 
+def _status_rows(rows):
+    """web.queries.town_status rows with their wording (value with < or >, compared with, badge), for
+    includes/status_table.html. Shared by the town page and the site page so both word a reading alike."""
+    for row in rows:
+        row.update(status_display(row))
+        row['code'] = row['site_code'].replace('-', ' ', 1)  # 'USGS-04221000' -> 'USGS 04221000'
+    return rows
+
+
 def town_detail(request, fips):
     """P-03 Town summary. Only towns: the county's FIPS (or anything else) is a 404.
 
@@ -162,9 +171,7 @@ def town_detail(request, fips):
         status = town_status(nearest['locality_id'], nearest['site_id'])
     else:
         status = []
-    for row in status:
-        row.update(status_display(row))
-        row['code'] = row['site_code'].replace('-', ' ', 1)  # 'USGS-04221000' -> 'USGS 04221000'
+    status = _status_rows(status)
     pressures = town_pressures(town)
     for p in pressures:
         for key in ('per_km2', 'county_per_km2'):
@@ -193,11 +200,16 @@ def site_detail(request, pk):
     site = get_object_or_404(Site.objects.select_related('site_type', 'locality', 'water_class', 'data_source'), pk=pk)
     if site.site_type.kind != 'monitoring':
         raise Http404('No page for pressure sites yet.')
+    # "Latest results" (Kayden, Nov 25): the town page's status rows, for this site only.
+    latest = _status_rows(town_status(site.locality_id, site.pk))
     return render(request, 'sites/detail.html', {
         'site': site,
         'town': site.locality,
         'header': site_header(site),
         'near': pressures_near(site),
+        'latest_rows': latest,
+        'any_live': any(r['live'] for r in latest),
+        'any_newer': any(r['newer_hidden'] for r in latest),
     })
 
 
