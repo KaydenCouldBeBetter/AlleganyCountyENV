@@ -247,14 +247,14 @@ def latest_flow(latest_rows):
 
 
 def flow_classes(site, measure, start, end):
-    """{local date: flow class} for the measure's days in the period (analysis.flow_condition, streamflow only; the
-    band is built from validated readings, the same for everyone, D51). Empty for any other measure."""
+    """{local date: (flow class, p10, p90)} for the measure's days in the period (analysis.flow_condition, streamflow
+    only; the band is built from validated readings, the same for everyone, D51). Empty for any other measure."""
     with connection.cursor() as cursor:
         cursor.execute("""
-            SELECT local_date, flow_class FROM analysis.flow_condition
+            SELECT local_date, flow_class, p10, p90 FROM analysis.flow_condition
             WHERE site_id = %s AND parameter_id = %s AND local_date BETWEEN %s AND %s""",
                        [site.pk, measure['id'], start, end])
-        return dict(cursor.fetchall())
+        return {day: (flow_class, p10, p90) for day, flow_class, p10, p90 in cursor.fetchall()}
 
 
 # --- The readings table (step 3e) --------------------------------------------------------------------------------
@@ -315,7 +315,7 @@ def readings_table(site, selection, params):
     # Stream gage (P-05): streamflow has no standard; each day is compared with the gage's typical range instead.
     classes = flow_classes(site, measure, selection['start'], selection['end']) if readings else {}
     for r in readings if classes else ():
-        r['verdict'] = classes.get(r['local_date'], 'no_baseline')
+        r['verdict'] = classes.get(r['local_date'], ('no_baseline',))[0]
     newest_first = readings[::-1]
     pages = pager(params, len(readings))
     rows = [reading_display(r, measure, selection['daily'], meanings)
@@ -340,6 +340,83 @@ def readings_table(site, selection, params):
         'few': ({'words': NUMBER_WORDS[count], 'dates': [r['local_date'] for r in readings]}
                 if 0 < count < CHART_MIN_READINGS else None),
         'empty_links': empty_links,
+        'chart': (chart_data(site, measure, selection, readings, classes)
+                  if count >= CHART_MIN_READINGS else None),
+    }
+
+
+# --- The chart (step 5b; static/js/site-chart.js draws it) -------------------------------------------------------
+
+EPOCH = date(1970, 1, 1)
+COMPARATOR_WORDS = {'min': 'at least', 'max': 'at most'}
+
+
+def day_number(day):
+    """Days since 1970-01-01: the chart's x axis is linear, so it needs no date adapter (Chart.js core only, D80)."""
+    return (day - EPOCH).days
+
+
+def _x(reading, daily):
+    """A reading's position: its local day, or for a sampled reading its local time as a fraction of a day."""
+    if daily:
+        return day_number(reading['local_date'])
+    t = reading['local_time']
+    return round(day_number(t.date()) + (t.hour * 3600 + t.minute * 60 + t.second) / 86400, 4)
+
+
+def standard_label(standard, unit):
+    """'Standard: at least 7 mg/L (6 NYCRR 703.3 …)'; a daily-mean standard says 'daily average'."""
+    every = 'daily average ' if standard['compare_statistic'] == 'daily_mean' else ''
+    return (f'Standard: {every}{COMPARATOR_WORDS[standard["comparator"]]} '
+            f'{format_number(standard["limit_value"])} {unit} ({standard["citation"]})')
+
+
+def chart_data(site, measure, selection, readings, classes):
+    """The chart's payload for {% json_script %}, its legend and its screen-reader summary.
+
+    data: {daily, unit, label, min, max (x range), points: [[x, value, sign ('<', '>' or ''), beyond the standard
+    (0/1), provisional (0/1)], …] oldest first, standards: [{label, limit, from, to}], band: [[x, p10, p90], …]}.
+    Values are floats for JSON; the table keeps the exact numbers. legend: the entries actually present, in order."""
+    daily, unit = selection['daily'], measure['unit']
+    start, end = day_number(selection['start']), day_number(selection['end']) + 1
+    points = [[_x(r, daily), float(r['value']), r['censored'] if r['censored'] in ('<', '>') else '',
+               int(r['verdict'] == 'exceeds'), int(r['status'] == 'provisional')] for r in readings]
+    standards = []
+    for s in site_standards(site, measure, selection['start'], selection['end']):
+        line_from = max(start, day_number(s['effective_from']))
+        line_to = min(end, day_number(s['effective_to']) + 1) if s['effective_to'] else end
+        standards.append({'label': standard_label(s, unit), 'limit': float(s['limit_value']),
+                          'from': line_from, 'to': line_to})
+    band = [[day_number(day), float(p10), float(p90)]
+            for day, (_c, p10, p90) in sorted(classes.items()) if p10 is not None]
+
+    legend = [{'kind': 'line' if daily else 'point', 'text': f'{measure["name"]}, {"daily" if daily else "each sample"}'}]
+    beyond = sum(p[3] for p in points)
+    if beyond:
+        legend.append({'kind': 'beyond', 'text': 'Beyond the standard'})
+    if any(p[2] == '<' for p in points):
+        legend.append({'kind': 'below', 'text': 'Below detection limit (shown at the limit)'})
+    if any(p[2] == '>' for p in points):
+        legend.append({'kind': 'above', 'text': 'Above the value shown'})
+    if any(p[4] for p in points):
+        legend.append({'kind': 'provisional', 'text': 'Provisional (not yet checked)'})
+    legend += [{'kind': 'standard', 'text': s['label']} for s in standards]
+    if band:
+        legend.append({'kind': 'band', 'text': 'Typical range for the time of year (p10–p90)'})
+
+    first, last = readings[0]['local_date'].year, readings[-1]['local_date'].year
+    summary = (f'{measure["name"]}, {format_number(len(readings))} readings '
+               f'{first}{f"–{last}" if last != first else ""}')
+    if standards:
+        summary += f', {beyond} beyond the standard' if beyond else ', none beyond the standard'
+    if band:
+        counts = {c: sum(1 for r in readings if r['verdict'] == c) for c in ('lower_than_usual', 'higher_than_usual')}
+        summary += (f', {counts["higher_than_usual"]} days higher and {counts["lower_than_usual"]} lower than usual')
+    return {
+        'data': {'daily': daily, 'unit': unit, 'label': f'{measure["name"]} ({unit})', 'min': start, 'max': end,
+                 'points': points, 'standards': standards, 'band': band},
+        'legend': legend,
+        'summary': summary + '. The table lists every reading.',
     }
 
 

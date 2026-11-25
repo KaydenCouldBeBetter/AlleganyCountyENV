@@ -9,7 +9,8 @@ from datetime import date, timedelta
 from django.db import connections
 from django.test import SimpleTestCase
 
-from web.sites import coordinates, default_measure, is_daily, pager, part_of_month, site_code, years_before
+from web.sites import (coordinates, day_number, default_measure, is_daily, pager, part_of_month, site_code,
+                       standard_label, years_before)
 
 from .base import DB, PageTestCase
 
@@ -58,6 +59,17 @@ class SiteHelperTests(SimpleTestCase):
         self.assertIs(default_measure([a, b, c], {}), c)                                       # most readings, by name
         self.assertIs(default_measure([a, b, c], {'a': date(2024, 7, 1)}), a)                  # an exceedance wins
         self.assertIs(default_measure([a, b, c], {'a': date(2020, 1, 1), 'b': date(2024, 1, 1)}), b)   # most recent
+
+    def test_chart_helpers(self):
+        self.assertEqual(day_number(date(1970, 1, 1)), 0)
+        self.assertEqual(day_number(date(2016, 1, 1)), 16801)
+        base = {'limit_value': 6, 'citation': '6 NYCRR 703.3'}
+        self.assertEqual(standard_label({**base, 'comparator': 'min', 'compare_statistic': 'value'}, 'mg/L'),
+                         'Standard: at least 6 mg/L (6 NYCRR 703.3)')
+        self.assertEqual(standard_label({**base, 'comparator': 'min', 'compare_statistic': 'daily_mean'}, 'mg/L'),
+                         'Standard: daily average at least 6 mg/L (6 NYCRR 703.3)')
+        self.assertEqual(standard_label({**base, 'comparator': 'max', 'compare_statistic': 'value'}, 'µg/L'),
+                         'Standard: at most 6 µg/L (6 NYCRR 703.3)')
 
     def test_part_of_month(self):
         self.assertEqual([part_of_month(date(2026, 10, d)) for d in (1, 10, 11, 20, 21, 31)],
@@ -161,6 +173,16 @@ class SitePageTests(PageTestCase):
         readings(cls.daily_well, cls.temp, 10, range(1, 41))
         # Stream gage (P-05): streamflow rising from 1 (40 days ago) to 40 ft³/s (yesterday). Each day's band is
         # its ±7-day neighbours (analysis.flow_baseline): yesterday is higher than usual, day 20 normal, day 40 lower.
+        # Chart (step 5b): three dissolved-oxygen readings in class C(T) (minimum 6): 5 beyond it, '< 8', and 7.
+        cls.charted = place('Charted stream', 'water_quality_site', -107.96, 42.23)
+        cur.execute('UPDATE core_site SET water_class_id = %s, water_class_citation = %s WHERE id = %s',
+                    [c_t, '6 NYCRR 821.6 Table I, item 5', cls.charted])
+        readings(cls.charted, cls.param, 5, [300])
+        readings(cls.charted, cls.param, 8, [200])
+        readings(cls.charted, cls.param, 7, [100])
+        cur.execute("INSERT INTO core_observationqualifier (observation_id, qualifier_id) "
+                    "SELECT o.id, q.id FROM core_observation o, core_qualifier q "
+                    "WHERE o.site_id = %s AND o.value = 8 AND q.code = '<'", [cls.charted])
         cls.flow_gage = place('Flow gage', 'stream_gage', -107.99, 42.24)
         cur.execute("SELECT id FROM core_parameter WHERE code = 'streamflow'")
         streamflow = cur.fetchone()[0]
@@ -390,6 +412,73 @@ class SitePageTests(PageTestCase):
         self.assertNotIn('Latest daily flow', page)
         self.assertNotIn('No regulatory standard applies to stream flow', page)
         self.assertIn('Compared with the standard', self.readings(page))
+
+    # --- the chart (step 5b) ---
+
+    def chart(self, page):
+        """The chart payload from the page's json_script block, or None."""
+        import json
+        found = re.search(r'<script id="site-chart-data" type="application/json">(.*?)</script>', page, re.S)
+        return json.loads(found.group(1)) if found else None
+
+    def test_the_chart_payload_matches_the_readings(self):
+        """Oldest first: [x, value, sign, beyond the standard, provisional]; x is the local day (plus time of day)."""
+        data = self.chart(self.page(self.charted))
+        self.assertFalse(data['daily'])
+        self.assertEqual(data['unit'], 'mg/L')
+        self.assertEqual([p[1:] for p in data['points']], [[5.0, '', 1, 0], [8.0, '<', 0, 0], [7.0, '', 0, 0]])
+        for point, n in zip(data['points'], (300, 200, 100)):
+            self.assertEqual(int(point[0]), day_number(self.days_ago(n)))     # the day; the fraction is the time
+        self.assertEqual(data['min'], day_number(date(2016, 1, 1)))
+        self.assertEqual(data['max'], day_number(self.today()) + 1)
+        self.assertEqual(data['standards'], [{'label': 'Standard: at least 6 mg/L (Test citation 703.3)', 'limit': 6.0,
+                                              'from': data['min'], 'to': data['max']}])
+        self.assertEqual(data['band'], [])
+
+    def test_the_figure_waits_for_the_script_and_names_what_it_shows(self):
+        page = self.page(self.charted)
+        figure = page[page.find('<figure'):page.find('</figure>')]
+        self.assertIn('id="site-chart" hidden', figure)     # shown by site-chart.js only once drawn
+        self.assertEqual(re.findall(r'</svg>([^<]+)</li>', figure),
+                         ['Dissolved oxygen, each sample', 'Beyond the standard',
+                          'Below detection limit (shown at the limit)', 'Standard: at least 6 mg/L (Test citation 703.3)'])
+        first, last = self.days_ago(300).year, self.days_ago(100).year
+        years = f'{first}–{last}' if first != last else f'{first}'
+        self.assertIn(f'<canvas role="img" aria-label="Dissolved oxygen, 3 readings {years}, 1 beyond the standard. '
+                      'The table lists every reading.">', figure)
+        self.assertIn('<button type="button" aria-pressed="true" data-view="chart">', figure)
+        self.assertIn('vendor/chartjs/chart.umd.min.js', page)
+        self.assertIn('js/site-chart.js', page)
+        self.assertIn('<div id="site-table">', page)
+
+    def test_no_chart_below_three_readings_or_without_any(self):
+        for path in (f'/sites/{self.sampled}/', f'/sites/{self.alfred_site}/', f'/sites/{self.sampled}/?period=12m'):
+            with self.subTest(path=path):
+                page = self.get(path).content.decode()
+                self.assertIsNone(self.chart(page))
+                self.assertNotIn('<figure', page)
+                self.assertNotIn('chart.umd.min.js', page)     # no library for a page without a chart
+
+    def test_a_daily_series_is_a_line_and_a_gage_has_its_band(self):
+        well = self.page(self.daily_well)
+        self.assertTrue(self.chart(well)['daily'])
+        self.assertIn('Water temperature (test), daily', well)
+        gage = self.chart(self.page(self.flow_gage))
+        self.assertEqual(len(gage['band']), 40)
+        self.assertEqual([b[0] for b in gage['band']], [p[0] for p in gage['points']])    # one band day per reading
+        self.assertTrue(all(b[1] <= b[2] for b in gage['band']))
+        self.assertIn('Typical range for the time of year (p10–p90)', self.page(self.flow_gage))
+
+    def test_standard_lines_start_when_the_standard_does(self):
+        cur = connections[DB].cursor()
+        cur.execute('RESET ROLE')
+        cur.execute("INSERT INTO core_standard (parameter_id, water_class_id, comparator, limit_value, compare_statistic, "
+                    "averaging_period, citation, effective_from) "
+                    "VALUES (%s, NULL, 'max', 20, 'value', 'single_sample', 'Newer', %s)",
+                    [self.temp, self.days_ago(700)])
+        data = self.chart(self.get(f'/sites/{self.sampled}/?measure=WT').content.decode())
+        self.assertEqual(data['standards'], [{'label': 'Standard: at most 20 mg/L (Newer)', 'limit': 20.0,
+                                              'from': day_number(self.days_ago(700)), 'to': data['max']}])
 
     def test_unknown_sites_and_pressure_sites_are_not_found(self):
         self.assertEqual(self.get('/sites/999999999/').status_code, 404)

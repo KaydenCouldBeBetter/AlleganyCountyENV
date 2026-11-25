@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% comment %}P-04 / P-05 Site detail for a monitoring site (screens/public-account/P04-*.html, P05-*.html).
 Data: web.views.site_detail, web.sites (source_last_retrieved 0025, series_last_reported D62, pressures_near D67).
 The chart, the table and the measure and period controls are added in later steps (docs/session-7-site-pages-plan.md).{% endcomment %}
@@ -40,13 +41,8 @@ The chart, the table and the measure and period controls are added in later step
             <span class="ae-badge ae-badge--nostd"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>{{ flow.class_text }}</span>
             {% if flow.condition != 'no_baseline' %}<span class="ae-caption">Typical range then: {{ flow.p10 }}–{{ flow.p90 }} {{ flow.row.unit }} (p10–p90, {{ flow.first_year }}–{{ flow.last_year }})</span>{% endif %}
           </div>
-          <div class="site-flow-key ae-small">
-            <span><b>Flow classes:</b></span>
-            <span>Below p10 — lower than usual</span>
-            <span>p10 to p90 — normal</span>
-            <span>Above p90 — higher than usual</span>
-          </div>
         </div>
+        <p class="ae-caption"><b>Flow classes:</b> below p10, lower than usual · p10 to p90, normal · above p90, higher than usual.</p>
         {% if flow.row.newer_hidden %}<p class="ae-caption">Newer daily flows are provisional (not yet approved by USGS), so they aren’t shown here.</p>{% endif %}
       </section>
       {% endif %}
@@ -107,6 +103,35 @@ The chart, the table and the measure and period controls are added in later step
         <p class="ae-small">Only {{ table.few.words }} {{ table.measure_words }} reading{{ table.count|pluralize }} in this period ({% for day in table.few.dates %}<span class="ae-tnum">{{ day|date:"Y-m-d" }}</span>{% if not forloop.last %} and {% endif %}{% endfor %}), so there’s no chart; {{ table.count|pluralize:"it’s,they’re" }} listed below.</p>
         {% endif %}
 
+        {% if table.chart %}
+        {# Hidden until static/js/site-chart.js has drawn it: without JavaScript (or Chart.js) the table below is the page. #}
+        <figure class="ae-chart site-chart" id="site-chart" hidden>
+          <div class="ae-chart-head">
+            <ul class="ae-chart-legend">
+              {% for item in table.chart.legend %}
+              <li><svg viewBox="0 0 28 12" aria-hidden="true">
+                {% if item.kind == 'line' %}<line class="c-s1" x1="0" y1="6" x2="28" y2="6"></line>
+                {% elif item.kind == 'point' %}<circle class="c-s1-pt" cx="14" cy="6" r="4"></circle>
+                {% elif item.kind == 'beyond' %}<circle class="c-exceed-pt" cx="14" cy="6" r="5"></circle>
+                {% elif item.kind == 'below' %}<path class="c-s1-pt" d="M9 2h10l-5 9z"></path>
+                {% elif item.kind == 'above' %}<path class="c-s1-pt" d="M9 10h10l-5-9z"></path>
+                {% elif item.kind == 'provisional' %}<circle class="c-prov-pt" cx="14" cy="6" r="4"></circle>
+                {% elif item.kind == 'standard' %}<line class="c-std" x1="0" y1="6" x2="28" y2="6"></line>
+                {% else %}<rect class="c-band" x="0" y="1" width="28" height="10"></rect><line class="c-band-edge" x1="0" y1="1" x2="28" y2="1"></line><line class="c-band-edge" x1="0" y1="11" x2="28" y2="11"></line>{% endif %}
+              </svg>{{ item.text }}</li>
+              {% endfor %}
+            </ul>
+            <div class="ae-seg" role="group" aria-label="View">
+              <button type="button" aria-pressed="true" data-view="chart"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="m7 15 4-4 3 3 5-6"></path></svg>Chart</button>
+              <button type="button" aria-pressed="false" data-view="table"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"></rect><path d="M3 10h18M3 15h18M9 4v16"></path></svg>Table</button>
+            </div>
+          </div>
+          <div class="ae-chart-plot site-chart-plot"><canvas role="img" aria-label="{{ table.chart.summary }}"></canvas></div>
+        </figure>
+        {{ table.chart.data|json_script:"site-chart-data" }}
+        {% endif %}
+
+        <div id="site-table">
         <div class="ae-table-wrap">
           <table class="ae-table">
             <caption class="ae-visually-hidden">{{ selection.measure.name }} readings, newest first</caption>
@@ -154,6 +179,7 @@ The chart, the table and the measure and period controls are added in later step
           <span class="ae-pager-count">Showing {{ table.pager.first|add:1 }}–{{ table.pager.last }} of {{ table.count_text }} readings</span>
         </nav>
         {% endif %}
+        </div>
         {% endif %}
 
         {% if table.gage %}
@@ -195,4 +221,11 @@ The chart, the table and the measure and period controls are added in later step
     </aside>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+{% if table.chart %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/site-chart.js' %}"></script>
+{% endif %}
 {% endblock %}

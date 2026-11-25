@@ -128,6 +128,13 @@ This completes the public browsing path of UC-1: home → town → site chart. A
   - wires the Chart/Table toggle (`aria-pressed`, focus kept);
   - respects `prefers-reduced-motion` (no animation);
   - colours come from the design-system tokens (`--chart-*`, checked for contrast in the design system), read with `getComputedStyle`.
+- **Built Nov 25 (step 5b):**
+  - The payload (`web.sites.chart_data`, built inside `readings_table` so nothing is queried twice): x is days since 1970 (a fraction of a day for sampled readings), points `[x, value, sign, beyond, provisional]`, standard lines clipped to their effective dates, the gage band from the same `flow_condition` query (now returning p10/p90 too).
+  - The **legend is server-rendered HTML** with the design system's swatches, listing only what the chart holds; Chart.js's own legend is off. The figure starts `hidden` and the script shows it after drawing, so without JavaScript (or if Chart.js fails) the table is the page. `[hidden]` is restated in `site.css` because `.ae-chart` is `display: grid`.
+  - One readings dataset with per-point shape (triangle for `<`/`>`), colour (danger when beyond the standard) and fill (hollow when provisional). Ticks on the first of a month or year. Decimation (min-max) for daily series. Animation off for `prefers-reduced-motion`. The Chart/Table toggle switches the plot and `#site-table` (table and pager) with `aria-pressed`.
+  - The gage box's flow-class key became one caption line: the main column is narrower than the mockup's and the key wrapped badly.
+  - **Checked in headless Chrome (Nov 25, Fedora, real data):** Wellsville gage (12 months and since 2016), Wellsville water-quality site pH (the Oct 2021 6.05 drawn red below 6.5), McHenry Valley Creek DO; desktop 1440 and phone 390; toggle both ways; no script errors. Vandermark Creek (1 reading) gets no chart.
+  - **Size (follow-up):** the gage page is 286 KB for 12 months and 538 KB since 2016 (52 KB gzipped), mostly the table's repeated badge SVGs and 3,926 chart points; render time 0.25 s (P1 < 2 s). Caddy's `encode` (Phase 7) compresses it; sharing the badge icons through `<use>` would shrink the HTML further.
 - **Accessibility (A1, A2):**
   - the chart canvas has `role="img"` and an `aria-label` summary ("Chloride, 12 readings 2021–2025, 1 above the standard");
   - the table is the full alternative, and the toggle is reachable by keyboard;
