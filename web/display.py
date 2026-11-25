@@ -70,6 +70,9 @@ CONDITION_BADGES = {
     'higher_than_usual': ('nostd', 'Higher than usual', 'minus'),
     'no_baseline': ('nostd', 'No typical range yet', 'minus'),
     'no_standard': ('nostd', 'No standard', 'minus'),
+    # A measure with standards in other classes, at a site with no water class (D73; Kayden, Nov 25). Not
+    # 'No standard': the measure has one, the site just can't be matched to it yet.
+    'not_classified': ('nostd', 'Not compared', 'minus'),
 }
 
 
@@ -106,6 +109,9 @@ def status_display(row):
                    f'{row["baseline_first_year"]}–{row["baseline_last_year"]}')
     elif condition == 'no_baseline':
         compared, caption = 'No typical range yet', 'Too little history at this site'
+    elif condition == 'no_standard' and row.get('unclassified') and row.get('has_standard'):
+        condition = 'not_classified'
+        compared, caption = 'Not compared', 'This site has no water class yet'
     else:
         compared, caption = 'No standard', 'Shown as measured'
     badge, text, icon = CONDITION_BADGES.get(condition, CONDITION_BADGES['no_standard'])

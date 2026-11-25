@@ -60,3 +60,26 @@ class CensoredDisplayTests(SimpleTestCase):
         shown = status_display(self.row(condition='meets', value=10))
         self.assertEqual((shown['value'], shown['badge_text'], shown['compared_caption']),
                          ('<\u00a010', 'Meets standard', '6 NYCRR 703.5 Table 1'))
+
+
+class UnclassifiedDisplayTests(SimpleTestCase):
+    """Kayden, Nov 25: at a site with no water class (D73), a measure that has standards elsewhere is 'Not compared',
+    not 'No standard'. A measure with no standard in any class, or a classified site, keeps 'No standard'."""
+
+    def row(self, **kw):
+        return {'unit': '\u00b5g/L', 'condition': 'no_standard', 'lower_limit': None, 'upper_limit': None,
+                'citation': None, 'value': 0.9, 'censored': None, **kw}
+
+    def words(self, **kw):
+        shown = status_display(self.row(**kw))
+        return shown['compared'], shown['compared_caption'], shown['badge'], shown['badge_text']
+
+    def test_unclassified_site_with_a_measure_that_has_standards(self):
+        self.assertEqual(self.words(unclassified=True, has_standard=True),
+                         ('Not compared', 'This site has no water class yet', 'nostd', 'Not compared'))
+
+    def test_measures_without_any_standard_keep_no_standard(self):
+        for kw in ({'unclassified': True, 'has_standard': False}, {'unclassified': False, 'has_standard': True},
+                   {'unclassified': False, 'has_standard': False}, {}):
+            with self.subTest(**kw):
+                self.assertEqual(self.words(**kw), ('No standard', 'Shown as measured', 'nostd', 'No standard'))
