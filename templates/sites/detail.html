@@ -44,6 +44,35 @@ The chart, the table and the measure and period controls are added in later step
         {% endif %}
         <a class="ae-help-link" href="{% url 'web:methods' %}#standards"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"></path></svg>What does “exceeds” mean here?</a>
       </section>
+
+      {% if selection %}
+      <section class="ae-panel site-detail-panel" aria-labelledby="readings-title">
+        <h2 id="readings-title" class="site-panel-title">Readings over time</h2>
+        {# A GET form: works without JavaScript, and the choice lives in the URL (D79). #}
+        <form class="site-controls" method="get" action="">
+          <div class="ae-field">
+            <label class="ae-label" for="site-measure">Measure</label>
+            <div class="ae-select-wrap">
+              <select class="ae-select" id="site-measure" name="measure">
+                {% for m in selection.measures %}<option value="{{ m.code }}"{% if m.selected %} selected{% endif %}>{{ m.name }} ({{ m.unit }})</option>{% endfor %}
+              </select>
+              <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+            </div>
+          </div>
+          <div class="ae-field">
+            <label class="ae-label" for="site-period">Period</label>
+            <div class="ae-select-wrap">
+              <select class="ae-select" id="site-period" name="period">
+                {% for p in selection.periods %}<option value="{{ p.code }}"{% if p.selected %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+              </select>
+              <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+            </div>
+          </div>
+          <button class="ae-btn ae-btn--secondary" type="submit">Show</button>
+        </form>
+        <p class="ae-small" id="readings-showing">Showing {{ selection.measure.name }} from <span class="ae-tnum">{{ selection.start|date:"Y-m-d" }}</span> to <span class="ae-tnum">{{ selection.end|date:"Y-m-d" }}</span> ({{ selection.period_label|lower }}).</p>
+      </section>
+      {% endif %}
     </div>
 
     <aside class="site-detail-aside">

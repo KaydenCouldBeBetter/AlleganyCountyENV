@@ -1,14 +1,15 @@
-"""P-04 / P-05 site detail (web.views.site_detail, sites/detail.html; docs/session-7-site-pages-plan.md step 2):
-header, water class and citation, source and retrieval date, About, pressures within 2 km. The chart and table come
-in later steps. Fixture county 99001: 'Alfred gage' (stream_gage, source 'Test source') has one validated, one
-provisional and one rejected dissolved-oxygen reading, all taken now()."""
+"""P-04 / P-05 site detail (web.views.site_detail, sites/detail.html; docs/session-7-site-pages-plan.md steps 2–3):
+header, water class and citation, source and retrieval date, About, pressures within 2 km, Latest results, measure
+and period. The chart and table come in later steps. Fixture county 99001: 'Alfred gage' (stream_gage, source
+'Test source') has one validated, one provisional and one rejected dissolved-oxygen reading, all taken now()."""
 import html
 import re
+from datetime import date, timedelta
 
 from django.db import connections
 from django.test import SimpleTestCase
 
-from web.sites import coordinates, site_code
+from web.sites import coordinates, default_measure, is_daily, site_code, years_before
 
 from .base import DB, PageTestCase
 
@@ -33,6 +34,30 @@ class SiteHelperTests(SimpleTestCase):
     def test_coordinates_read_as_degrees_north_and_west(self):
         from django.contrib.gis.geos import Point
         self.assertEqual(coordinates(Point(-77.9364, 42.1178)), '42.1178° N, 77.9364° W')
+
+    def test_years_before_keeps_the_calendar_day(self):
+        self.assertEqual(years_before(date(2026, 11, 25), 1), date(2025, 11, 25))
+        self.assertEqual(years_before(date(2028, 2, 29), 1), date(2027, 2, 28))   # no Feb 29 in 2027
+        self.assertEqual(years_before(date(2028, 2, 29), 4), date(2024, 2, 29))
+
+    def test_daily_means_30_or_more_readings_on_half_the_days(self):
+        day = date(2026, 1, 1)
+
+        def measure(count, span_days):
+            return {'count': count, 'first': day, 'last': day + timedelta(days=span_days - 1)}
+        self.assertTrue(is_daily(measure(3980, 3980)))     # the Wellsville gage
+        self.assertTrue(is_daily(measure(30, 60)))         # exactly half the days
+        self.assertFalse(is_daily(measure(30, 61)))        # fewer than half
+        self.assertFalse(is_daily(measure(12, 12)))        # too few to be a series, even if consecutive
+        self.assertFalse(is_daily(measure(1, 1)))          # a single visit
+
+    def test_default_measure(self):
+        a = {'code': 'a', 'name': 'Arsenic', 'count': 2}
+        b = {'code': 'b', 'name': 'Chloride', 'count': 9}
+        c = {'code': 'c', 'name': 'Boron', 'count': 9}
+        self.assertIs(default_measure([a, b, c], {}), c)                                       # most readings, by name
+        self.assertIs(default_measure([a, b, c], {'a': date(2024, 7, 1)}), a)                  # an exceedance wins
+        self.assertIs(default_measure([a, b, c], {'a': date(2020, 1, 1), 'b': date(2024, 1, 1)}), b)   # most recent
 
 
 class SitePageTests(PageTestCase):
@@ -72,6 +97,28 @@ class SitePageTests(PageTestCase):
         cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, "
                     "entered_by_id, status, reject_reason) VALUES (%s, %s, now(), 7, %s, %s, 'provisional', '')",
                     [cls.unchecked_well, cls.param, cls.source, cls.kayden])           # Public must never see it
+
+        # Measure and period (D79). A second measure with no standard, in the fixture's unit.
+        cur.execute("INSERT INTO core_parameter (code, name, canonical_unit_id, plausible_min, plausible_max) "
+                    "SELECT 'WT', 'Water temperature (test)', canonical_unit_id, 0, 25 FROM core_parameter WHERE id = %s "
+                    "RETURNING id", [cls.param])
+        cls.temp = cur.fetchone()[0]
+
+        def readings(site, parameter, value, days_ago):
+            for d in days_ago:
+                cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, "
+                            "entered_by_id, status, reject_reason) "
+                            "VALUES (%s, %s, now() - %s * interval '1 day', %s, %s, %s, 'validated', '')",
+                            [site, parameter, d, value, cls.source, cls.kayden])
+        # Sampled: one dissolved-oxygen reading below the C(T) minimum, three temperature readings (no standard).
+        cls.sampled = place('Sampled stream', 'water_quality_site', -107.96, 42.24)
+        cur.execute('UPDATE core_site SET water_class_id = %s, water_class_citation = %s WHERE id = %s',
+                    [c_t, '6 NYCRR 821.6 Table I, item 5', cls.sampled])
+        readings(cls.sampled, cls.param, 5, [700])
+        readings(cls.sampled, cls.temp, 12, [900, 800, 600])
+        # Daily: 40 readings on 40 consecutive days.
+        cls.daily_well = place('Daily well', 'groundwater_well', -107.97, 42.24)
+        readings(cls.daily_well, cls.temp, 10, range(1, 41))
 
     def page(self, site=None, who=None):
         r = self.get(f'/sites/{site or self.alfred_site}/', who)
@@ -155,6 +202,55 @@ class SitePageTests(PageTestCase):
 
     def test_latest_results_empty_when_a_site_has_no_readings(self):
         self.assertIn('No validated readings here yet.', self.latest(self.empty_well))
+
+    def selected(self, page, name):
+        """The value of the selected option of <select name=name>."""
+        select = page[page.find(f'name="{name}"'):]
+        return re.search(r'<option value="([^"]+)" selected>', select[:select.find('</select>')]).group(1)
+
+    def today(self):
+        cur = connections[DB].cursor()
+        cur.execute("SELECT (now() AT TIME ZONE 'America/New_York')::date")
+        return cur.fetchone()[0]
+
+    def test_a_sampled_site_opens_on_its_exceedance_since_2016(self):
+        """D79: the measure with the most recent exceedance wins over the one with more readings; sampled measures
+        open on 'Since 2016'."""
+        page = self.page(self.sampled)
+        self.assertEqual((self.selected(page, 'measure'), self.selected(page, 'period')), ('DO', 'all'))
+        self.assertIn(f'Showing Dissolved oxygen from 2016-01-01 to {self.today():%Y-%m-%d} (since 2016).', text(page))
+
+    def test_a_daily_series_opens_on_the_last_12_months(self):
+        page = self.page(self.daily_well)
+        self.assertEqual((self.selected(page, 'measure'), self.selected(page, 'period')), ('WT', '12m'))
+        today = self.today()
+        self.assertIn(f'from {today.replace(year=today.year - 1):%Y-%m-%d} to {today:%Y-%m-%d} (last 12 months).',
+                      text(page))
+
+    def test_the_url_chooses_the_measure_and_period(self):
+        page = self.get(f'/sites/{self.sampled}/?measure=WT&period=5y').content.decode()
+        self.assertEqual((self.selected(page, 'measure'), self.selected(page, 'period')), ('WT', '5y'))
+        self.assertIn('Showing Water temperature (test) from', text(page))
+
+    def test_unknown_choices_fall_back_to_the_defaults(self):
+        page = self.get(f'/sites/{self.sampled}/?measure=nope&period=forever').content.decode()
+        self.assertEqual((self.selected(page, 'measure'), self.selected(page, 'period')), ('DO', 'all'))
+
+    def test_the_controls_are_a_get_form_listing_every_measure(self):
+        page = self.page(self.sampled)
+        form = page[page.find('<form class="site-controls"'):page.find('</form>')]
+        self.assertIn('method="get"', form)
+        self.assertIn('<option value="DO" selected>Dissolved oxygen (mg/L)</option>', form)
+        self.assertIn('<option value="WT">Water temperature (test) (mg/L)</option>', form)
+        for code, label in (('12m', 'Last 12 months'), ('5y', 'Last 5 years'), ('all', 'Since 2016')):
+            self.assertIn(f'value="{code}"', form)
+            self.assertIn(label, form)
+
+    def test_no_controls_without_readings_the_visitor_may_see(self):
+        """No readings at all, or only a provisional one Public cannot see: nothing to choose from."""
+        for site in (self.empty_well, self.unchecked_well):
+            with self.subTest(site=site):
+                self.assertNotIn('Readings over time', self.page(site))
 
     def test_unknown_sites_and_pressure_sites_are_not_found(self):
         self.assertEqual(self.get('/sites/999999999/').status_code, 404)

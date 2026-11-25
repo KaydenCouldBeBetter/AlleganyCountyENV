@@ -1,6 +1,9 @@
 """Site pages (P-04, P-05; docs/session-7-site-pages-plan.md). Every query runs as envdb_web inside the request's
 transaction, so row-level security applies. Readings are counted through analysis.usable_observation, so a page
 counts exactly what it shows: validated readings, plus provisional ones only when an Analyst turns them on (D46)."""
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
 from django.db import connection
 
 from .display import MAP_LAYERS, format_number, site_display_name
@@ -60,6 +63,74 @@ def site_header(site):
         'readings_text': format_number(sum(m['count'] for m in measures)),
         'first_year': min((m['first'] for m in measures), default=None),
         'last_year': max((m['last'] for m in measures), default=None),
+    }
+
+
+# --- Measure and period (D79; docs/session-7-site-pages-plan.md step 3) -----------------------------------------
+
+EASTERN = ZoneInfo('America/New_York')
+FIRST_DAY = date(2016, 1, 1)   # observations 2016–present (D18)
+PERIODS = [('12m', 'Last 12 months'), ('5y', 'Last 5 years'), ('all', 'Since 2016')]
+DAILY_MIN_READINGS = 30        # a daily series has at least this many readings,
+DAILY_MIN_SHARE = 0.5          # on at least this share of the days from its first reading to its last
+
+
+def years_before(day, years):
+    """The same calendar day `years` earlier; Feb 29 becomes Feb 28 in a year without one."""
+    try:
+        return day.replace(year=day.year - years)
+    except ValueError:
+        return day.replace(year=day.year - years, day=28)
+
+
+def is_daily(measure):
+    """True for a measure read (nearly) every day, such as USGS daily values; False for sampled measures, read a few
+    times a year. Judged from the readings, not the site type: Ag-261 (daily) and the WQP wells (sampled) are both
+    groundwater wells."""
+    span = (measure['last'] - measure['first']).days + 1
+    return measure['count'] >= DAILY_MIN_READINGS and measure['count'] >= DAILY_MIN_SHARE * span
+
+
+def exceedance_dates(site):
+    """{parameter code: local date of the latest reading beyond a standard} for this site, as the caller may see
+    (analysis.exceedance runs under RLS: Public counts validated readings only)."""
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT p.code, max(e.period_end)
+            FROM analysis.exceedance e JOIN core_parameter p ON p.id = e.parameter_id
+            WHERE e.site_id = %s
+            GROUP BY p.code""", [site.pk])
+        return dict(cursor.fetchall())
+
+
+def default_measure(measures, exceeded):
+    """The measure with the most recent exceedance, else the one with the most readings (then by name)."""
+    with_exceedance = [m for m in measures if m['code'] in exceeded]
+    if with_exceedance:
+        return max(with_exceedance, key=lambda m: exceeded[m['code']])
+    return min(measures, key=lambda m: (-m['count'], m['name']))
+
+
+def site_selection(site, measures, params, today=None):
+    """The measure and period the page shows, from ?measure=<code>&period=<12m|5y|all>. Unknown or missing values
+    fall back to the defaults, so an old link still opens. Returns None when the site has no readings to show.
+
+    {measures: [... with 'selected'], periods: [{code, label, selected}], measure, period, period_label, daily,
+     start, end} — start and end are local dates, both inclusive."""
+    if not measures:
+        return None
+    by_code = {m['code']: m for m in measures}
+    measure = by_code.get(params.get('measure')) or default_measure(measures, exceedance_dates(site))
+    daily = is_daily(measure)
+    labels = dict(PERIODS)
+    period = params.get('period') if params.get('period') in labels else ('12m' if daily else 'all')
+    end = today or datetime.now(EASTERN).date()
+    start = {'12m': years_before(end, 1), '5y': years_before(end, 5), 'all': FIRST_DAY}[period]
+    return {
+        'measures': [{**m, 'selected': m is measure} for m in measures],
+        'periods': [{'code': code, 'label': label, 'selected': code == period} for code, label in PERIODS],
+        'measure': measure, 'period': period, 'period_label': labels[period], 'daily': daily,
+        'start': start, 'end': end,
     }
 
 
