@@ -46,7 +46,7 @@ This completes the public browsing path of UC-1: home → town → site chart. A
 - **Facts checked while planning:**
   - **Retrieval date:** Public cannot read `core_importrun`; only Stewards and Admins can (0009). The "retrieved" date of US-03 needs a narrow definer function, as D62 did for the Live badge.
   - **No well operator:** DEC well operators are not stored (`dec_wells_loader.DETAIL_FIELDS`), so P-06's "Operator" line is left out (section 6).
-  - **Chart.js:** current release 4.6.2 (MIT), checked on npm Nov 24.
+  - **Chart.js:** current release 4.6.2 (MIT), checked on npm Nov 24. **Changed Nov 25:** 4.6.2 turned out to be one day old then (published Nov 23), so Kayden chose the five-week-old **4.6.1** (Oct 22); see `static/vendor/chartjs/README.md`.
 
 ## 1. Pages
 
@@ -122,7 +122,7 @@ This completes the public browsing path of UC-1: home → town → site chart. A
   - `docs/security.md` gets a matrix note.
 
 ## 4. Front end
-- **Vendor Chart.js 4.6.2** under `static/vendor/chartjs/`: `chart.umd.min.js` and `LICENSE`, plus a README with version, source tarball, npm integrity and per-file SHA-256, like `static/vendor/leaflet/README.md`. No plugins (Kayden, Nov 24). The standard lines and the band are datasets; the time axis is a linear axis over day numbers with date labels; decimation is built in.
+- **Vendor Chart.js 4.6.1** (done Nov 25; 4.6.2 was too new, see section 0) under `static/vendor/chartjs/`: `chart.umd.min.js` and `LICENSE.md`, plus a README with version, source tarball, npm integrity and per-file SHA-256, like `static/vendor/leaflet/README.md`. No plugins (Kayden, Nov 24). The standard lines and the band are datasets; the time axis is a linear axis over day numbers with date labels; decimation is built in.
 - **`static/js/site-chart.js`:**
   - reads the `json_script` payload and draws the chart;
   - wires the Chart/Table toggle (`aria-pressed`, focus kept);
@@ -139,7 +139,7 @@ This completes the public browsing path of UC-1: home → town → site chart. A
 | # | Decision |
 |---|---|
 | D79 | Site page periods: "Last 12 months", "Last 5 years", "Since 2016". The default is "Since 2016" for sampled sites (water quality, WQP wells) and "Last 12 months" for daily series. Measure and period live in the URL. Every monitoring site opens with a "Latest results" table (each measure's latest reading, standard and verdict, as on the town page), and a measure is charted only with 3 or more readings in the period, else a sentence names the reading (Kayden, Nov 25: 37 of 50 sampled sites were visited once). |
-| D80 | Charts use Chart.js core only (4.6.2, vendored): standard lines and the p10–p90 band are datasets, and the time axis is linear (Kayden, Nov 24). The table is the complete alternative and holds the same rows. |
+| D80 | Charts use Chart.js core only (4.6.1, vendored; not the then two-day-old 4.6.2, Kayden Nov 25): standard lines and the p10–p90 band are datasets, and the time axis is linear (Kayden, Nov 24). The table is the complete alternative and holds the same rows. |
 | D81 | The retrieval date of a source is the date of its latest succeeded import run, shown through a definer function that reveals only that date (0025), because Public cannot read import runs. |
 | D83 | At a site with no water class (D73), a measure that has a standard in some class reads "Not compared · This site has no water class yet" (neutral badge), on the site page and the town page; "No standard" is kept for measures with no standard in any class (D77) (Kayden, Nov 25: Spring Mills Creek showed "No standard" for arsenic and pH) |
 | D82 | Pressure pages: DEC facts with DEC's own labels and a "potential pressure, not evidence" caution. Spills known only to their town show the town and no point or distances (D67). The well operator is not shown: it is not stored. |
