@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from django.db import connection
 
-from .display import MAP_LAYERS, format_number, site_display_name
+from .display import MAP_LAYERS, format_number, in_sentence, reading_display, site_display_name
 from .queries import LIVE_DAYS
 
 LABELS = {code: legend for code, _panel, legend, _group in MAP_LAYERS}             # 'stream_gage' -> 'Stream gage'
@@ -28,17 +28,20 @@ def coordinates(point):
 
 
 def site_measures(site):
-    """The measures this site has usable readings for, by name: [{id, code, name, unit, count, first, last}]."""
+    """The measures this site has usable readings for, by name: [{id, code, name, unit, count, first, last,
+    has_standard}]; has_standard is true when the measure has a standard in any class (D83)."""
     with connection.cursor() as cursor:
         cursor.execute("""
-            SELECT p.id, p.code, p.name, un.symbol, count(*), min(u.local_date), max(u.local_date)
+            SELECT p.id, p.code, p.name, un.symbol, count(*), min(u.local_date), max(u.local_date),
+                   EXISTS (SELECT 1 FROM core_standard st WHERE st.parameter_id = p.id)
             FROM analysis.usable_observation u
             JOIN core_parameter p ON p.id = u.parameter_id
             JOIN core_unit un ON un.id = p.canonical_unit_id
             WHERE u.site_id = %s
             GROUP BY p.id, p.code, p.name, un.symbol
             ORDER BY p.name""", [site.pk])
-        return [dict(zip(('id', 'code', 'name', 'unit', 'count', 'first', 'last'), row)) for row in cursor.fetchall()]
+        fields = ('id', 'code', 'name', 'unit', 'count', 'first', 'last', 'has_standard')
+        return [dict(zip(fields, row)) for row in cursor.fetchall()]
 
 
 def site_header(site):
@@ -214,6 +217,87 @@ def site_standards(site, measure, start, end):
         cursor.execute(STANDARDS_SQL, {'parameter': measure['id'], 'class': site.water_class_id,
                                        'start': start, 'end': end})
         return [dict(zip(STANDARD_FIELDS, row)) for row in cursor.fetchall()]
+
+
+# --- The readings table (step 3e) --------------------------------------------------------------------------------
+
+PAGE_SIZE = 400        # rows per page: a year of daily values fits on one (plan section 2)
+CHART_MIN_READINGS = 3  # fewer readings in the period: a sentence instead of a chart (Kayden, Nov 25)
+NUMBER_WORDS = {1: 'one', 2: 'two'}
+
+
+def qualifier_meanings():
+    """{flag code: meaning} from core_qualifier (reference data, readable by everyone)."""
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT code, meaning FROM core_qualifier')
+        return dict(cursor.fetchall())
+
+
+def _page_url(params, page):
+    query = params.copy()
+    if page == 1:
+        query.pop('page', None)
+    else:
+        query['page'] = page
+    return f'?{query.urlencode()}' if query else '?'
+
+
+def pager(params, total, page_size=None):
+    """The page of a long table (?page=N; anything else is page 1) and the design system's Pager: first and last
+    page, the current one and its neighbours, gaps between. Returns {page, first, last, total, pages, previous,
+    next}; pages and the links are empty when everything fits on one page."""
+    page_size = page_size or PAGE_SIZE
+    count = max(1, -(-total // page_size))
+    try:
+        page = min(max(int(params.get('page', 1)), 1), count)
+    except ValueError:
+        page = 1
+    shown = sorted({1, count, page - 1, page, page + 1} & set(range(1, count + 1)))
+    pages, previous = [], 0
+    for number in shown:
+        if number - previous > 1:
+            pages.append({'gap': True})
+        pages.append({'number': number, 'url': _page_url(params, number), 'current': number == page})
+        previous = number
+    return {
+        'page': page, 'first': (page - 1) * page_size, 'last': min(page * page_size, total), 'total': total,
+        'pages': pages if count > 1 else [],
+        'previous': _page_url(params, page - 1) if page > 1 else None,
+        'next': _page_url(params, page + 1) if page < count else None,
+    }
+
+
+def readings_table(site, selection, params):
+    """Everything the readings panel shows for the chosen measure and period: the rows of the current page, newest
+    first, with their wording (web.display.reading_display); the pager; 'few' (1 or 2 readings: a sentence instead
+    of a chart, with their dates); and the links of the empty state."""
+    measure = {**selection['measure'], 'unclassified': site.water_class_id is None}
+    readings = site_readings(site, measure, selection['start'], selection['end'])
+    meanings = qualifier_meanings() if readings else {}
+    newest_first = readings[::-1]
+    pages = pager(params, len(readings))
+    rows = [reading_display(r, measure, selection['daily'], meanings)
+            for r in newest_first[pages['first']:pages['last']]]
+    count = len(readings)
+    empty_links = []
+    if not readings:
+        if selection['period'] != 'all':
+            query = params.copy()
+            query['period'] = 'all'
+            query.pop('page', None)
+            empty_links.append({'url': f'?{query.urlencode()}', 'text': f'Show 2016–{selection["end"].year}'})
+        empty_links.append({'url': '?', 'text': 'Back to the default view'})
+    return {
+        'measure_words': in_sentence(measure['name']),
+        'unit': measure['unit'],
+        'count': count,
+        'count_text': format_number(count),
+        'rows': rows,
+        'pager': pages,
+        'few': ({'words': NUMBER_WORDS[count], 'dates': [r['local_date'] for r in readings]}
+                if 0 < count < CHART_MIN_READINGS else None),
+        'empty_links': empty_links,
+    }
 
 
 def pressures_near(site):

@@ -1,7 +1,7 @@
 """Display helpers (web/display.py). No database."""
 from django.test import SimpleTestCase
 
-from web.display import censored_value, join_words, site_display_name, status_display
+from web.display import censored_value, in_sentence, join_words, reading_display, site_display_name, status_display
 
 
 class JoinWordsTests(SimpleTestCase):
@@ -83,3 +83,45 @@ class UnclassifiedDisplayTests(SimpleTestCase):
                    {'unclassified': False, 'has_standard': False}, {}):
             with self.subTest(**kw):
                 self.assertEqual(self.words(**kw), ('No standard', 'Shown as measured', 'nostd', 'No standard'))
+
+
+class ReadingDisplayTests(SimpleTestCase):
+    """Step 3e: one row of the site page's readings table (web.display.reading_display, in_sentence)."""
+
+    def row(self, **kw):
+        from datetime import date, datetime
+        return {'local_time': datetime(2024, 7, 11, 10, 0), 'local_date': date(2024, 7, 11), 'value': 5.14,
+                'status': 'validated', 'censored': None, 'flags': [], 'verdict': 'exceeds', **kw}
+
+    def show(self, measure=None, daily=False, meanings=None, **kw):
+        return reading_display(self.row(**kw), measure or {'unit': 'mg/L'}, daily, meanings or {})
+
+    def test_measure_names_inside_a_sentence(self):
+        self.assertEqual(in_sentence('Dissolved oxygen'), 'dissolved oxygen')
+        self.assertEqual(in_sentence('Streamflow (discharge)'), 'streamflow (discharge)')
+        self.assertEqual(in_sentence('pH'), 'pH')
+        self.assertEqual(in_sentence('A'), 'A')
+
+    def test_sampled_readings_show_the_time_daily_ones_the_date(self):
+        self.assertEqual(self.show()['when'], '2024-07-11 10:00')
+        self.assertEqual(self.show(daily=True)['when'], '2024-07-11')
+
+    def test_verdicts_and_status_in_words(self):
+        cases = {'exceeds': 'Exceeds standard', 'meets': 'Meets standard', 'not_determinable': 'Can’t compare'}
+        for verdict, words in cases.items():
+            with self.subTest(verdict=verdict):
+                self.assertEqual(self.show(verdict=verdict)['badge_text'], words)
+        self.assertEqual((self.show()['status'], self.show()['status_text']), ('validated', 'Validated'))
+        self.assertEqual(self.show(status='provisional')['status_text'], 'Provisional')
+
+    def test_no_verdict_is_no_standard_or_not_compared_D83(self):
+        self.assertEqual(self.show(verdict=None)['badge_text'], 'No standard')
+        unclassified = {'unit': 'µg/L', 'unclassified': True, 'has_standard': True}
+        self.assertEqual(self.show(unclassified, verdict=None)['badge_text'], 'Not compared')
+        self.assertEqual(self.show({**unclassified, 'has_standard': False}, verdict=None)['badge_text'], 'No standard')
+
+    def test_bounds_keep_their_sign_and_notes_skip_what_the_row_already_says(self):
+        shown = self.show(meanings={'e': 'Estimated value', 'Ice': 'Affected by ice'}, value=1, censored='<',
+                          flags=['<', 'A', 'Ice', 'P', 'Zz', 'e'])
+        self.assertEqual(shown['value'], '< 1')
+        self.assertEqual(shown['notes'], ['Affected by ice', 'Zz', 'Estimated value'])   # unknown code as written

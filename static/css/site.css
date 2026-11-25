@@ -90,6 +90,7 @@ body { margin: 0; }
 /* Measure and period (P-04 mockup): fields side by side, wrapping on phones; the button lines up with the selects. */
 .site-controls { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
 .site-controls .ae-field { min-width: 220px; flex: 0 1 auto; }
+.site-empty { max-width: none; }   /* P04-empty.html: the empty state fills the readings panel */
 .site-town-panel { display: grid; gap: var(--space-3); min-width: 0; }
 .site-stat-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .site-stat-list li { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding-block: var(--space-3); }

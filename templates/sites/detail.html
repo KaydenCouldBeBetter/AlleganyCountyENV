@@ -71,6 +71,72 @@ The chart, the table and the measure and period controls are added in later step
           <button class="ae-btn ae-btn--secondary" type="submit">Show</button>
         </form>
         <p class="ae-small" id="readings-showing">Showing {{ selection.measure.name }} from <span class="ae-tnum">{{ selection.start|date:"Y-m-d" }}</span> to <span class="ae-tnum">{{ selection.end|date:"Y-m-d" }}</span> ({{ selection.period_label|lower }}).</p>
+
+        {% if not table.count %}
+        {# P04-empty.html: say what is missing and offer the way out. #}
+        <div class="ae-empty site-empty">
+          <svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="m7 15 4-4 3 3 5-6"></path></svg>
+          <h3>No {{ table.measure_words }} readings from {{ selection.start|date:"Y-m-d" }} to {{ selection.end|date:"Y-m-d" }}</h3>
+          <p>{% if selection.daily %}This site reported no {{ table.measure_words }} readings in this period.{% else %}Samples at this site are taken a few times a year at most, and none fall in this period.{% endif %} Try a longer period, or another measure.</p>
+          <div class="ae-row">
+            {% for link in table.empty_links %}<a class="ae-btn {% if forloop.first %}ae-btn--secondary{% else %}ae-btn--link{% endif %}" href="{{ link.url }}">{{ link.text }}</a>{% endfor %}
+          </div>
+        </div>
+        {% else %}
+        {% if table.few %}
+        <p class="ae-small">Only {{ table.few.words }} {{ table.measure_words }} reading{{ table.count|pluralize }} in this period ({% for day in table.few.dates %}<span class="ae-tnum">{{ day|date:"Y-m-d" }}</span>{% if not forloop.last %} and {% endif %}{% endfor %}), so there’s no chart; {{ table.count|pluralize:"it’s,they’re" }} listed below.</p>
+        {% endif %}
+
+        <div class="ae-table-wrap">
+          <table class="ae-table">
+            <caption class="ae-visually-hidden">{{ selection.measure.name }} readings, newest first</caption>
+            <thead>
+              <tr>
+                <th scope="col">{% if selection.daily %}Date{% else %}Date and time{% endif %}</th>
+                <th scope="col" class="ae-num">Value</th>
+                <th scope="col">Status</th>
+                <th scope="col">Compared with the standard</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in table.rows %}
+              <tr>
+                <td class="ae-tnum ae-small">{{ row.when }}</td>
+                <td class="ae-num">{{ row.value }} <span class="ae-unit">{{ table.unit }}</span></td>
+                <td>
+                  <span class="ae-badge ae-badge--{{ row.status }}">
+                    {% if row.status_icon == 'check' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
+                    {% else %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>{% endif %}{{ row.status_text }}</span>
+                </td>
+                <td>
+                  <span class="ae-badge ae-badge--{{ row.badge }}">
+                    {% if row.icon == 'alert' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    {% elif row.icon == 'check' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
+                    {% else %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>{% endif %}{{ row.badge_text }}</span>
+                </td>
+                <td class="ae-small">{{ row.notes|join:"; " }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% if table.pager.pages %}
+        <nav class="ae-pager" aria-label="Pages of readings">
+          {% if table.pager.previous %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ table.pager.previous }}"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg> Newer</a>{% endif %}
+          <ul>
+            {% for p in table.pager.pages %}
+            <li>{% if p.gap %}<span class="ae-page is-gap">…</span>{% else %}<a class="ae-page" href="{{ p.url }}"{% if p.current %} aria-current="page"{% endif %}>{{ p.number }}</a>{% endif %}</li>
+            {% endfor %}
+          </ul>
+          {% if table.pager.next %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ table.pager.next }}">Older <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>{% endif %}
+          <span class="ae-pager-count">Showing {{ table.pager.first|add:1 }}–{{ table.pager.last }} of {{ table.count_text }} readings</span>
+        </nav>
+        {% endif %}
+        {% endif %}
+
+        <p class="ae-caption">Source: {{ site.data_source.name }}{% if header.retrieved %}, retrieved {{ header.retrieved|date:"Y-m-d" }}{% endif %}. Showing validated readings only.</p>
       </section>
       {% endif %}
     </div>

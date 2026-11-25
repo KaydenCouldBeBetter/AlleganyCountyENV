@@ -90,6 +90,43 @@ def censored_value(value, censored):
     return f'{censored}\u00a0{shown}' if censored in ('<', '>') else shown
 
 
+def in_sentence(name):
+    """A measure's name inside a sentence: 'Dissolved oxygen' -> 'dissolved oxygen', but 'pH' stays 'pH' (only a
+    capital followed by a lowercase letter is lowered)."""
+    return name[0].lower() + name[1:] if len(name) > 1 and name[0].isupper() and name[1].islower() else name
+
+
+# Reading status badges (design-system StatusBadge): (modifier, words, icon).
+STATUS_BADGES = {
+    'validated': ('validated', 'Validated', 'check'),
+    'provisional': ('provisional', 'Provisional', 'clock'),
+}
+# Flags shown elsewhere on a row, so not repeated under Notes: the sign of a bound is in the value (D76), and USGS's
+# own approval (A/P, D56) is what the Status column says.
+FLAGS_SHOWN_ELSEWHERE = {'<', '>', 'A', 'P'}
+
+
+def reading_display(row, measure, daily, meanings):
+    """Wording for one web.sites.site_readings row in the readings table: {when, value, status badge, verdict badge,
+    notes}. `measure` is the site_measures row (unit, has_standard, unclassified); `meanings` maps flag codes to
+    words (core_qualifier); an unknown code is shown as written."""
+    if row['verdict']:
+        condition = row['verdict']
+    elif measure.get('unclassified') and measure.get('has_standard'):
+        condition = 'not_classified'                                     # D83
+    else:
+        condition = 'no_standard'
+    badge, badge_text, icon = CONDITION_BADGES[condition]
+    status, status_text, status_icon = STATUS_BADGES.get(row['status'], STATUS_BADGES['provisional'])
+    return {
+        'when': row['local_date'].isoformat() if daily else row['local_time'].strftime('%Y-%m-%d %H:%M'),
+        'value': censored_value(row['value'], row['censored']),
+        'badge': badge, 'badge_text': badge_text, 'icon': icon,
+        'status': status, 'status_text': status_text, 'status_icon': status_icon,
+        'notes': [meanings.get(code, code) for code in row['flags'] if code not in FLAGS_SHOWN_ELSEWHERE],
+    }
+
+
 def status_display(row):
     """Wording for one web.queries.town_status row: {value, compared, compared_caption, badge, badge_text, icon}."""
     unit, condition = row['unit'], row['condition']

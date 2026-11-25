@@ -9,7 +9,7 @@ from datetime import date, timedelta
 from django.db import connections
 from django.test import SimpleTestCase
 
-from web.sites import coordinates, default_measure, is_daily, site_code, years_before
+from web.sites import coordinates, default_measure, is_daily, pager, site_code, years_before
 
 from .base import DB, PageTestCase
 
@@ -58,6 +58,24 @@ class SiteHelperTests(SimpleTestCase):
         self.assertIs(default_measure([a, b, c], {}), c)                                       # most readings, by name
         self.assertIs(default_measure([a, b, c], {'a': date(2024, 7, 1)}), a)                  # an exceedance wins
         self.assertIs(default_measure([a, b, c], {'a': date(2020, 1, 1), 'b': date(2024, 1, 1)}), b)   # most recent
+
+    def test_pager(self):
+        from django.http import QueryDict
+
+        def pages(total, query='', size=10):
+            p = pager(QueryDict(query), total, size)
+            return [('…' if x.get('gap') else x['number']) for x in p['pages']], p
+        for total in (0, 1, 10):                                   # everything fits: no pager
+            self.assertEqual(pages(total)[0], [])
+        numbers, p = pages(100, 'period=all&page=5')
+        self.assertEqual(numbers, [1, '…', 4, 5, 6, '…', 10])
+        self.assertEqual((p['first'], p['last'], p['total']), (40, 50, 100))
+        self.assertEqual(p['pages'][0]['url'], '?period=all')    # page 1 has no ?page=, other choices are kept
+        self.assertEqual((p['previous'], p['next']), ('?period=all&page=4', '?period=all&page=6'))
+        self.assertEqual(pages(25, 'page=x')[1]['page'], 1)        # unreadable: the first page
+        self.assertEqual(pages(25, 'page=99')[1]['page'], 3)       # past the end: the last page
+        _, last = pages(25, 'page=3')
+        self.assertEqual((last['first'], last['last'], last['next']), (20, 25, None))
 
 
 class SitePageTests(PageTestCase):
@@ -268,6 +286,66 @@ class SitePageTests(PageTestCase):
         for site in (self.empty_well, self.unchecked_well):
             with self.subTest(site=site):
                 self.assertNotIn('Readings over time', self.page(site))
+
+    # --- the readings table (step 3e) ---
+
+    def readings(self, page):
+        """The readings panel as a reader sees it, from 'Readings over time' to its source caption."""
+        shown = text(page)
+        return shown.split('Readings over time', 1)[1].split('Showing validated readings only.')[0]
+
+    def test_two_readings_get_a_sentence_and_the_table_newest_first(self):
+        cur = connections[DB].cursor()
+        cur.execute("SELECT (now() - interval '700 days') AT TIME ZONE 'America/New_York', "
+                    "(now() - interval '500 days') AT TIME ZONE 'America/New_York'")
+        older, newer = cur.fetchone()
+        shown = self.readings(self.page(self.sampled))
+        self.assertIn(f'Only two dissolved oxygen readings in this period ( {older:%Y-%m-%d} and {newer:%Y-%m-%d} ), '
+                      'so there’s no chart; they’re listed below.', shown)
+        self.assertIn('Date and time Value Status Compared with the standard Notes '
+                      f'{newer:%Y-%m-%d %H:%M} < 8 mg/L Validated Can’t compare '
+                      f'{older:%Y-%m-%d %H:%M} 5 mg/L Validated Exceeds standard', shown)
+
+    def test_a_daily_series_has_dates_no_sentence_and_one_page(self):
+        shown = self.readings(self.page(self.daily_well))
+        self.assertIn('Date Value Status Compared with the standard Notes', shown)
+        self.assertEqual(shown.count('Validated No standard'), 40)
+        self.assertNotIn('Only', shown)
+        self.assertNotIn('ae-pager', self.page(self.daily_well))
+
+    def test_an_empty_period_says_so_and_offers_the_way_out(self):
+        page = self.get(f'/sites/{self.sampled}/?period=12m').content.decode()
+        self.assertIn('No dissolved oxygen readings from', self.readings(page))
+        self.assertIn('Samples at this site are taken a few times a year at most, and none fall in this period.',
+                      self.readings(page))
+        self.assertIn('href="?period=all">Show 2016–', page)
+        self.assertIn('href="?">Back to the default view</a>', page)
+        self.assertNotIn('<table class="ae-table">', page)
+
+    def test_long_tables_are_paged_newest_first(self):
+        from unittest import mock
+        with mock.patch('web.sites.PAGE_SIZE', 15):
+            first = self.get(f'/sites/{self.daily_well}/').content.decode()
+            last = self.get(f'/sites/{self.daily_well}/?page=3').content.decode()
+        self.assertIn('Showing 1–15 of 40 readings', text(first))
+        self.assertIn('Showing 31–40 of 40 readings', text(last))
+        self.assertEqual(self.readings(first).count('Validated No standard'), 15)
+        self.assertEqual(self.readings(last).count('Validated No standard'), 10)
+        self.assertIn('<a class="ae-page" href="?page=2">2</a>', first)
+        self.assertIn('aria-current="page">3</a>', last)
+        today = self.today()   # the daily well's readings are 1 to 40 days old: page 1 starts with yesterday
+        self.assertTrue(self.readings(first).split('Notes ', 1)[1].startswith(f'{today - timedelta(days=1):%Y-%m-%d}'))
+
+    def test_public_tables_never_hold_provisional_or_rejected_readings(self):
+        for path in (f'/sites/{self.alfred_site}/', f'/sites/{self.alfred_site}/?provisional=1'):
+            with self.subTest(path=path):
+                shown = self.readings(self.get(path).content.decode())
+                self.assertEqual(shown.count('5 mg/L'), 1)
+                self.assertNotIn('Provisional', shown)
+
+    def test_the_source_caption_says_validated_only(self):
+        self.assertIn(f'Source: Test source, retrieved {self.retrieved:%Y-%m-%d}. Showing validated readings only.',
+                      text(self.page()))
 
     def test_unknown_sites_and_pressure_sites_are_not_found(self):
         self.assertEqual(self.get('/sites/999999999/').status_code, 404)

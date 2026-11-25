@@ -71,7 +71,8 @@ This completes the public browsing path of UC-1: home → town → site chart. A
   - **Gage (P-05):** a p10–p90 band for the time of year from `flow_baseline` (validated data only, the same for everyone; D51), drawn as two datasets with the fill between. Above the chart, "Latest daily flow" with its class ("Normal for late October", D33-style) and "No regulatory standard applies to stream flow".
   - **Groundwater level and stage:** no standard and no band yet. The chart says "No standard applies; shown as measured".
 - **Table** (Chart/Table toggle; the table is always in the page, A2):
-  - columns: date, value (with `<` or `>`), status badge (validated or provisional, with icon and word), and the verdict against the standard ("Meets", "Exceeds", "Can't compare", or "No standard");
+  - columns: date, value (with `<` or `>`), status badge (validated or provisional, with icon and word), and the verdict against the standard ("Meets", "Exceeds", "Can't compare", "No standard", or "Not compared", D83);
+  - **built Nov 25 (step 3e):** newest first; date and time for sampled readings, date only for daily series; a Notes column gives each flag in words from `core_qualifier` ("Estimated value", "Affected by ice"), leaving out `<`/`>` (in the value) and USGS `A`/`P` (the Status column says it); pages of 400 with "Newer"/"Older" (the design system's Pager, `?page=`); caption "Source: …, retrieved …. Showing validated readings only.";
   - for a gage, the class ("Lower than usual"…) instead of the verdict.
 - **About this site:** site id; type; town; water class; location (4 decimals); measures; "N readings since 2016"; and "Live" when the series still reports (D62).
 - **Pressures within 2 km:** counts per pressure type from `pressures_near(site, 2, NULL)`, with "See them on the map" linking to the home map focused on the town. Spills known only to their town are not counted (D67); a note says so when the town has any.
