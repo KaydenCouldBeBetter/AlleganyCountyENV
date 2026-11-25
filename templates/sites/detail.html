@@ -84,8 +84,26 @@ The chart, the table and the measure and period controls are added in later step
               <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
             </div>
           </div>
+          {% if may_toggle %}
+          {# D46: Analysts and above only; off on every visit; only ?provisional=1 keeps it. A real checkbox, so it #}
+          {# works without JavaScript; it looks like the design system's switch, and On/Off follows :checked.   #}
+          <label class="ae-toggle site-provisional">
+            <input type="checkbox" role="switch" name="provisional" value="1"{% if provisional %} checked{% endif %}>
+            <span class="ae-toggle-track" aria-hidden="true"></span>
+            Include provisional data
+            <span class="ae-toggle-state site-state-on" aria-hidden="true">On</span><span class="ae-toggle-state site-state-off" aria-hidden="true">Off</span>
+          </label>
+          {% endif %}
           <button class="ae-btn ae-btn--secondary" type="submit">Show</button>
         </form>
+        {% if provisional and table.provisional_count %}
+        <div class="ae-banner ae-banner--warning" role="status">
+          <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+          <div><strong>Includes {{ table.provisional_count }} provisional reading{{ table.provisional_count|pluralize }}.</strong> {{ table.provisional_count|pluralize:"It hasn’t,They haven’t" }} been checked by a data steward yet; {{ table.provisional_count|pluralize:"it’s,they’re" }} shown as hollow points and may change.</div>
+        </div>
+        {% elif provisional and table.count %}
+        <p class="ae-small ae-muted">No provisional readings of this measure in this period.</p>
+        {% endif %}
         <p class="ae-small" id="readings-showing">Showing {{ selection.measure.name }} from <span class="ae-tnum">{{ selection.start|date:"Y-m-d" }}</span> to <span class="ae-tnum">{{ selection.end|date:"Y-m-d" }}</span> ({{ selection.period_label|lower }}).</p>
 
         {% if not table.count %}
@@ -185,7 +203,7 @@ The chart, the table and the measure and period controls are added in later step
         {% if table.gage %}
         <p class="ae-small">No regulatory standard applies to stream flow; it’s compared with this gage’s own history for the time of year. <a href="{% url 'web:methods' %}#typical-ranges">How typical ranges work</a></p>
         {% endif %}
-        <p class="ae-caption">Source: {{ site.data_source.name }}{% if header.retrieved %}, retrieved {{ header.retrieved|date:"Y-m-d" }}{% endif %}. Showing validated readings only.</p>
+        <p class="ae-caption">Source: {{ site.data_source.name }}{% if header.retrieved %}, retrieved {{ header.retrieved|date:"Y-m-d" }}{% endif %}. {% if provisional %}Showing validated and provisional readings.{% else %}Showing validated readings only.{% endif %}</p>
       </section>
       {% endif %}
     </div>

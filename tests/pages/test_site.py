@@ -183,6 +183,11 @@ class SitePageTests(PageTestCase):
         cur.execute("INSERT INTO core_observationqualifier (observation_id, qualifier_id) "
                     "SELECT o.id, q.id FROM core_observation o, core_qualifier q "
                     "WHERE o.site_id = %s AND o.value = 8 AND q.code = '<'", [cls.charted])
+        # Step 6: a provisional 9 mg/L, 50 days ago. Public never sees it; an Analyst only with ?provisional=1.
+        cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, "
+                    "entered_by_id, status, reject_reason) "
+                    "VALUES (%s, %s, now() - interval '50 days', 9, %s, %s, 'provisional', '')",
+                    [cls.charted, cls.param, cls.source, cls.kayden])
         cls.flow_gage = place('Flow gage', 'stream_gage', -107.99, 42.24)
         cur.execute("SELECT id FROM core_parameter WHERE code = 'streamflow'")
         streamflow = cur.fetchone()[0]
@@ -479,6 +484,63 @@ class SitePageTests(PageTestCase):
         data = self.chart(self.get(f'/sites/{self.sampled}/?measure=WT').content.decode())
         self.assertEqual(data['standards'], [{'label': 'Standard: at most 20 mg/L (Newer)', 'limit': 20.0,
                                               'from': day_number(self.days_ago(700)), 'to': data['max']}])
+
+    # --- "Include provisional data" (step 6; D46, D52) ---
+
+    def toggle(self, page):
+        """The provisional switch's <input>, or None when the page has no switch."""
+        found = re.search(r'<input type="checkbox" role="switch" name="provisional" value="1"( checked)?>', page)
+        return None if not found else ('on' if found.group(1) else 'off')
+
+    def test_public_never_gets_the_switch_or_provisional_readings(self):
+        for path in (f'/sites/{self.charted}/', f'/sites/{self.charted}/?provisional=1'):
+            with self.subTest(path=path):
+                page = self.get(path).content.decode()
+                self.assertIsNone(self.toggle(page))
+                self.assertEqual(len(self.chart(page)['points']), 3)
+                self.assertNotIn('Provisional', self.readings(page))
+                self.assertIn('Showing validated readings only.', text(page))
+
+    def test_analysts_and_above_get_the_switch_off_on_every_visit(self):
+        for who in ('jordan', 'sam', 'kayden'):
+            with self.subTest(who=who):
+                page = self.get(f'/sites/{self.charted}/', who).content.decode()
+                self.assertEqual(self.toggle(page), 'off')
+                self.assertEqual(len(self.chart(page)['points']), 3)       # off means validated only, as Public
+                self.assertNotIn('Includes', self.readings(page))
+
+    def test_switched_on_the_page_includes_provisional_readings(self):
+        page = self.get(f'/sites/{self.charted}/?provisional=1', 'jordan').content.decode()
+        self.assertEqual(self.toggle(page), 'on')
+        data = self.chart(page)
+        self.assertEqual([p[1:] for p in data['points']][-1], [9.0, '', 0, 1])   # newest; hollow in the chart
+        shown = self.readings(page)
+        self.assertIn('Includes 1 provisional reading. It hasn’t been checked by a data steward yet; '
+                      'it’s shown as hollow points and may change.', shown)
+        self.assertIn(f'{self.days_ago(50):%Y-%m-%d}', shown.split('Notes', 1)[1][:40])  # first row, newest first
+        self.assertIn('9 mg/L Provisional Meets standard', shown)
+        self.assertIn('Provisional (not yet checked)', page)                        # legend entry
+        self.assertIn('Showing validated and provisional readings.', text(page))
+
+    def test_the_whole_page_agrees_when_switched_on(self):
+        """Latest results use the same setting: switched on, the provisional 9 (50 days ago) is the newest
+        dissolved-oxygen reading; off, it is the validated 7 (100 days ago), for Public and the Analyst alike."""
+        self.assertIn('Dissolved oxygen 7 mg/L', self.latest(self.charted))
+        self.assertIn('Dissolved oxygen 7 mg/L', self.latest(self.charted, 'jordan'))
+        page = self.get(f'/sites/{self.charted}/?provisional=1', 'jordan').content.decode()
+        on = text(page).split('Latest results', 1)[1].split('What does “exceeds” mean here?')[0]
+        self.assertIn('Dissolved oxygen 9 mg/L', on)
+
+    def test_the_setting_is_never_saved(self):
+        self.get(f'/sites/{self.charted}/?provisional=1', 'jordan')
+        page = self.get(f'/sites/{self.charted}/', 'jordan').content.decode()
+        self.assertEqual(self.toggle(page), 'off')
+        self.assertEqual(len(self.chart(page)['points']), 3)
+
+    def test_an_inactive_user_counts_as_public(self):
+        page = self.get(f'/sites/{self.charted}/?provisional=1', 'pat').content.decode()   # inactive Admin
+        self.assertIsNone(self.toggle(page))
+        self.assertEqual(len(self.chart(page)['points']), 3)
 
     def test_unknown_sites_and_pressure_sites_are_not_found(self):
         self.assertEqual(self.get('/sites/999999999/').status_code, 404)

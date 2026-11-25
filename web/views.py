@@ -3,9 +3,11 @@ so row-level security decides what each visitor sees (Public: validated readings
 from collections import Counter
 
 from django.conf import settings
+from django.db import connection
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 
+from core.context_processors import ROLE_ORDER
 from core.models import Locality, Site
 
 from .display import MAP_LAYERS, format_number, join_words, status_display
@@ -191,6 +193,25 @@ def town_detail(request, fips):
     })
 
 
+def _may_include_provisional(user):
+    """Analysts, Stewards and Admins may ask for provisional readings (US-10, D46); Public may not. An inactive user
+    counts as Public, as app_role() does. Convenience only: RLS still hides provisional rows from Public (D14)."""
+    return (user.is_authenticated and user.is_active
+            and user.groups.filter(name__in=ROLE_ORDER).exists())
+
+
+def include_provisional(request):
+    """D46/D52: provisional readings are used only when the URL says ?provisional=1 and the user may ask for them.
+    Never saved: the next visit without the parameter is off. Sets the transaction-local app.include_provisional,
+    which analysis.usable_observation reads, so every query on the page agrees. Always set, 'on' or empty, like
+    app.user_id in the identity middleware: never rely on it being unset. Returns (may_ask, on)."""
+    may_ask = _may_include_provisional(request.user)
+    on = may_ask and request.GET.get('provisional') == '1'
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT set_config('app.include_provisional', %s, true)", ['on' if on else ''])
+    return may_ask, on
+
+
 def site_detail(request, pk):
     """P-04 / P-05 Site detail for a monitoring site: water-quality site, stream gage or groundwater well.
 
@@ -200,6 +221,8 @@ def site_detail(request, pk):
     site = get_object_or_404(Site.objects.select_related('site_type', 'locality', 'water_class', 'data_source'), pk=pk)
     if site.site_type.kind != 'monitoring':
         raise Http404('No page for pressure sites yet.')
+    # Before any reading is queried, so Latest results, counts, table and chart all agree (D46/D52).
+    may_toggle, provisional = include_provisional(request)
     # "Latest results" (Kayden, Nov 25): the town page's status rows, for this site only.
     latest = _status_rows(town_status(site.locality_id, site.pk))
     header = site_header(site)
@@ -213,6 +236,8 @@ def site_detail(request, pk):
         'near': pressures_near(site),
         'latest_rows': latest,
         'flow': latest_flow(latest),                                       # P-05 "Latest daily flow"
+        'may_toggle': may_toggle,                                          # "Include provisional data" (D46)
+        'provisional': provisional,
         'any_live': any(r['live'] for r in latest),
         'any_newer': any(r['newer_hidden'] for r in latest),
     })

@@ -61,6 +61,9 @@ This completes the public browsing path of UC-1: home → town → site chart. A
   - **Measure:** the site's measures, by name with unit. The default is the measure with the most recent exceedance, else the one with the most readings.
   - **Period:** "Last 12 months", "Last 5 years", or "Since 2016".
   - **Include provisional data:** shown only to signed-in Analysts and above; off on every visit; only `?provisional=1` keeps it (D46).
+    - **Built Nov 25 (step 6):** `web.views.include_provisional` runs before any reading is queried, so Latest results, the measure list, counts, the default measure, table and chart all agree. It **always** sets `app.include_provisional` (`'on'` or empty), like the middleware's `app.user_id`: setting it only when on let a test's second request inherit the first one's value (both share one test transaction), and never relying on "unset" removes that dependence. Who may ask: an active user in the Analyst, Steward or Admin group (`core.context_processors.ROLE_ORDER`); an inactive user counts as Public, as `app_role()` does.
+    - The switch is a real checkbox (`role="switch"`) in the GET form wearing the design system's `.ae-toggle` look, so it works without JavaScript; `:checked` drives the track and On/Off (rendered with the site CSS in headless Chrome: off, on, on with focus ring). Switched on: the P04-analyst warning banner ("Includes N provisional readings…"), hollow points with a legend entry, and the caption "Showing validated and provisional readings."
+    - Reachable only in tests until accounts exist (G-02/G-03).
 - **Chart** (Chart.js, progressive enhancement over the table):
   - **Only with 3 or more readings** of the measure in the period (Kayden, Nov 25). With 1 or 2, a sentence takes its place ("Only one dissolved-oxygen reading here (2024-07-11).") and the table below still lists them.
   - **Readings:** points (water quality: a few samples a year) or a line (daily series).

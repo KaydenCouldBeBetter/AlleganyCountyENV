@@ -90,6 +90,14 @@ body { margin: 0; }
 /* Measure and period (P-04 mockup): fields side by side, wrapping on phones; the button lines up with the selects. */
 .site-controls { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
 .site-controls .ae-field { min-width: 220px; flex: 0 1 auto; }
+/* "Include provisional data": the design system's switch (.ae-toggle, keyed on [aria-checked]) worn by a real
+   checkbox, so it submits with the form and works without JavaScript; :checked drives the look and On/Off. */
+.site-provisional { position: relative; align-self: center; }
+.site-provisional input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.site-provisional input:checked + .ae-toggle-track { background: var(--accent); border-color: var(--accent); }
+.site-provisional input:checked + .ae-toggle-track::after { left: 18px; background: var(--on-accent); }
+.site-provisional input:focus-visible + .ae-toggle-track { box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--focus); }
+.site-provisional input:checked ~ .site-state-off, .site-provisional input:not(:checked) ~ .site-state-on { display: none; }
 .site-empty { max-width: none; }   /* P04-empty.html: the empty state fills the readings panel */
 /* P-05 "Latest daily flow": value, then class and range; the key is a caption line below (the main column is
    narrower than the mockup's, where the key sat on the right). Stacks on phones. */

@@ -334,6 +334,7 @@ def readings_table(site, selection, params):
         'unit': measure['unit'],
         'count': count,
         'count_text': format_number(count),
+        'provisional_count': sum(1 for r in readings if r['status'] == 'provisional'),   # only with the toggle on
         'gage': bool(classes),
         'rows': rows,
         'pager': pages,
