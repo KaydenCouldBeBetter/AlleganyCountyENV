@@ -97,10 +97,11 @@ This completes the public browsing path of UC-1: home → town → site chart. A
 - **`site_header(site)`:** type, town, class and citation, source, retrieval date, Live.
 - **Latest results:** `web.queries.town_status(site.locality_id, site.pk)` plus `web.display.status_display`, unchanged (it already filters by site for P-03's no-site state). Its markup moves from `towns/detail.html` into a shared include used by both pages.
 - **`site_measures(site)`:** the parameters this site has usable readings for, with unit and count, read under the caller's RLS so Public counts validated only.
-- **`site_series(site, parameter, start, end, provisional)`:** readings joined with `analysis.censored_observation`.
-  - Rows: date, value, status, censored, and the verdict from `obs_vs_standard` for value standards. The daily-mean verdict is used when it is the only one.
+- **`site_readings(site, measure, start, end)`** (built Nov 25 as `site_series` was planned): readings from `analysis.usable_observation` joined with `analysis.censored_observation` and the reading's flags.
+  - Rows: local time and date, value, status, censored, flags, and a verdict. **Changed while building:** the verdict uses the same rule as `town_latest_status` (0023): every per-reading standard *and* the daily-mean standard for the reading's day; a certain exceedance wins, then "can't compare", else "meets". The planned "daily-mean verdict only when it is the only one" would let one reading say "Exceeds" in Latest results and "Meets" in the table (e.g. DO 5.5 mg/L in C(T): meets the per-reading 5.0, below the daily 6.0). Annual means are left out.
+  - Verdicts and flags are gathered once for the period and joined, not per reading: the Wellsville gage's 3,926 days take about 30 ms on Fedora (Nov 25).
   - The provisional setting is applied the way the analysis layer expects (`set_config('app.include_provisional', …)`, D52), and only for Analysts and above. RLS still decides: Public never gets provisional or rejected readings, whatever the URL says.
-- **`site_standards(site, parameter, start, end)`:** the standards in force for the site's class within the period (min/max, statistic, citation, effective dates), for the chart lines and the legend.
+- **`site_standards(site, measure, start, end)`** (built Nov 25): the standards in force for the site's class within the period (min/max, statistic, citation, effective dates), for the chart lines and the legend; an all-classes standard only where the class has none with the same comparator and averaging period (D49).
 - **Gage:** `flow_condition` rows for the period, plus `flow_baseline` for the band (one query per page).
 - **Pressure site:** detail row, `nearest_monitoring_sites`, `pressures_near` counts.
 - **Chart payload:** built in Python and embedded with Django's `json_script` (no extra endpoint, no escaping risk). The payload is limited to what the table shows.

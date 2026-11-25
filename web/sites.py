@@ -28,17 +28,17 @@ def coordinates(point):
 
 
 def site_measures(site):
-    """The measures this site has usable readings for, by name: [{code, name, unit, count, first, last}]."""
+    """The measures this site has usable readings for, by name: [{id, code, name, unit, count, first, last}]."""
     with connection.cursor() as cursor:
         cursor.execute("""
-            SELECT p.code, p.name, un.symbol, count(*), min(u.local_date), max(u.local_date)
+            SELECT p.id, p.code, p.name, un.symbol, count(*), min(u.local_date), max(u.local_date)
             FROM analysis.usable_observation u
             JOIN core_parameter p ON p.id = u.parameter_id
             JOIN core_unit un ON un.id = p.canonical_unit_id
             WHERE u.site_id = %s
-            GROUP BY p.code, p.name, un.symbol
+            GROUP BY p.id, p.code, p.name, un.symbol
             ORDER BY p.name""", [site.pk])
-        return [dict(zip(('code', 'name', 'unit', 'count', 'first', 'last'), row)) for row in cursor.fetchall()]
+        return [dict(zip(('id', 'code', 'name', 'unit', 'count', 'first', 'last'), row)) for row in cursor.fetchall()]
 
 
 def site_header(site):
@@ -132,6 +132,88 @@ def site_selection(site, measures, params, today=None):
         'measure': measure, 'period': period, 'period_label': labels[period], 'daily': daily,
         'start': start, 'end': end,
     }
+
+
+# --- Readings and standards for one measure and period (step 3d) ------------------------------------------------
+
+# Every usable reading in the period, with the verdict town_latest_status would give it (0023): judged against each
+# per-reading standard and the daily-mean standard for its local day; a certain exceedance wins, then "can't
+# compare", else "meets"; no standard at all gives NULL. Verdicts and flags are gathered once for the period and
+# joined, not looked up per reading, so a 10-year daily series stays one pass. Annual means are left out: a year in
+# progress would mislead (docs/analysis.md section 5).
+READINGS_SQL = """
+WITH r AS (
+    SELECT u.observation_id, u.observed_at, u.local_date, u.value, u.status
+    FROM analysis.usable_observation u
+    WHERE u.site_id = %(site)s AND u.parameter_id = %(parameter)s AND u.local_date BETWEEN %(start)s AND %(end)s
+), v AS (
+    SELECT o.compare_statistic, o.observation_id, o.period_end, o.exceeds, o.verdict
+    FROM analysis.obs_vs_standard o
+    WHERE o.site_id = %(site)s AND o.parameter_id = %(parameter)s AND o.compare_statistic IN ('value', 'daily_mean')
+      AND o.period_end BETWEEN %(start)s AND %(end)s
+), judged AS (
+    SELECT r.observation_id, count(v.compare_statistic) AS n_standards, bool_or(v.exceeds) AS exceeds,
+           bool_or(v.verdict = 'not_determinable') AS undecided
+    FROM r JOIN v ON (v.compare_statistic = 'value' AND v.observation_id = r.observation_id)
+                  OR (v.compare_statistic = 'daily_mean' AND v.period_end = r.local_date)
+    GROUP BY r.observation_id
+), flags AS (
+    SELECT oq.observation_id, array_agg(q.code ORDER BY q.code) AS codes
+    FROM public.core_observationqualifier oq JOIN public.core_qualifier q ON q.id = oq.qualifier_id
+    WHERE oq.observation_id IN (SELECT observation_id FROM r)
+    GROUP BY oq.observation_id
+)
+SELECT r.observation_id, (r.observed_at AT TIME ZONE 'America/New_York') AS local_time, r.local_date, r.value,
+       r.status, c.censored, coalesce(f.codes, '{}'),
+       CASE WHEN j.n_standards > 0 THEN CASE WHEN j.exceeds THEN 'exceeds'
+                                             WHEN j.undecided THEN 'not_determinable'
+                                             ELSE 'meets' END END
+FROM r
+LEFT JOIN judged j ON j.observation_id = r.observation_id
+LEFT JOIN analysis.censored_observation c ON c.observation_id = r.observation_id
+LEFT JOIN flags f ON f.observation_id = r.observation_id
+ORDER BY r.observed_at, r.observation_id
+"""
+READING_FIELDS = ('observation_id', 'local_time', 'local_date', 'value', 'status', 'censored', 'flags', 'verdict')
+
+
+def site_readings(site, measure, start, end):
+    """Readings of `measure` (a site_measures row) from `start` to `end` (local dates, inclusive), oldest first, as
+    the caller may use them (analysis.usable_observation: validated, plus provisional only when an Analyst turned the
+    toggle on, D46/D52; RLS still decides). verdict is exceeds, meets, not_determinable, or None (no standard)."""
+    with connection.cursor() as cursor:
+        cursor.execute(READINGS_SQL, {'site': site.pk, 'parameter': measure['id'], 'start': start, 'end': end})
+        return [dict(zip(READING_FIELDS, row)) for row in cursor.fetchall()]
+
+
+# The standards that applied at this site during the period, for the chart's lines and legend: same parameter, per
+# reading or daily mean, in force on some day of the period, for the site's class, or for all classes unless a
+# class-specific one has the same comparator and averaging period (D49). A site without a class gets only the
+# all-classes standards (none are seeded: D74).
+STANDARDS_SQL = """
+SELECT st.comparator, st.limit_value, st.compare_statistic, st.averaging_period, st.citation,
+       st.effective_from, st.effective_to
+FROM public.core_standard st
+WHERE st.parameter_id = %(parameter)s AND st.compare_statistic IN ('value', 'daily_mean')
+  AND st.effective_from <= %(end)s AND coalesce(st.effective_to, 'infinity'::date) >= %(start)s
+  AND (st.water_class_id = %(class)s
+       OR (st.water_class_id IS NULL AND NOT EXISTS (
+           SELECT 1 FROM public.core_standard x
+           WHERE x.parameter_id = st.parameter_id AND x.comparator = st.comparator
+             AND x.averaging_period = st.averaging_period AND x.water_class_id = %(class)s)))
+ORDER BY st.comparator DESC, st.compare_statistic DESC, st.effective_from
+"""
+STANDARD_FIELDS = ('comparator', 'limit_value', 'compare_statistic', 'averaging_period', 'citation',
+                   'effective_from', 'effective_to')
+
+
+def site_standards(site, measure, start, end):
+    """Standards for `measure` at this site in force on any day from `start` to `end`: min before max, per reading
+    before daily mean, oldest first."""
+    with connection.cursor() as cursor:
+        cursor.execute(STANDARDS_SQL, {'parameter': measure['id'], 'class': site.water_class_id,
+                                       'start': start, 'end': end})
+        return [dict(zip(STANDARD_FIELDS, row)) for row in cursor.fetchall()]
 
 
 def pressures_near(site):

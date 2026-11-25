@@ -116,6 +116,23 @@ class SitePageTests(PageTestCase):
                     [c_t, '6 NYCRR 821.6 Table I, item 5', cls.sampled])
         readings(cls.sampled, cls.param, 5, [700])
         readings(cls.sampled, cls.temp, 12, [900, 800, 600])
+        # A non-detect, "< 8", 500 days ago: against the minimum of 6 it can't be compared (D76).
+        readings(cls.sampled, cls.param, 8, [500])
+        cur.execute("INSERT INTO core_observationqualifier (observation_id, qualifier_id) "
+                    "SELECT o.id, q.id FROM core_observation o, core_qualifier q "
+                    "WHERE o.site_id = %s AND o.parameter_id = %s AND o.value = 8 AND q.code = '<'",
+                    [cls.sampled, cls.param])
+        # Trout spawning: only a daily-mean minimum of 9, so the plain 8 exceeds through its day's mean alone.
+        cls.trout = place('Trout stream', 'water_quality_site', -107.98, 42.24)
+        cur.execute("SELECT id FROM core_waterclass WHERE code = 'C(TS)'")
+        c_ts = cur.fetchone()[0]
+        cur.execute('UPDATE core_site SET water_class_id = %s, water_class_citation = %s WHERE id = %s',
+                    [c_ts, '6 NYCRR 821.6 Table I, item 393', cls.trout])
+        cur.execute("INSERT INTO core_standard (parameter_id, water_class_id, comparator, limit_value, compare_statistic, "
+                    "averaging_period, citation, effective_from) "
+                    "VALUES (%s, %s, 'min', 9, 'daily_mean', 'daily_average', 'Test daily 703.3', '2008-06-12')",
+                    [cls.param, c_ts])
+        readings(cls.trout, cls.param, 8, [100])
         # Daily: 40 readings on 40 consecutive days.
         cls.daily_well = place('Daily well', 'groundwater_well', -107.97, 42.24)
         readings(cls.daily_well, cls.temp, 10, range(1, 41))
@@ -255,3 +272,99 @@ class SitePageTests(PageTestCase):
     def test_unknown_sites_and_pressure_sites_are_not_found(self):
         self.assertEqual(self.get('/sites/999999999/').status_code, 404)
         self.assertEqual(self.get(f'/sites/{self.near_well}/').status_code, 404)   # P-06 comes in step 7
+
+
+class SiteQueryTests(SitePageTests):
+    """Step 3d: web.sites.site_readings and site_standards, run as envdb_web like a page request. Subclassing reuses
+    SitePageTests' fixtures (and re-runs its page tests, which is cheap)."""
+
+    def as_visitor(self, who=None, provisional=False):
+        cur = self.act_as(who)
+        cur.execute("SELECT set_config('app.include_provisional', %s, true)", ['on' if provisional else ''])
+
+    def measure(self, site, code='DO'):
+        from core.models import Site
+        from web.sites import site_measures
+        return next(m for m in site_measures(Site.objects.using(DB).get(pk=site)) if m['code'] == code)
+
+    def read(self, site, code='DO', start=date(2016, 1, 1), end=None, who=None, provisional=False):
+        from core.models import Site
+        from web.sites import site_readings
+        self.as_visitor(who, provisional)
+        end = end or self.today()
+        return site_readings(Site.objects.using(DB).get(pk=site), self.measure(site, code), start, end)
+
+    def test_public_gets_validated_readings_only_even_with_the_setting_forced(self):
+        for provisional in (False, True):
+            with self.subTest(provisional=provisional):
+                rows = self.read(self.alfred_site, provisional=provisional)
+                self.assertEqual([(r['status'], r['value']) for r in rows], [('validated', 5)])
+
+    def test_analysts_see_provisional_only_with_the_toggle_and_nobody_sees_rejected(self):
+        self.assertEqual([r['status'] for r in self.read(self.alfred_site, who='jordan')], ['validated'])
+        for who in ('jordan', 'sam', 'kayden'):
+            with self.subTest(who=who):
+                rows = self.read(self.alfred_site, who=who, provisional=True)
+                self.assertEqual(sorted(r['status'] for r in rows), ['provisional', 'validated'])
+
+    def test_a_plain_reading_below_the_minimum_exceeds(self):
+        row = self.read(self.alfred_site)[0]
+        self.assertEqual((row['verdict'], row['censored'], row['flags']), ('exceeds', None, []))
+
+    def test_a_bound_the_limit_cannot_settle_is_not_determinable(self):
+        """'< 8' against a minimum of 6: the true value may be above or below 6 (D76). Oldest first."""
+        rows = self.read(self.sampled)
+        self.assertEqual([(r['value'], r['censored'], r['flags'], r['verdict']) for r in rows],
+                         [(5, None, [], 'exceeds'), (8, '<', ['<'], 'not_determinable')])
+
+    def test_the_daily_mean_standard_judges_each_reading_of_its_day(self):
+        """Only a daily-mean minimum applies at the trout stream: the 8 exceeds through its day's mean."""
+        self.assertEqual([r['verdict'] for r in self.read(self.trout)], ['exceeds'])
+
+    def test_no_standard_gives_no_verdict(self):
+        self.assertEqual({r['verdict'] for r in self.read(self.sampled, 'WT')}, {None})
+        self.assertEqual({r['verdict'] for r in self.read(self.almond_site)}, {None})   # no water class
+
+    def test_the_period_bounds_are_inclusive_local_dates(self):
+        rows = self.read(self.sampled, 'WT')
+        days = [r['local_date'] for r in rows]
+        self.assertEqual(len(days), 3)
+        self.assertEqual(len(self.read(self.sampled, 'WT', start=days[1], end=days[1])), 1)
+        self.assertEqual(len(self.read(self.sampled, 'WT', start=days[0] + timedelta(days=1), end=days[2])), 2)
+        self.assertEqual(self.read(self.sampled, 'WT', start=years_before(self.today(), 1)), [])
+
+    def standards(self, site, code='DO', start=date(2016, 1, 1), end=None):
+        from core.models import Site
+        from web.sites import site_standards
+        self.as_visitor()
+        return [(s['comparator'], s['limit_value'], s['compare_statistic'], s['citation'])
+                for s in site_standards(Site.objects.using(DB).get(pk=site), self.measure(site, code), start,
+                                        end or self.today())]
+
+    def test_standards_for_the_site_class(self):
+        self.assertEqual(self.standards(self.alfred_site), [('min', 6, 'value', 'Test citation 703.3')])
+        self.assertEqual(self.standards(self.trout), [('min', 9, 'daily_mean', 'Test daily 703.3')])
+        self.assertEqual(self.standards(self.almond_site), [])          # no class, no all-classes rows seeded
+
+    def test_a_class_standard_replaces_the_all_classes_one_D49(self):
+        cur = connections[DB].cursor()
+        cur.execute('RESET ROLE')
+        for comparator, limit in (('min', 1), ('max', 20)):
+            cur.execute("INSERT INTO core_standard (parameter_id, water_class_id, comparator, limit_value, "
+                        "compare_statistic, averaging_period, citation, effective_from) "
+                        "VALUES (%s, NULL, %s, %s, 'value', 'single_sample', 'All classes', '2008-06-12')",
+                        [self.param, comparator, limit])
+        self.assertEqual(self.standards(self.alfred_site),          # C(T) has its own min: the all-classes min is out
+                         [('min', 6, 'value', 'Test citation 703.3'), ('max', 20, 'value', 'All classes')])
+        self.assertEqual(self.standards(self.almond_site),          # no class: both all-classes rows
+                         [('min', 1, 'value', 'All classes'), ('max', 20, 'value', 'All classes')])
+
+    def test_only_standards_in_force_during_the_period(self):
+        cur = connections[DB].cursor()
+        cur.execute('RESET ROLE')
+        cur.execute("INSERT INTO core_standard (parameter_id, water_class_id, comparator, limit_value, compare_statistic, "
+                    "averaging_period, citation, effective_from, effective_to) "
+                    "VALUES (%s, NULL, 'max', 20, 'value', 'single_sample', 'Old', '2000-01-01', '2010-12-31')",
+                    [self.temp])
+        self.assertEqual(self.standards(self.sampled, 'WT'), [])
+        self.assertEqual(self.standards(self.sampled, 'WT', start=date(2010, 12, 31)), [('max', 20, 'value', 'Old')])
