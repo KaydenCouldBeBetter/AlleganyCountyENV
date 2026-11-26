@@ -53,14 +53,17 @@ def map_sites(county, ids=None):
     name.
 
     Properties: id, name (tidied for display, web.display), type (SiteType code, which picks the marker),
-    kind (monitoring or pressure), town, town_fips, and town_only: true on sites known only to their town (D67),
-    whose point is a stand-in; they count in the town tables but are never drawn (web.views._on_map).
+    kind (monitoring or pressure), url (the site's page), town, town_fips, and town_only: true on sites known only
+    to their town (D67), whose point is a stand-in; they count in the town tables but are never drawn
+    (web.views._on_map).
     """
     sites = (Site.objects.filter(locality__parent=county)
              .select_related('site_type', 'locality')
              .order_by('name', 'id'))
     if ids is not None:
         sites = sites.filter(pk__in=ids)
+    # reverse() once, not per site (~13 µs each: ~60 ms for the county's ~4,400 sites); the id ends the URL.
+    site_url = reverse('web:site_detail', args=[0]).removesuffix('0/')
     return {
         'type': 'FeatureCollection',
         'features': [{
@@ -68,7 +71,8 @@ def map_sites(county, ids=None):
             'geometry': {'type': 'Point', 'coordinates': [round(site.location.x, COORD_DECIMALS),
                                                           round(site.location.y, COORD_DECIMALS)]},
             'properties': {'id': site.pk, 'name': site_display_name(site.name), 'type': site.site_type.code,
-                           'kind': site.site_type.kind, 'town': site.locality.name, 'town_fips': site.locality.fips,
+                           'kind': site.site_type.kind, 'url': f'{site_url}{site.pk}/',
+                           'town': site.locality.name, 'town_fips': site.locality.fips,
                            **({'town_only': True} if site.location_precision == 'town' else {})},
         } for site in sites],
     }

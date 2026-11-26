@@ -69,7 +69,7 @@ A town without a monitoring site shows the nearest site and its readings (P03-no
     {% if nearest.sites_in_town %}
     <p class="ae-small ae-muted">{{ nearest.sites_in_town }} monitoring site{{ nearest.sites_in_town|pluralize }} in this town. Each reading is compared with the standard for that stream’s water class, or with the site’s typical range where no standard exists.</p>
     {% elif nearest.site_id %}
-    <p class="ae-small">There’s no monitoring site in the Town of {{ town.name }}. The nearest is <b>{{ nearest.site_name }}</b>, {{ nearest.distance_km }} km {{ nearest.direction }} in the <a href="{% url 'web:town_detail' nearest.town_fips %}">Town of {{ nearest.town_name }}</a> (straight-line distance from the town’s edge). Its latest readings are below.</p>
+    <p class="ae-small">There’s no monitoring site in the Town of {{ town.name }}. The nearest is <a href="{% url 'web:site_detail' nearest.site_id %}">{{ nearest.site_name }}</a>, {{ nearest.distance_km }} km {{ nearest.direction }} in the <a href="{% url 'web:town_detail' nearest.town_fips %}">Town of {{ nearest.town_name }}</a> (straight-line distance from the town’s edge). Its latest readings are below.</p>
     {% else %}
     <p class="ae-small ae-muted">There’s no monitoring site in the county yet.</p>
     {% endif %}

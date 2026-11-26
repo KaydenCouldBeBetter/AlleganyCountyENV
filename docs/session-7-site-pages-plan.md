@@ -102,6 +102,11 @@ This completes the public browsing path of UC-1: home → town → site chart. A
 - **Map popups:** site markers link to their page.
 - **Spotlight:** site results go to the site page (`web/search.py`; its tests change).
 - **Monitoring site page:** "Pressures within 2 km" links to the map.
+- **Built Nov 26 (step 8):**
+  - **Town page:** the shared status table (`includes/status_table.html`) links each site's name, and so does the no-site sentence ("The nearest is …"). They use the design system's rich-table link style (`.ae-cell-main a`): ink, blue and underlined on hover or focus, like town names on the Towns list.
+  - **Map popups:** `map_sites` gives each site a `url`. It calls `reverse()` once per call, not once per site: 6,000 calls took 77 ms, and the county has about 4,400 sites. The site popup shows "View site" (primary, and the first button, so keyboard focus lands on it) and then "View town summary". On a site's own page, that site's popup leaves out "View site" (P-06 draws its site).
+  - **Spotlight:** site results open the site page and keep `fips`, so the home map still outlines the highlighted site's town.
+  - **Checks:** headless Chrome clicked markers on the home map, a town map and two pressure pages, with no script errors. Deliberate breaks, each caught: status-table links to the town, Spotlight back to the town, a popup URL without its trailing slash.
 
 ## 2. Data and queries (`web/queries.py`, new `web/sites.py` if it grows)
 - **`site_header(site)`:** type, town, class and citation, source, retrieval date, Live.

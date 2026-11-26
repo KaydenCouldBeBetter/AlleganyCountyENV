@@ -12,14 +12,16 @@ ALFRED, ALMOND, WELLSVILLE = '/towns/9900101000/', '/towns/9900102000/', '/towns
 
 
 def status_rows(html):
-    """[{name, measure, value, compared, badge, date, live}] from the status table, as a reader sees the text."""
+    """[{name, href, measure, value, compared, badge, date, live}] from the status table, as a reader sees the text
+    (href: where the site's name links)."""
     table = re.search(r'<table class="ae-table ae-table--rich">.*?<tbody>(.*?)</tbody>', html, re.S)
     rows = []
     for tr in re.findall(r'<tr>(.*?)</tr>', table.group(1) if table else '', re.S):
         text = lambda pattern: re.sub(r'\s+', ' ', html_lib.unescape(
             re.sub(r'<[^>]+>', '', re.search(pattern, tr, re.S).group(1)))).strip()
         rows.append({
-            'name': text(r'class="site-cell-name">(.*?)</span>'),
+            'name': text(r'class="site-cell-name"[^>]*>(.*?)</a>'),
+            'href': re.search(r'<a class="site-cell-name" href="([^"]*)"', tr).group(1),
             'measure': text(r'<span class="ae-caption">(.*?) · '),
             'value': text(r'<td class="ae-num">(.*?)</td>'),
             'compared': text(r'<td><span class="ae-small">(.*?)</span>'),
@@ -106,9 +108,14 @@ class TownStatusTests(PageTestCase):
 
     def test_town_without_a_site_shows_the_nearest_and_its_readings(self):
         html = self.html(WELLSVILLE)
-        self.assertIn('There’s no monitoring site in the Town of Wellsville. The nearest is <b>Almond gage</b>, '
-                      f'4.1 km west in the <a href="{ALMOND}">Town of Almond</a>', html)
-        self.assertEqual({r['name'] for r in status_rows(html)}, {'Almond gage'})
+        self.assertIn('There’s no monitoring site in the Town of Wellsville. The nearest is '
+                      f'<a href="/sites/{self.almond_site}/">Almond gage</a>, 4.1 km west in the <a href="{ALMOND}">Town of Almond</a>', html)
+        self.assertEqual({(r['name'], r['href']) for r in status_rows(html)}, {('Almond gage', f'/sites/{self.almond_site}/')})
+
+    def test_each_sites_name_links_to_its_page(self):
+        rows = status_rows(self.html(ALFRED))
+        self.assertGreater(len(rows), 1)
+        self.assertEqual({(r['name'], r['href']) for r in rows}, {('Alfred gage', f'/sites/{self.alfred_site}/')})
 
 
 class TownPressureTests(PageTestCase):

@@ -62,6 +62,7 @@ body { margin: 0; }
 .site-map.leaflet-container a.leaflet-popup-close-button:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: calc(-1 * var(--focus-width)); }
 .site-popup { display: grid; gap: var(--space-2); justify-items: start; }
 .ae .site-popup h3 { font-size: 16px; line-height: 22px; padding-right: var(--space-5); }
+.site-popup-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @media (max-width: 900px) { .site-map .leaflet-bar a, .site-map .leaflet-bar a:hover { width: 44px; height: 44px; line-height: 44px; } }
 @media (max-width: 900px) { .site-map-panel { max-width: none; } .site-map { height: 420px; } }
 
