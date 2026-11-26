@@ -2,8 +2,8 @@
 
 Everything the analysis pages compute lives in the `analysis` schema, written by hand in
 `core/sql/0011_analysis.sql` (reverse: `0011_analysis_reverse.sql`, migration `core/migrations/0011_analysis.py`).
-Later changes: `0018` (sites known only to their town in the proximity functions, D67) and `0023` (readings flagged `<`/`>`
-compared only where the bound decides, D76).
+Later changes: `0018` (sites known only to their town in the proximity functions, D67), `0023` (readings flagged `<`/`>`
+compared only where the bound decides, D76) and `0025` (`public.source_last_retrieved` for the site pages, D81).
 Source rules: `allegany-env-ui/docs/design.md` part C, `requirements.md` section 2, US-02/07/08/09/10, decisions D34, D35, D46, D49–D53, D76.
 Tests: `tests/analysis/` and `tests/security/test_readonly.py`. Timing: `db/tests/analysis-timing.sql` (section 6).
 
@@ -39,12 +39,13 @@ Ids are `bigint`. "Status" is the reading's data status: `validated` or `provisi
 | `pressures_near_town(town, km, types)` | function | pressure within `km` of a town's boundary (inside = 0 m); a site known only to its town counts for that town alone, at 0 m (D67, 0018) | A-03 |
 | `nearest_monitoring_sites(site, n = 3)` | function | monitoring site, nearest first | P-06 |
 | `nearest_monitoring_site` | view | town: its monitoring-site count and nearest site | P-03 (US-02) |
-| `monthly_summary`, `annual_summary` | views | (site, parameter, local month / year) | P-04, P-05, A-04 |
+| `monthly_summary`, `annual_summary` | views | (site, parameter, local month / year) | A-04 (the site pages chart every reading instead) |
 | `trend(site, parameter, a_from, a_to, b_from, b_to, by = 'year')` | function | one row: both period means, % change, slope per decade | A-04 |
 | `flow_baseline` | view | (gage, day of year 1–365): p10, p50, p90 | P-05 |
 | `flow_condition` | view | (gage, local day): flow and its class | P-05, A-04 |
-| `town_latest_status` | view | (site, parameter): latest reading and its verdict | P-03, P-06 |
-| `public.series_last_reported(site_ids)` | function, SECURITY DEFINER (in `public`, not `analysis`: every `analysis` object runs as the caller) | (site, parameter): date the series last reported, any status but rejected (D62) | P-03 "Live" badge |
+| `town_latest_status` | view | (site, parameter): latest reading and its verdict | P-03, P-04/P-05 "Latest results", P-06 nearest sites' status |
+| `public.series_last_reported(site_ids)` | function, SECURITY DEFINER (in `public`, not `analysis`: every `analysis` object runs as the caller) | (site, parameter): date the series last reported, any status but rejected (D62) | P-03, P-04/P-05 "Live" badge |
+| `public.source_last_retrieved(source_ids)` | function, SECURITY DEFINER (0025) | source: date of its latest succeeded import run, nothing else (D81) | P-04/P-05, P-06 "retrieved" date |
 | `include_provisional()`, `local_date(ts)`, `day_of_year(d)`, `check_radius(km)` | helpers | | |
 
 ### Readings against standards (`obs_vs_standard`, `exceedance`)
@@ -93,6 +94,24 @@ Every town × pressure type has a row (zero counts included); the county row add
 - `condition`: `exceeds`, `meets`, `not_determinable` (a flagged reading the bound cannot settle, D76; P-03 "Can't compare"), `lower_than_usual`, `normal`, `higher_than_usual`, `no_baseline`, `no_standard`. A certain exceedance of any standard that applied wins.
 - A two-sided standard comes back as one range, `lower_limit`–`upper_limit` (P-03 "6.5–8.5").
 - Built for one town at a time: filter on `locality_id` (it leads the view's `DISTINCT ON`, so the filter is applied before the latest reading is picked), and the standards and flow band are looked up only for that town's sites. One town takes about 10 ms, 50 ms with a gage; the whole county about 0.3 s.
+
+### The site pages (`web/sites.py`, session 7)
+The site pages add no view. Their SQL is in `web/sites.py` and reads only the objects above, as the caller, inside the
+request's transaction. The provisional switch (D46) is set before the first query, so Latest results, the counts, the
+table and the chart all use the same readings.
+- **Readings for one measure and period (`READINGS_SQL`):** every usable reading, with the verdict `town_latest_status`
+  would give it. Each reading is judged against its per-reading standards and the daily-mean standard for its local day
+  (`obs_vs_standard`; annual means are left out, section 5): a certain exceedance wins, then `not_determinable`, else
+  `meets`. No standard gives NULL. Verdicts, flags (`censored_observation`) and qualifier codes are gathered once for
+  the period and joined. The Wellsville gage's 3,926 days take about 30 ms (Fedora, Nov 25).
+- **Standards drawn on the chart (`STANDARDS_SQL`):** the measure's per-reading and daily-mean standards for the site's
+  class, else the all-classes one (D49, the same rule as `obs_vs_standard`). Only standards in force during the period
+  are drawn, each clipped to its effective dates.
+- **Flow (P-05):** each day's class and band come from `flow_condition` (one query for the period), so the band is built
+  from validated readings only, the same for everyone (D51).
+- **Pressure pages (P-06):** `nearest_monitoring_sites(site, 3)`, then `town_latest_status` for those sites only. A
+  site known only to its town is not queried at all (D67).
+- **Monitoring pages:** "Pressures within 2 km" counts from `pressures_near(site, 2, NULL)`.
 
 ## 3. Who can use it
 | Role | Access | Sees |

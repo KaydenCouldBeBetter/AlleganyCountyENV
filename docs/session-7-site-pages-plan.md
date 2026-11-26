@@ -185,7 +185,7 @@ This completes the public browsing path of UC-1: home → town → site chart. A
 | 7 | Pressure page (P-06): facts per type, map, nearest monitoring sites, spill-by-town state | `templates/sites/pressure_detail.html`, queries | per type; spill without point or distances; DEC labels; unknown codes shown as written |
 | 8 | Links: town page rows, map popups, Spotlight results | `templates/towns/detail.html`, `static/js/county-map.js`, `web/search.py` | link targets; Spotlight tests updated |
 | 9 | Deliberate breaks (RLS bypass via the toggle, wrong standard class, censored drawn as plain, a spill given distances); timing on real data (P1: pages < 2 s) | — | — |
-| 10 | Docs: D79–D82 in the project record, `docs/analysis.md` (the queries), Methods links, README status, `docs/session-7-progress.md` | docs | `tests/pages/test_methods.py` if wording changes |
+| 10 | Docs: D79–D83 in the project record, `docs/analysis.md` (the queries), Methods links, README status, `docs/session-7-progress.md` (done Nov 26; Methods gained a "Distances" paragraph on the site pages and D67, and its anchor test now covers `#pressures`) | docs | `tests/pages/test_methods.py` |
 
 **Step 9 as run (Nov 26).** Each break was made by hand, run against `tests.pages`, and reverted.
 
