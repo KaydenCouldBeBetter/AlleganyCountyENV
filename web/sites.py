@@ -1,24 +1,34 @@
-"""Site pages (P-04, P-05; docs/session-7-site-pages-plan.md). Every query runs as envdb_web inside the request's
-transaction, so row-level security applies. Readings are counted through analysis.usable_observation, so a page
-counts exactly what it shows: validated readings, plus provisional ones only when an Analyst turns them on (D46)."""
+"""Site pages (P-04, P-05, P-06; docs/session-7-site-pages-plan.md). Every query runs as envdb_web inside the
+request's transaction, so row-level security applies. Readings are counted through analysis.usable_observation, so a
+page counts exactly what it shows: validated readings, plus provisional ones only when an Analyst turns them on
+(D46)."""
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import connection
 
+from core.importers.dec_remediation import PROGRAM_TYPES, SITE_CLASSES
+from core.importers.dec_wells import WELL_STATUSES, WELL_TYPES
+
 from .display import MAP_LAYERS, format_number, in_sentence, reading_display, site_display_name
-from .queries import LIVE_DAYS
+from .queries import LIVE_DAYS, town_status
 
 LABELS = {code: legend for code, _panel, legend, _group in MAP_LAYERS}             # 'stream_gage' -> 'Stream gage'
 PLURALS = {code: panel.lower() for code, panel, _legend, _group in MAP_LAYERS}    # 'spill' -> 'spills'
 NEAR_KM = 2   # "Pressures within 2 km" (P-04)
 
 
-def site_code(site):
-    """The agency's own site number for the header ('USGS 04221000'), only where it reads as one. Other providers'
-    ids are long internal keys ('CHESAPEAKEMONITORINGCOOP-CMC.CSI.…'); they are shown in full under About."""
-    agency, _, number = site.source_site_id.partition('-')
+def agency_code(source_site_id):
+    """The agency's own site number ('USGS-04221000' -> 'USGS 04221000'), only where it reads as one. Other
+    providers' ids are long internal keys ('CHESAPEAKEMONITORINGCOOP-CMC.CSI.…'); those give ''."""
+    agency, _, number = source_site_id.partition('-')
     return f'{agency} {number}' if agency == 'USGS' and number.isdigit() else ''
+
+
+def site_code(site):
+    """agency_code for a site, for the header; the full id is shown under About."""
+    return agency_code(site.source_site_id)
 
 
 def coordinates(point):
@@ -44,12 +54,20 @@ def site_measures(site):
         return [dict(zip(fields, row)) for row in cursor.fetchall()]
 
 
+def source_retrieved(site):
+    """The local date the site's source was last imported successfully (public.source_last_retrieved, 0025, D81),
+    or None."""
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT last_retrieved FROM public.source_last_retrieved(%s::bigint[])', [[site.data_source_id]])
+        row = cursor.fetchone()
+    return row[0] if row else None
+
+
 def site_header(site):
     """Everything the header and 'About this site' show: type, code, tidied name, retrieval date of the source
     (public.source_last_retrieved, 0025), Live (public.series_last_reported, D62), measures and reading counts."""
+    retrieved = source_retrieved(site)
     with connection.cursor() as cursor:
-        cursor.execute('SELECT last_retrieved FROM public.source_last_retrieved(%s::bigint[])', [[site.data_source_id]])
-        retrieved = cursor.fetchone()
         cursor.execute("SELECT max(last_reported), (now() AT TIME ZONE 'America/New_York')::date "
                        'FROM public.series_last_reported(%s::bigint[])', [[site.pk]])
         last_reported, today = cursor.fetchone()
@@ -58,7 +76,7 @@ def site_header(site):
         'type_label': LABELS.get(site.site_type_id, site.site_type.name),
         'code': site_code(site),
         'name': site_display_name(site.name),
-        'retrieved': retrieved[0] if retrieved else None,
+        'retrieved': retrieved,
         'live': last_reported is not None and (today - last_reported).days <= LIVE_DAYS,
         'coordinates': coordinates(site.location),
         'measures': measures,
@@ -419,6 +437,101 @@ def chart_data(site, measure, selection, readings, classes):
         'legend': legend,
         'summary': summary + '. The table lists every reading.',
     }
+
+
+# --- Pressure sites (P-06, step 7) -------------------------------------------------------------------------------
+
+NEAREST_SITES = 3   # "Nearest monitoring sites" (P-06)
+# What each pressure type's page says it is and is not (D15: indicative, never causal; D66, D68 for the wording).
+CAUTIONS = {
+    'oil_gas_well': 'Well type and status are as reported by NYS DEC. A well on this list is a potential pressure, '
+                    'not evidence of a problem.',
+    'remediation_site': 'The program and site class are as reported by NYS DEC. A site that is closed or needs no '
+                        'further action stays on this list as history; being listed is not evidence of a current '
+                        'problem.',
+    'spill': 'Spills are listed as reported to NYS DEC; DEC notes that an amount can include contaminated soil or '
+             'water. A reported spill is a potential pressure, not evidence of a problem nearby.',
+}
+
+
+def dec_label(code, labels):
+    """A DEC code in words from DEC's own dictionary: 'AC' -> 'Active'. A code the dictionary lacks is shown as
+    written ('CO'), never guessed; an empty one as 'Not reported'."""
+    if not code:
+        return 'Not reported'
+    return labels.get(code, f'Code {code} (not in DEC’s dictionary)')
+
+
+def pressure_facts(site):
+    """The P-06 facts for a pressure site, from its detail row: {code_label, code, facts: [(term, words)], caution,
+    town_only}. Names and labels are DEC's; the well operator is not stored (D82), so it is not shown."""
+    kind = site.site_type_id
+    town_only = site.location_precision == 'town'
+    location = ('Known only to the town: DEC gives a town code, not a place' if town_only
+                else coordinates(site.location))
+    detail_attr = {'oil_gas_well': 'welldetail', 'remediation_site': 'remediationdetail', 'spill': 'spilldetail'}
+    try:
+        d = getattr(site, detail_attr[kind])
+    except (KeyError, ObjectDoesNotExist):
+        # A pressure site without its detail row (e.g. added by hand, not imported): say so, never fail the page.
+        return {'code_label': 'Site', 'code': site.source_site_id,
+                'facts': [('Details', 'Not on record'), ('Location', location)],
+                'caution': CAUTIONS.get(kind, ''), 'town_only': town_only}
+    if kind == 'oil_gas_well':
+        depth = f'{format_number(d.total_depth_ft)} ft' if d.total_depth_ft else 'Not reported'
+        facts = [('Type', dec_label(d.well_type, WELL_TYPES)), ('Status', dec_label(d.well_status, WELL_STATUSES)),
+                 ('Drilling started', d.spud_date.isoformat() if d.spud_date else 'Not reported'),
+                 ('Depth', depth)]
+        code_label, code = 'API', d.api_well_number
+    elif kind == 'remediation_site':
+        site_class = dec_label(d.classification, SITE_CLASSES)
+        facts = [('Program', dec_label(d.program, PROGRAM_TYPES)),
+                 ('Site class', f'{d.classification}: {site_class}' if d.classification else site_class)]
+        code_label, code = 'DEC site', d.dec_site_number
+    else:  # spill
+        gallons = (f'{format_number(d.quantity_gallons)} gallon{"" if d.quantity_gallons == 1 else "s"}'
+                   if d.quantity_gallons else 'Not reported in gallons')
+        facts = [('Spill date', d.spill_date.isoformat() if d.spill_date else 'Not reported'),
+                 ('Closed', d.closed_date.isoformat() if d.closed_date else 'Not closed by DEC'),
+                 ('Materials', d.material_spilled or 'Not reported'), ('Amount', gallons)]
+        code_label, code = 'Spill', d.spill_number
+    return {'code_label': code_label, 'code': code, 'facts': facts + [('Location', location)],
+            'caution': CAUTIONS[kind], 'town_only': town_only}
+
+
+def status_phrase(rows):
+    """One phrase for a monitoring site's latest status (P-06 'Latest status'), from its town_status rows."""
+    exceeds = sum(1 for r in rows if r['condition'] == 'exceeds')
+    if exceeds:
+        return f'{exceeds} measure exceeds' if exceeds == 1 else f'{exceeds} measures exceed'
+    flow = next((r['condition'] for r in rows if r['condition'] in FLOW_WORDS), None)
+    if flow:
+        return f'{FLOW_WORDS[flow]} flow'
+    if any(r['condition'] == 'meets' for r in rows):
+        return 'Meets standards'
+    return 'No standard' if rows else 'No readings yet'
+
+
+def nearest_monitoring(site):
+    """The NEAREST_SITES nearest monitoring sites (analysis.nearest_monitoring_sites, geography distance) with their
+    latest status. Empty for a site known only to its town: its point is a stand-in, so distances from it would be
+    made up (D67). Returns [{site_id, name, type, type_label, code, town, distance_km, status}]."""
+    if site.location_precision == 'town':
+        return []
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT n.site_id, s.name, n.site_type_code, s.source_site_id, n.locality_id, l.name, n.distance_m
+            FROM analysis.nearest_monitoring_sites(%s, %s) n
+            JOIN core_site s ON s.id = n.site_id JOIN core_locality l ON l.id = n.locality_id
+            ORDER BY n.distance_m, n.site_id""", [site.pk, NEAREST_SITES])
+        rows = cursor.fetchall()
+    nearest = []
+    for site_id, name, type_code, source_id, locality_id, town, distance_m in rows:
+        nearest.append({'site_id': site_id, 'name': site_display_name(name), 'type': type_code,
+                        'type_label': LABELS.get(type_code, type_code), 'code': agency_code(source_id), 'town': town,
+                        'distance_km': format_number(round(distance_m / 1000, 1)),
+                        'status': status_phrase(town_status(locality_id, site_id))})
+    return nearest
 
 
 def pressures_near(site):

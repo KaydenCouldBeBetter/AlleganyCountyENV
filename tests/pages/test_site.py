@@ -71,6 +71,20 @@ class SiteHelperTests(SimpleTestCase):
         self.assertEqual(standard_label({**base, 'comparator': 'max', 'compare_statistic': 'value'}, 'µg/L'),
                          'Standard: at most 6 µg/L (6 NYCRR 703.3)')
 
+    def test_dec_labels_and_status_phrases(self):
+        from web.sites import dec_label, status_phrase
+        self.assertEqual(dec_label('AC', {'AC': 'Active'}), 'Active')
+        self.assertEqual(dec_label('CO', {'AC': 'Active'}), 'Code CO (not in DEC’s dictionary)')
+        self.assertEqual(dec_label('', {}), 'Not reported')
+        rows = lambda *conditions: [{'condition': c} for c in conditions]  # noqa: E731
+        self.assertEqual(status_phrase(rows('exceeds', 'meets')), '1 measure exceeds')
+        self.assertEqual(status_phrase(rows('exceeds', 'exceeds')), '2 measures exceed')
+        self.assertEqual(status_phrase(rows('normal')), 'Normal flow')
+        self.assertEqual(status_phrase(rows('lower_than_usual')), 'Lower than usual flow')
+        self.assertEqual(status_phrase(rows('meets', 'no_standard')), 'Meets standards')
+        self.assertEqual(status_phrase(rows('no_standard')), 'No standard')
+        self.assertEqual(status_phrase([]), 'No readings yet')
+
     def test_part_of_month(self):
         self.assertEqual([part_of_month(date(2026, 10, d)) for d in (1, 10, 11, 20, 21, 31)],
                          ['early October', 'early October', 'mid October', 'mid October', 'late October',
@@ -125,8 +139,19 @@ class SitePageTests(PageTestCase):
                         "RETURNING id", [name, site_type, cls.source, name, lon, lat, precision])
             return cur.fetchone()[0]
         cls.near_well = place('Near well', 'oil_gas_well', -107.94, 42.25)            # about 0.8 km from the gage
-        place('Far cleanup', 'remediation_site', -107.95, 42.30)                       # about 5.5 km
-        place('Town spill', 'spill', -107.96, 42.26, precision='town')                 # D67: no real point
+        cls.far_cleanup = place('Far cleanup', 'remediation_site', -107.95, 42.30)     # about 5.5 km
+        cls.town_spill = place('Town spill', 'spill', -107.96, 42.26, precision='town')   # D67: no real point
+        cls.bare_well = place('Bare well', 'oil_gas_well', -107.92, 42.30)             # no detail row (step 7)
+        # P-06 details. 'CO' is a status code missing from DEC's dictionary (11 such Allegany wells, Nov 2026).
+        cur.execute("INSERT INTO core_welldetail (site_id, site_type_code, api_well_number, well_type, well_status, "
+                    "spud_date, total_depth_ft) VALUES (%s, 'oil_gas_well', '31-003-99999-00-00', 'OD', 'CO', "
+                    "'1998-06-02', 1840)", [cls.near_well])
+        cur.execute("INSERT INTO core_remediationdetail (site_id, site_type_code, dec_site_number, program, "
+                    "classification, status) VALUES (%s, 'remediation_site', '999001', 'HW', '04', '')",
+                    [cls.far_cleanup])
+        cur.execute("INSERT INTO core_spilldetail (site_id, site_type_code, spill_number, spill_date, "
+                    "material_spilled, quantity_gallons, closed_date) "
+                    "VALUES (%s, 'spill', '9900001', '2016-10-12', 'hydraulic oil', 1, NULL)", [cls.town_spill])
         cls.empty_well = place('Empty well', 'groundwater_well', -107.94, 42.24)       # no readings at all
         cls.unchecked_well = place('Unchecked well', 'groundwater_well', -107.93, 42.24)
         cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, "
@@ -542,9 +567,67 @@ class SitePageTests(PageTestCase):
         self.assertIsNone(self.toggle(page))
         self.assertEqual(len(self.chart(page)['points']), 3)
 
-    def test_unknown_sites_and_pressure_sites_are_not_found(self):
+    def test_unknown_sites_are_not_found(self):
         self.assertEqual(self.get('/sites/999999999/').status_code, 404)
-        self.assertEqual(self.get(f'/sites/{self.near_well}/').status_code, 404)   # P-06 comes in step 7
+
+    # --- pressure sites (P-06, step 7) ---
+
+    def map_features(self, page):
+        import json
+        found = re.search(r'<script id="map-sites" type="application/json">(.*?)</script>', page, re.S)
+        return [f['properties']['id'] for f in json.loads(found.group(1))['features']]
+
+    def test_a_well_page_gives_dec_facts_in_dec_words(self):
+        page = self.page(self.near_well)
+        self.assertIn('<title>Near well — Allegany Env Data</title>', page)
+        shown = text(page)
+        for words in ('Pressure · oil and gas well · API 31-003-99999-00-00',
+                      'Source: Test source · retrieved',
+                      'Oil and gas well details API number 31-003-99999-00-00 Type Oil development '
+                      'Status Code CO (not in DEC’s dictionary) Drilling started 1998-06-02 Depth 1,840 ft '
+                      'Location 42.2500° N, 107.9400° W',
+                      'A well on this list is a potential pressure, not evidence of a problem.'):
+            with self.subTest(words=words):
+                self.assertIn(words, shown)
+        self.assertNotIn('Operator', shown)                                    # not stored (D82)
+
+    def test_a_well_page_lists_the_nearest_monitoring_sites(self):
+        """Alfred gage is 0.8 km away and its 5 mg/L is below the C(T) test minimum of 6."""
+        page = self.page(self.near_well)
+        shown = text(page).split('Nearest monitoring sites, nearest first', 1)[1]
+        self.assertIn('Site Distance Latest status Alfred gage Stream gage · Alfred 0.8 km 1 measure exceeds', shown)
+        self.assertEqual(shown.count(' km '), 3)
+        self.assertIn(f'href="/sites/{self.alfred_site}/"', page)
+        self.assertIn('Being near this oil and gas well doesn’t mean a reading was affected by it.', shown)
+        features = self.map_features(page)
+        self.assertEqual(len(features), 4)                      # the well and its 3 nearest monitoring sites
+        self.assertIn(self.near_well, features)
+
+    def test_a_cleanup_site_shows_program_and_class_in_full(self):
+        shown = text(self.page(self.far_cleanup))
+        self.assertIn('DEC site number 999001 Program State Superfund Program '
+                      'Site class 04: Properly closed; requires continued site management', shown)
+        self.assertIn('stays on this list as history', shown)
+
+    def test_a_spill_known_only_to_its_town_has_no_point_or_distances(self):
+        page = self.page(self.town_spill)
+        shown = text(page)
+        self.assertIn('Spill number 9900001 Spill date 2016-10-12 Closed Not closed by DEC Materials hydraulic oil '
+                      'Amount 1 gallon Location Known only to the town', shown)
+        self.assertIn('Not shown: this spill is known only to the Town of Alfred', shown)
+        self.assertNotIn(' km ', shown)
+        self.assertEqual(self.map_features(page), [])          # D67: never drawn
+        self.assertIn('DEC records the town, not the place', shown)
+
+    def test_a_pressure_site_without_its_details_still_has_a_page(self):
+        shown = text(self.page(self.bare_well))
+        self.assertIn('Details Not on record', shown)
+        self.assertIn('Location 42.3000° N, 107.9200° W', shown)
+
+    def test_pressure_pages_never_show_monitoring_panels(self):
+        page = self.page(self.near_well)
+        for panel in ('Latest results', 'Readings over time', 'chart.umd.min.js'):
+            self.assertNotIn(panel, page)
 
 
 class SiteQueryTests(SitePageTests):

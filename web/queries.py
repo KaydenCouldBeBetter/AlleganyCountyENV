@@ -48,8 +48,9 @@ def town_outlines(county):
     return collection
 
 
-def map_sites(county):
-    """Every site in the county's towns as a GeoJSON FeatureCollection of points, sorted by name.
+def map_sites(county, ids=None):
+    """Every site in the county's towns (or only those in `ids`) as a GeoJSON FeatureCollection of points, sorted by
+    name.
 
     Properties: id, name (tidied for display, web.display), type (SiteType code, which picks the marker),
     kind (monitoring or pressure), town, town_fips, and town_only: true on sites known only to their town (D67),
@@ -58,6 +59,8 @@ def map_sites(county):
     sites = (Site.objects.filter(locality__parent=county)
              .select_related('site_type', 'locality')
              .order_by('name', 'id'))
+    if ids is not None:
+        sites = sites.filter(pk__in=ids)
     return {
         'type': 'FeatureCollection',
         'features': [{

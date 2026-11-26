@@ -82,6 +82,12 @@ This completes the public browsing path of UC-1: home → town → site chart. A
 - **Empty state** (`P04-empty.html`): "No <measure> readings from <start> to <end>", with "Show 2016–2026" and "Reset to last 12 months".
 
 ### Pressure site (`sites/pressure_detail.html`, P-06): oil and gas well, cleanup site, spill
+
+**Built Nov 25 (step 7)**, as planned below, with these details:
+- `web.sites.pressure_facts` labels codes with DEC's own dictionaries; a code DEC's dictionary lacks reads "Code CO (not in DEC's dictionary)", never a guess (11 Allegany wells have `CO`). Wells: type, status, drilling started (spud date), depth; the mockup's permit, completed and plugged dates and the operator are not stored, so they are left out (D82). Cleanup sites: program, and the class as "04: Properly closed; requires continued site management". Spills: dates, "Not closed by DEC" when open, materials, "1 gallon" / "Not reported in gallons" (D68). A pressure site without its detail row (e.g. added by hand) says "Details: Not on record" instead of failing.
+- Nearest monitoring sites: `nearest_monitoring_sites(site, 3)` plus a one-phrase status per site from `town_status` ("1 measure exceeds", "Normal flow", "Meets standards", "No standard"), each linked to its page.
+- The map is `county-map.js` focused on the town, fed only this site and its nearest monitoring sites (`map_sites(county, ids=…)`). The well's own marker is drawn here although wells stay off the full maps (D65 is about ~2,700 markers). A spill known only to its town gets no marker, no distances and no nearest-sites table (D67), and says why.
+- Checked in headless Chrome on real data (Nov 25): well "E G & F (Carpenter) 2087" (Alma), Sinclair Refinery (Wellsville), spill 1606851 (Cuba); desktop and phone; no script errors. Each page renders in under 100 ms.
 - **Header:** the pressure type, the name, the town, and the source with its retrieval date.
 - **Facts per type:**
   - **Oil and gas well:** API number; type and status as DEC labels them (`dec_wells.WELL_TYPES`, `WELL_STATUSES`, with unknown codes shown as written); spud date; depth.

@@ -4,16 +4,18 @@ from collections import Counter
 
 from django.conf import settings
 from django.db import connection
-from django.http import Http404, JsonResponse
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 
 from core.context_processors import ROLE_ORDER
 from core.models import Locality, Site
 
-from .display import MAP_LAYERS, format_number, join_words, status_display
+from .display import MAP_LAYERS, format_number, join_words, site_display_name, status_display
 from .queries import map_sites, town_nearest, town_outlines, town_pressures, town_status
 from .search import search, towns_matching
-from .sites import latest_flow, pressures_near, readings_table, site_header, site_selection
+from .sites import LABELS as SITE_LABELS
+from .sites import (latest_flow, nearest_monitoring, pressure_facts, pressures_near, readings_table, site_header,
+                    site_selection, source_retrieved)
 
 LAYER_GROUPS = [('monitoring', 'Measured conditions'), ('pressure', 'Pressures')]
 MAX_QUERY = 100  # characters; longer search text is cut, never folded or matched in full
@@ -218,9 +220,10 @@ def site_detail(request, pk):
     Every site is public (RLS read_all on core_site); an unknown id is a 404. Pressure sites get their own page
     (P-06, sites/pressure_detail.html) in a later step; until then they are a 404 too.
     """
-    site = get_object_or_404(Site.objects.select_related('site_type', 'locality', 'water_class', 'data_source'), pk=pk)
+    site = get_object_or_404(Site.objects.select_related('site_type', 'locality__parent', 'water_class', 'data_source'),
+                             pk=pk)
     if site.site_type.kind != 'monitoring':
-        raise Http404('No page for pressure sites yet.')
+        return _pressure_detail(request, site)
     # Before any reading is queried, so Latest results, counts, table and chart all agree (D46/D52).
     may_toggle, provisional = include_provisional(request)
     # "Latest results" (Kayden, Nov 25): the town page's status rows, for this site only.
@@ -240,6 +243,31 @@ def site_detail(request, pk):
         'provisional': provisional,
         'any_live': any(r['live'] for r in latest),
         'any_newer': any(r['newer_hidden'] for r in latest),
+    })
+
+
+def _pressure_detail(request, site):
+    """P-06 Pressure site: an oil and gas well, a cleanup site or a spill (sites/pressure_detail.html).
+
+    The map is the town map (static/js/county-map.js) focused on the site's town, with the site and its nearest
+    monitoring sites. One well marker is drawn here although wells stay off the full maps (D65: that is about 2,700
+    markers). A spill known only to its town has no marker and no distances (D67).
+    """
+    nearest = nearest_monitoring(site)
+    ids = [n['site_id'] for n in nearest] + ([] if site.location_precision == 'town' else [site.pk])
+    sites = map_sites(site.locality.parent, ids=ids)
+    props = [f['properties'] for f in sites['features']]
+    return render(request, 'sites/pressure_detail.html', {
+        'site': site,
+        'town': site.locality,
+        'type_label': SITE_LABELS.get(site.site_type_id, site.site_type.name),
+        'name': site_display_name(site.name),
+        'retrieved': source_retrieved(site),
+        'details': pressure_facts(site),
+        'nearest': nearest,
+        'towns_geojson': town_outlines(site.locality.parent),
+        'sites_geojson': sites,
+        'layers_json': _layers(props, None),
     })
 
 
