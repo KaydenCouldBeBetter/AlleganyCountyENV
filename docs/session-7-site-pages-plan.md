@@ -187,6 +187,38 @@ This completes the public browsing path of UC-1: home → town → site chart. A
 | 9 | Deliberate breaks (RLS bypass via the toggle, wrong standard class, censored drawn as plain, a spill given distances); timing on real data (P1: pages < 2 s) | — | — |
 | 10 | Docs: D79–D82 in the project record, `docs/analysis.md` (the queries), Methods links, README status, `docs/session-7-progress.md` | docs | `tests/pages/test_methods.py` if wording changes |
 
+**Step 9 as run (Nov 26).** Each break was made by hand, run against `tests.pages`, and reverted.
+
+| Break | Caught by |
+|---|---|
+| The view lets anyone switch provisional on | the Public and inactive-user switch tests |
+| RLS leaks provisional rows (a test-only `USING (true)` policy, with the view's check also broken) | new `test_the_switch_never_gets_past_rls`: the provisional 9 reaches the chart. With the policy in place as built, the page shows only the 3 validated readings even when the switch is wrongly on. |
+| Any water class's standard applies | the standards, D49 and chart payload tests |
+| A non-detect drawn as a plain reading (chart) / written without its `<` (table) | the chart payload and legend tests / the table and `reading_display` tests |
+| Distances for a spill known only to its town (D67) | the town-only spill test |
+
+**Timing on real data (Fedora, `runserver`, the second of two requests).** Every page is well under P1's 2 s:
+
+| Page | Server |
+|---|---|
+| Home map / table / Towns list | about 0.3 s each |
+| Bolivar (687 sites) / Genesee town pages | 0.32 s each |
+| Genesee River gage (USGS 04221000), since 2016: 3,926 days, 537 KB | 0.21 s |
+| Groundwater wells, since 2016 (about 3,900 days each) | 0.10 s |
+| Busiest water-quality site (205 samples) | 0.06 s |
+| Pressure pages | 0.03 to 0.13 s |
+| Spotlight | 0.03 s |
+
+Headless Chrome, from navigation start until the chart is drawn:
+
+| Page | Desktop | Phone width, CPU 4× slower |
+|---|---|---|
+| Gage since 2016 | 0.46–0.82 s | 1.2–1.7 s |
+| Well since 2016 | about 0.25 s | about 0.9 s |
+| Gage, default period | 0.25 s | 0.5 s |
+
+The gage since 2016 is the closest to the limit. These times leave out the download over a real connection, so the page-size follow-up (Caddy's `encode` in Phase 7; badge SVGs shared through `<use>`) matters most there. Not timed: an Analyst with provisional data switched on. Logging in would write a session row to `envdb`.
+
 ## 8. Checks Kayden runs at the end
 ```bash
 .venv/bin/python manage.py test tests core
