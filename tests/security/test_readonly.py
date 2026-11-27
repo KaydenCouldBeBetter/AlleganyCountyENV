@@ -18,8 +18,9 @@ class ReadonlyRoleTests(SecurityTestCase):
                 self.assertGreater(self.scalar(None, f'SELECT count(*) FROM {table}', role='envdb_readonly'), 0)
 
     def test_cannot_read_people_or_logs(self):
-        for table in ('auth_user', 'auth_user_groups', 'core_stewardassignment', 'core_savedcomparison', 'core_watch',
-                      'core_notification', 'core_exportlog', 'core_importrun', 'core_backuplog', 'audit.audit_log'):
+        for table in ('auth_user', 'auth_user_groups', 'core_account', 'core_accounttoken', 'core_stewardassignment',
+                      'core_savedcomparison', 'core_watch', 'core_notification', 'core_exportlog', 'core_importrun',
+                      'core_backuplog', 'audit.audit_log'):
             with self.subTest(table=table), self.assertDbError('42501', 'permission denied'):
                 self.q(None, f'SELECT count(*) FROM {table}', role='envdb_readonly')
 

@@ -9,5 +9,8 @@ PROTECTED = [
 # Django infrastructure that must work before identity is known (trap 4): deliberately without RLS.
 UNPROTECTED_DJANGO = ['django_session', 'django_content_type', 'auth_permission', 'auth_group', 'auth_user',
                       'django_admin_log', 'django_migrations']
+# Account data used signed out (registration, the verification link), so deliberately without RLS like auth_user
+# (migration 0026, A-2). The only core_* tables allowed without it; grants are tested in test_accounts.py.
+UNPROTECTED_ACCOUNT = ['core_account', 'core_accounttoken']
 REFERENCE = ['core_locality', 'core_datasource', 'core_unit', 'core_parameter', 'core_waterclass', 'core_standard',
              'core_sitetype', 'core_qualifier']

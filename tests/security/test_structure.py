@@ -1,7 +1,7 @@
 from django.db import connections
 
 from .base import DB, SecurityTestCase
-from .tables import PROTECTED, UNPROTECTED_DJANGO
+from .tables import PROTECTED, UNPROTECTED_ACCOUNT, UNPROTECTED_DJANGO
 
 
 class GuardTests(SecurityTestCase):
@@ -39,15 +39,18 @@ class CatalogTests(SecurityTestCase):
         self.assertEqual(cur.fetchone(), (True, True))
 
     def test_no_unlisted_core_table_lacks_rls(self):
-        """A new core_* table must be added to PROTECTED (and get policies), not forgotten."""
+        """A new core_* table must be added to PROTECTED (and get policies), not forgotten. The account tables are
+        the one listed exception (UNPROTECTED_ACCOUNT)."""
         cur = connections[DB].cursor()
         cur.execute("SELECT relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-                    "WHERE n.nspname = 'public' AND relkind = 'r' AND relname LIKE 'core\\_%' AND NOT relforcerowsecurity")
-        self.assertEqual([r[0] for r in cur.fetchall()], [])
+                    "WHERE n.nspname = 'public' AND relkind = 'r' AND relname LIKE 'core\\_%' AND NOT relforcerowsecurity "
+                    "ORDER BY 1")
+        self.assertEqual([r[0] for r in cur.fetchall()], sorted(UNPROTECTED_ACCOUNT))
 
     def test_django_infrastructure_tables_are_outside_rls(self):
         cur = connections[DB].cursor()
-        cur.execute("SELECT relname FROM pg_class WHERE relname = ANY(%s) AND relrowsecurity", [UNPROTECTED_DJANGO])
+        cur.execute("SELECT relname FROM pg_class WHERE relname = ANY(%s) AND relrowsecurity",
+                    [UNPROTECTED_DJANGO + UNPROTECTED_ACCOUNT])
         self.assertEqual(cur.fetchall(), [])
 
     def test_no_superuser_flag_possible(self):
