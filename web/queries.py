@@ -48,16 +48,22 @@ def town_outlines(county):
     return collection
 
 
-def map_sites(county):
-    """Every site in the county's towns as a GeoJSON FeatureCollection of points, sorted by name.
+def map_sites(county, ids=None):
+    """Every site in the county's towns (or only those in `ids`) as a GeoJSON FeatureCollection of points, sorted by
+    name.
 
     Properties: id, name (tidied for display, web.display), type (SiteType code, which picks the marker),
-    kind (monitoring or pressure), town, town_fips, and town_only: true on sites known only to their town (D67),
-    whose point is a stand-in; they count in the town tables but are never drawn (web.views._on_map).
+    kind (monitoring or pressure), url (the site's page), town, town_fips, and town_only: true on sites known only
+    to their town (D67), whose point is a stand-in; they count in the town tables but are never drawn
+    (web.views._on_map).
     """
     sites = (Site.objects.filter(locality__parent=county)
              .select_related('site_type', 'locality')
              .order_by('name', 'id'))
+    if ids is not None:
+        sites = sites.filter(pk__in=ids)
+    # reverse() once, not per site (~13 µs each: ~60 ms for the county's ~4,400 sites); the id ends the URL.
+    site_url = reverse('web:site_detail', args=[0]).removesuffix('0/')
     return {
         'type': 'FeatureCollection',
         'features': [{
@@ -65,7 +71,8 @@ def map_sites(county):
             'geometry': {'type': 'Point', 'coordinates': [round(site.location.x, COORD_DECIMALS),
                                                           round(site.location.y, COORD_DECIMALS)]},
             'properties': {'id': site.pk, 'name': site_display_name(site.name), 'type': site.site_type.code,
-                           'kind': site.site_type.kind, 'town': site.locality.name, 'town_fips': site.locality.fips,
+                           'kind': site.site_type.kind, 'url': f'{site_url}{site.pk}/',
+                           'town': site.locality.name, 'town_fips': site.locality.fips,
                            **({'town_only': True} if site.location_precision == 'town' else {})},
         } for site in sites],
     }
@@ -94,7 +101,9 @@ def town_pressures(town):
 STATUS_SQL = """
 SELECT t.site_id, s.name, s.site_type_id, s.source_site_id, t.parameter_id, p.name, u.symbol, t.local_date, t.value,
        t.lower_limit, t.upper_limit, t.citation, t.p10, t.p90, t.baseline_first_year, t.baseline_last_year, t.condition,
-       t.censored
+       t.censored,
+       s.water_class_id IS NULL,                                                         -- site not classified (D73)
+       EXISTS (SELECT 1 FROM core_standard st WHERE st.parameter_id = t.parameter_id)    -- a standard in some class
 FROM analysis.town_latest_status t
 JOIN core_site s ON s.id = t.site_id
 JOIN core_parameter p ON p.id = t.parameter_id
@@ -104,7 +113,7 @@ ORDER BY s.name, p.name
 """
 STATUS_FIELDS = ('site_id', 'site_name', 'site_type', 'site_code', 'parameter_id', 'parameter', 'unit', 'date', 'value',
                  'lower_limit', 'upper_limit', 'citation', 'p10', 'p90', 'baseline_first_year', 'baseline_last_year',
-                 'condition', 'censored')
+                 'condition', 'censored', 'unclassified', 'has_standard')
 
 
 def town_status(locality_id, site_id=None):

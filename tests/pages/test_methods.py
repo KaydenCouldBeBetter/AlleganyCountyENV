@@ -4,7 +4,7 @@ import re
 from .base import PageTestCase
 
 # Anchors other pages link to (town page, site pages, analysis pages); renaming one breaks those links.
-LINKED_FROM_OTHER_PAGES = ('standards', 'typical-ranges', 'data-status')
+LINKED_FROM_OTHER_PAGES = ('pressures', 'standards', 'typical-ranges', 'data-status')
 
 
 class MethodsPageTests(PageTestCase):
@@ -40,6 +40,14 @@ class MethodsPageTests(PageTestCase):
                      'A site without a known class is not compared.'):
             with self.subTest(text=text[:40]):
                 self.assertIn(text, self.html)
+
+    def test_distances_explain_the_site_pages_and_spills_known_only_to_their_town(self):
+        """Pressures within 2 km (P-04), the 3 nearest monitoring sites (P-06), and D67 in words."""
+        section = re.search(r'<section id="distances">(.*?)</section>', self.html, re.S).group(1)
+        for text in ('counts the pressures within 2 km of it', 'lists the 3 monitoring sites nearest to it',
+                     'are not drawn on maps and have no distances'):
+            with self.subTest(text=text):
+                self.assertIn(text, section)
 
     def test_air_quality_is_not_shown_and_says_why(self):
         """D78 (A-1): no monitor in the county; the nearest is named with its distance, and the reader is pointed on."""

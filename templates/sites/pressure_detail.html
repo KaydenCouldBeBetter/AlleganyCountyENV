@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}P-06 Pressure site: oil and gas well, cleanup site or spill (screens/public-account/P06-*.html).
+Data: web.views._pressure_detail, web.sites.pressure_facts (DEC's labels; no operator, D82), nearest_monitoring
+(nearest_monitoring_sites + town_status), source_last_retrieved (0025). The map is static/js/county-map.js focused on
+the town. A spill known only to its town (D67) has no marker and no distances.{% endcomment %}
+
+{% block title %}{{ name }} — Allegany Env Data{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'web:home' %}">Home</a></li>
+      <li><a href="{% url 'web:town_list' %}">Towns</a></li>
+      <li><a href="{% url 'web:town_detail' town.fips %}">Town of {{ town.name }}</a></li>
+      <li><span aria-current="page">{{ name }}</span></li>
+    </ol>
+  </nav>
+  <div class="site-intro">
+    <p class="ae-caption site-type-line">{% include "includes/map_marker.html" with type=site.site_type_id %}Pressure · {{ type_label|lower }} · {{ details.code_label }} <span class="ae-code">{{ details.code }}</span></p>
+    <h1>{{ name }}</h1>
+    <p class="ae-meta-line">
+      <span><a href="{% url 'web:town_detail' town.fips %}">Town of {{ town.name }}</a></span>
+      <span>Source: {{ site.data_source.name }}{% if retrieved %} · retrieved {{ retrieved|date:"Y-m-d" }}{% endif %}</span>
+    </p>
+  </div>
+  <div class="ae-disclaimer">
+    <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+    <p>Indicative only: shows proximity and screening comparisons, not cause. <a href="{% url 'web:methods' %}">Read the methods</a></p>
+  </div>
+
+  <div class="site-town-grid">
+    <section class="ae-panel site-detail-panel" aria-labelledby="facts-title">
+      <h2 id="facts-title" class="site-panel-title">{{ type_label }} details</h2>
+      <dl class="ae-dl">
+        <dt>{{ details.code_label }} number</dt><dd class="ae-code">{{ details.code }}</dd>
+        {% for term, words in details.facts %}<dt>{{ term }}</dt><dd>{{ words }}</dd>{% endfor %}
+      </dl>
+      <p class="ae-caption">{{ details.caution }}</p>
+    </section>
+
+    <section class="site-town-map" aria-label="Map">
+      <div id="county-map" class="ae-map site-map site-map--town" data-focus="{{ town.fips }}" data-legend="off"
+           aria-label="{% if details.town_only %}Map of the Town of {{ town.name }}; this spill is known only to the town, so it has no marker.{% else %}Map of the Town of {{ town.name }} with this site and the nearest monitoring sites.{% endif %}">
+        <noscript><p class="site-map-noscript">The map needs JavaScript.</p></noscript>
+      </div>
+      <p class="site-map-foot"><span class="ae-caption">{% if details.town_only %}Location known only to the town: DEC records the town, not the place, so the spill isn’t drawn.{% else %}This site and the nearest monitoring sites.{% endif %}</span>
+        <a class="ae-small" href="{% url 'web:home' %}?town={{ town.fips }}">Open on the full map</a></p>
+    </section>
+  </div>
+
+  <section class="ae-panel site-town-panel" aria-labelledby="nearest-title">
+    <h2 id="nearest-title" class="site-panel-title">Nearest monitoring sites</h2>
+    {% if details.town_only %}
+    <p class="ae-small ae-muted">Not shown: this spill is known only to the Town of {{ town.name }}, so there’s no point to measure distances from. The <a href="{% url 'web:town_detail' town.fips %}">town page</a> lists the monitoring in and near the town.</p>
+    {% elif nearest %}
+    <div class="ae-table-wrap">
+      <table class="ae-table ae-table--rich">
+        <caption class="ae-visually-hidden">Nearest monitoring sites, nearest first</caption>
+        <thead><tr><th scope="col">Site</th><th scope="col" class="ae-num">Distance</th><th scope="col">Latest status</th></tr></thead>
+        <tbody>
+          {% for n in nearest %}
+          <tr>
+            <td>
+              <div class="ae-cell-main">
+                <span class="ae-spot-ico">{% include "includes/map_marker.html" with type=n.type %}</span>
+                <span class="ae-spot-text">
+                  <a class="site-cell-name" href="{% url 'web:site_detail' n.site_id %}">{{ n.name }}</a>
+                  <span class="ae-caption">{{ n.type_label }}{% if n.code %} · <span class="ae-code">{{ n.code }}</span>{% endif %} · {{ n.town }}</span>
+                </span>
+              </div>
+            </td>
+            <td class="ae-num">{{ n.distance_km }} <span class="ae-unit">km</span></td>
+            <td class="ae-small">{{ n.status }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="ae-caption">Straight-line distances. Being near this {{ type_label|lower }} doesn’t mean a reading was affected by it.</p>
+    {% else %}
+    <p class="ae-small ae-muted">There’s no monitoring site in the county yet.</p>
+    {% endif %}
+  </section>
+
+  {% include "includes/map_data.html" %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/county-map.js' %}"></script>
+{% endblock %}

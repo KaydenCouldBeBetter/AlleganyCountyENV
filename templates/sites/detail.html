@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}P-04 / P-05 Site detail for a monitoring site (screens/public-account/P04-*.html, P05-*.html).
+Data: web.views.site_detail, web.sites (source_last_retrieved 0025, series_last_reported D62, pressures_near D67).
+The chart, the table and the measure and period controls are added in later steps (docs/session-7-site-pages-plan.md).{% endcomment %}
+
+{% block title %}{{ header.name }} — Allegany Env Data{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'web:home' %}">Home</a></li>
+      <li><a href="{% url 'web:town_list' %}">Towns</a></li>
+      <li><a href="{% url 'web:town_detail' town.fips %}">Town of {{ town.name }}</a></li>
+      <li><span aria-current="page">{{ header.name }}</span></li>
+    </ol>
+  </nav>
+  <div class="site-intro">
+    <p class="ae-caption site-type-line">{% include "includes/map_marker.html" with type=site.site_type_id %}{{ header.type_label }}{% if header.code %} · <span class="ae-code">{{ header.code }}</span>{% endif %}{% if header.live %} <span class="ae-badge ae-badge--live"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"></circle><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"></path></svg>Live</span>{% endif %}</p>
+    <h1>{{ header.name }}</h1>
+    <p class="ae-meta-line">
+      <span><a href="{% url 'web:town_detail' town.fips %}">Town of {{ town.name }}</a></span>
+      {% if site.water_class %}<span>Water class {{ site.water_class.code }} · {{ site.water_class_citation }}</span>{% else %}<span>No water class</span>{% endif %}
+      <span>Source: {{ site.data_source.name }}{% if header.retrieved %} · retrieved {{ header.retrieved|date:"Y-m-d" }}{% endif %}</span>
+    </p>
+  </div>
+  <div class="ae-disclaimer">
+    <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+    <p>Indicative only: shows proximity and screening comparisons, not cause. <a href="{% url 'web:methods' %}">Read the methods</a></p>
+  </div>
+
+  <div class="site-detail-grid">
+    <div class="site-detail-main">
+      {% if flow %}
+      {# P-05: the latest validated daily flow against this gage's typical range for the time of year. #}
+      <section class="ae-panel site-detail-panel" aria-label="Latest daily flow">
+        <div class="site-flow">
+          <div class="ae-stat"><span>Latest daily flow, {{ flow.row.date|date:"Y-m-d" }}</span><b>{{ flow.row.value }} <span class="site-flow-unit">{{ flow.row.unit }}</span></b></div>
+          <div class="site-flow-class">
+            <span class="ae-badge ae-badge--nostd"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>{{ flow.class_text }}</span>
+            {% if flow.condition != 'no_baseline' %}<span class="ae-caption">Typical range then: {{ flow.p10 }}–{{ flow.p90 }} {{ flow.row.unit }} (p10–p90, {{ flow.first_year }}–{{ flow.last_year }})</span>{% endif %}
+          </div>
+        </div>
+        <p class="ae-caption"><b>Flow classes:</b> below p10, lower than usual · p10 to p90, normal · above p90, higher than usual.</p>
+        {% if flow.row.newer_hidden %}<p class="ae-caption">Newer daily flows are provisional (not yet approved by USGS), so they aren’t shown here.</p>{% endif %}
+      </section>
+      {% endif %}
+
+      <section class="ae-panel site-detail-panel" aria-labelledby="latest-title">
+        <h2 id="latest-title" class="site-panel-title">Latest results</h2>
+        {% if latest_rows %}
+        <p class="ae-small ae-muted">The latest reading of each measure at this site, compared with the standard for its water class, or with the site’s typical range where no standard exists.</p>
+        {% include "includes/status_table.html" with rows=latest_rows caption="Latest results at this site" site_page=True %}
+        {% if any_live or any_newer %}
+        <p class="ae-caption">{% if any_live %}<b>Live</b>: the site has reported in the last 3 days. {% endif %}{% if any_newer %}Readings newer than the date shown are provisional (not yet reviewed), so they are not shown here; this page shows the latest validated reading.{% endif %}</p>
+        {% endif %}
+        {% else %}
+        <p class="ae-small ae-muted">No validated readings here yet.</p>
+        {% endif %}
+        <a class="ae-help-link" href="{% url 'web:methods' %}#standards"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"></path></svg>What does “exceeds” mean here?</a>
+      </section>
+
+      {% if selection %}
+      <section class="ae-panel site-detail-panel" aria-labelledby="readings-title">
+        <h2 id="readings-title" class="site-panel-title">Readings over time</h2>
+        {# A GET form: works without JavaScript, and the choice lives in the URL (D79). #}
+        <form class="site-controls" method="get" action="">
+          <div class="ae-field">
+            <label class="ae-label" for="site-measure">Measure</label>
+            <div class="ae-select-wrap">
+              <select class="ae-select" id="site-measure" name="measure">
+                {% for m in selection.measures %}<option value="{{ m.code }}"{% if m.selected %} selected{% endif %}>{{ m.name }} ({{ m.unit }})</option>{% endfor %}
+              </select>
+              <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+            </div>
+          </div>
+          <div class="ae-field">
+            <label class="ae-label" for="site-period">Period</label>
+            <div class="ae-select-wrap">
+              <select class="ae-select" id="site-period" name="period">
+                {% for p in selection.periods %}<option value="{{ p.code }}"{% if p.selected %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+              </select>
+              <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+            </div>
+          </div>
+          {% if may_toggle %}
+          {# D46: Analysts and above only; off on every visit; only ?provisional=1 keeps it. A real checkbox, so it #}
+          {# works without JavaScript; it looks like the design system's switch, and On/Off follows :checked.   #}
+          <label class="ae-toggle site-provisional">
+            <input type="checkbox" role="switch" name="provisional" value="1"{% if provisional %} checked{% endif %}>
+            <span class="ae-toggle-track" aria-hidden="true"></span>
+            Include provisional data
+            <span class="ae-toggle-state site-state-on" aria-hidden="true">On</span><span class="ae-toggle-state site-state-off" aria-hidden="true">Off</span>
+          </label>
+          {% endif %}
+          <button class="ae-btn ae-btn--secondary" type="submit">Show</button>
+        </form>
+        {% if provisional and table.provisional_count %}
+        <div class="ae-banner ae-banner--warning" role="status">
+          <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+          <div><strong>Includes {{ table.provisional_count }} provisional reading{{ table.provisional_count|pluralize }}.</strong> {{ table.provisional_count|pluralize:"It hasn’t,They haven’t" }} been checked by a data steward yet; {{ table.provisional_count|pluralize:"it’s,they’re" }} shown as hollow points and may change.</div>
+        </div>
+        {% elif provisional and table.count %}
+        <p class="ae-small ae-muted">No provisional readings of this measure in this period.</p>
+        {% endif %}
+        <p class="ae-small" id="readings-showing">Showing {{ selection.measure.name }} from <span class="ae-tnum">{{ selection.start|date:"Y-m-d" }}</span> to <span class="ae-tnum">{{ selection.end|date:"Y-m-d" }}</span> ({{ selection.period_label|lower }}).</p>
+
+        {% if not table.count %}
+        {# P04-empty.html: say what is missing and offer the way out. #}
+        <div class="ae-empty site-empty">
+          <svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="m7 15 4-4 3 3 5-6"></path></svg>
+          <h3>No {{ table.measure_words }} readings from {{ selection.start|date:"Y-m-d" }} to {{ selection.end|date:"Y-m-d" }}</h3>
+          <p>{% if selection.daily %}This site reported no {{ table.measure_words }} readings in this period.{% else %}Samples at this site are taken a few times a year at most, and none fall in this period.{% endif %} Try a longer period, or another measure.</p>
+          <div class="ae-row">
+            {% for link in table.empty_links %}<a class="ae-btn {% if forloop.first %}ae-btn--secondary{% else %}ae-btn--link{% endif %}" href="{{ link.url }}">{{ link.text }}</a>{% endfor %}
+          </div>
+        </div>
+        {% else %}
+        {% if table.few %}
+        <p class="ae-small">Only {{ table.few.words }} {{ table.measure_words }} reading{{ table.count|pluralize }} in this period ({% for day in table.few.dates %}<span class="ae-tnum">{{ day|date:"Y-m-d" }}</span>{% if not forloop.last %} and {% endif %}{% endfor %}), so there’s no chart; {{ table.count|pluralize:"it’s,they’re" }} listed below.</p>
+        {% endif %}
+
+        {% if table.chart %}
+        {# Hidden until static/js/site-chart.js has drawn it: without JavaScript (or Chart.js) the table below is the page. #}
+        <figure class="ae-chart site-chart" id="site-chart" hidden>
+          <div class="ae-chart-head">
+            <ul class="ae-chart-legend">
+              {% for item in table.chart.legend %}
+              <li><svg viewBox="0 0 28 12" aria-hidden="true">
+                {% if item.kind == 'line' %}<line class="c-s1" x1="0" y1="6" x2="28" y2="6"></line>
+                {% elif item.kind == 'point' %}<circle class="c-s1-pt" cx="14" cy="6" r="4"></circle>
+                {% elif item.kind == 'beyond' %}<circle class="c-exceed-pt" cx="14" cy="6" r="5"></circle>
+                {% elif item.kind == 'below' %}<path class="c-s1-pt" d="M9 2h10l-5 9z"></path>
+                {% elif item.kind == 'above' %}<path class="c-s1-pt" d="M9 10h10l-5-9z"></path>
+                {% elif item.kind == 'provisional' %}<circle class="c-prov-pt" cx="14" cy="6" r="4"></circle>
+                {% elif item.kind == 'standard' %}<line class="c-std" x1="0" y1="6" x2="28" y2="6"></line>
+                {% else %}<rect class="c-band" x="0" y="1" width="28" height="10"></rect><line class="c-band-edge" x1="0" y1="1" x2="28" y2="1"></line><line class="c-band-edge" x1="0" y1="11" x2="28" y2="11"></line>{% endif %}
+              </svg>{{ item.text }}</li>
+              {% endfor %}
+            </ul>
+            <div class="ae-seg" role="group" aria-label="View">
+              <button type="button" aria-pressed="true" data-view="chart"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="m7 15 4-4 3 3 5-6"></path></svg>Chart</button>
+              <button type="button" aria-pressed="false" data-view="table"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"></rect><path d="M3 10h18M3 15h18M9 4v16"></path></svg>Table</button>
+            </div>
+          </div>
+          <div class="ae-chart-plot site-chart-plot"><canvas role="img" aria-label="{{ table.chart.summary }}"></canvas></div>
+        </figure>
+        {{ table.chart.data|json_script:"site-chart-data" }}
+        {% endif %}
+
+        <div id="site-table">
+        <div class="ae-table-wrap">
+          <table class="ae-table">
+            <caption class="ae-visually-hidden">{{ selection.measure.name }} readings, newest first</caption>
+            <thead>
+              <tr>
+                <th scope="col">{% if selection.daily %}Date{% else %}Date and time{% endif %}</th>
+                <th scope="col" class="ae-num">Value</th>
+                <th scope="col">Status</th>
+                <th scope="col">{% if table.gage %}Compared with the typical range{% else %}Compared with the standard{% endif %}</th>
+                <th scope="col">Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in table.rows %}
+              <tr>
+                <td class="ae-tnum ae-small">{{ row.when }}</td>
+                <td class="ae-num">{{ row.value }} <span class="ae-unit">{{ table.unit }}</span></td>
+                <td>
+                  <span class="ae-badge ae-badge--{{ row.status }}">
+                    {% if row.status_icon == 'check' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
+                    {% else %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>{% endif %}{{ row.status_text }}</span>
+                </td>
+                <td>
+                  <span class="ae-badge ae-badge--{{ row.badge }}">
+                    {% if row.icon == 'alert' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+                    {% elif row.icon == 'check' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
+                    {% else %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>{% endif %}{{ row.badge_text }}</span>
+                </td>
+                <td class="ae-small">{{ row.notes|join:"; " }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% if table.pager.pages %}
+        <nav class="ae-pager" aria-label="Pages of readings">
+          {% if table.pager.previous %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ table.pager.previous }}"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg> Newer</a>{% endif %}
+          <ul>
+            {% for p in table.pager.pages %}
+            <li>{% if p.gap %}<span class="ae-page is-gap">…</span>{% else %}<a class="ae-page" href="{{ p.url }}"{% if p.current %} aria-current="page"{% endif %}>{{ p.number }}</a>{% endif %}</li>
+            {% endfor %}
+          </ul>
+          {% if table.pager.next %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ table.pager.next }}">Older <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>{% endif %}
+          <span class="ae-pager-count">Showing {{ table.pager.first|add:1 }}–{{ table.pager.last }} of {{ table.count_text }} readings</span>
+        </nav>
+        {% endif %}
+        </div>
+        {% endif %}
+
+        {% if table.gage %}
+        <p class="ae-small">No regulatory standard applies to stream flow; it’s compared with this gage’s own history for the time of year. <a href="{% url 'web:methods' %}#typical-ranges">How typical ranges work</a></p>
+        {% endif %}
+        <p class="ae-caption">Source: {{ site.data_source.name }}{% if header.retrieved %}, retrieved {{ header.retrieved|date:"Y-m-d" }}{% endif %}. {% if provisional %}Showing validated and provisional readings.{% else %}Showing validated readings only.{% endif %}</p>
+      </section>
+      {% endif %}
+    </div>
+
+    <aside class="site-detail-aside">
+      <section class="ae-panel site-detail-panel" aria-labelledby="about-title">
+        <h2 id="about-title" class="site-panel-title">About this site</h2>
+        <dl class="ae-dl">
+          <dt>Site ID</dt><dd class="ae-code">{{ site.source_site_id }}</dd>
+          <dt>Type</dt><dd>{{ site.site_type.name }}</dd>
+          <dt>Town</dt><dd><a href="{% url 'web:town_detail' town.fips %}">{{ town.name }}</a></dd>
+          <dt>Water class</dt><dd>{% if site.water_class %}{{ site.water_class.code }}{% else %}None assigned{% endif %} <a class="ae-help-link" href="{% url 'web:methods' %}#standards">What is a water class?</a></dd>
+          <dt>Location</dt><dd class="ae-tnum">{{ header.coordinates }}</dd>
+          <dt>Measures</dt><dd>{% for m in header.measures %}{{ m.name }}{% if not forloop.last %}, {% endif %}{% empty %}None yet{% endfor %}</dd>
+          <dt>Readings</dt><dd class="ae-tnum">{% if header.readings %}{{ header.readings_text }}, {{ header.first_year|date:"Y" }}{% if header.last_year.year != header.first_year.year %}–{{ header.last_year|date:"Y" }}{% endif %}{% else %}None yet{% endif %}</dd>
+        </dl>
+        {% if header.live %}<p class="ae-caption"><b>Live</b>: this site has reported in the last 3 days.</p>{% endif %}
+      </section>
+
+      <section class="ae-panel site-detail-panel" aria-labelledby="near-title">
+        <h2 id="near-title" class="site-panel-title">Pressures within {{ near.km }} km</h2>
+        {% if near.counts %}
+        <ul class="site-near-list ae-small">
+          {% for p in near.counts %}<li>{{ p.count }} {{ p.label }}</li>{% endfor %}
+        </ul>
+        {% else %}
+        <p class="ae-small ae-muted">None within {{ near.km }} km.</p>
+        {% endif %}
+        {% if near.town_only %}<p class="ae-caption">{{ near.town_only }} spill{{ near.town_only|pluralize }} in the Town of {{ town.name }} {{ near.town_only|pluralize:"is,are" }} known only to the town, so not counted here.</p>{% endif %}
+        <p class="ae-caption">Straight-line distances. Being near a pressure doesn’t mean a reading was affected by it.</p>
+        <a class="ae-small" href="{% url 'web:home' %}?town={{ town.fips }}">See them on the map</a>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if table.chart %}
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/site-chart.js' %}"></script>
+{% endif %}
+{% endblock %}

@@ -38,14 +38,15 @@ class MapQueryTests(PageTestCase):
         for f in features:
             self.assertIn(f['geometry']['type'], ('Polygon', 'MultiPolygon'))
 
-    def test_map_sites_are_this_countys_sites_with_type_and_town(self):
+    def test_map_sites_are_this_countys_sites_with_type_town_and_page(self):
         self.as_public()
         features = map_sites(Locality.objects.get(pk=self.county))['features']
         self.assertEqual([f['properties']['name'] for f in features], ['Alfred gage', 'Almond gage'])
         alfred = features[0]
         self.assertEqual(alfred['geometry'], {'type': 'Point', 'coordinates': [-107.95, 42.25]})
         self.assertEqual(alfred['properties'], {'id': self.alfred_site, 'name': 'Alfred gage', 'type': 'stream_gage',
-                                                'kind': 'monitoring', 'town': 'Alfred', 'town_fips': '9900101000'})
+                                                'kind': 'monitoring', 'url': f'/sites/{self.alfred_site}/',
+                                                'town': 'Alfred', 'town_fips': '9900101000'})
 
     def test_coordinates_are_rounded_to_five_decimals(self):
         cur = connections[DB].cursor()

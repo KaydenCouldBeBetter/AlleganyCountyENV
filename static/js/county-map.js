@@ -1,6 +1,6 @@
 // P-01 county map (templates/pages/home.html), Leaflet 1.9.4. Reads three json_script blocks:
 //   map-towns   GeoJSON towns; properties name, fips, url
-//   map-sites   GeoJSON sites; properties id, name, type, kind, town, town_fips
+//   map-sites   GeoJSON sites; properties id, name, type, kind, url (the site's page), town, town_fips
 //   map-layers  [{code, label, legend, group, count, on}] in panel order, only types that have sites
 // Colors live in site.css (.site-town, .site-marker, Leaflet overrides); this file sets none.
 // Popups are built with DOM methods, never HTML strings: names come from outside data sources.
@@ -127,12 +127,18 @@
   });
 
   // --- sites, one layer group per site type ----------------------------------------------------------------
+  // "View site" first, so a keyboard user lands on it; left out on the site's own page (P-06 draws its site).
   function sitePopup(props, layer) {
+    const actions = h('div', { class: 'site-popup-actions' });
+    if (props.url !== window.location.pathname) {
+      actions.append(h('a', { class: 'ae-btn ae-btn--primary ae-btn--sm', href: props.url }, 'View site'));
+    }
+    actions.append(h('a', { class: 'ae-btn ae-btn--secondary ae-btn--sm', href: townUrl[props.town_fips] }, 'View town summary'));
     return h('div', { class: 'site-popup' }, h('h3', {}, props.name),
       h('dl', { class: 'ae-dl' },
         h('dt', {}, 'Type'), h('dd', {}, layer.legend),
         h('dt', {}, 'Town'), h('dd', {}, `Town of ${props.town}`)),
-      h('a', { class: 'ae-btn ae-btn--secondary ae-btn--sm', href: townUrl[props.town_fips] }, 'View town summary'));
+      actions);
   }
 
   const groups = Object.fromEntries(layers.map((l) => [l.code, L.layerGroup()]));

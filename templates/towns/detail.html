@@ -69,53 +69,17 @@ A town without a monitoring site shows the nearest site and its readings (P03-no
     {% if nearest.sites_in_town %}
     <p class="ae-small ae-muted">{{ nearest.sites_in_town }} monitoring site{{ nearest.sites_in_town|pluralize }} in this town. Each reading is compared with the standard for that stream’s water class, or with the site’s typical range where no standard exists.</p>
     {% elif nearest.site_id %}
-    <p class="ae-small">There’s no monitoring site in the Town of {{ town.name }}. The nearest is <b>{{ nearest.site_name }}</b>, {{ nearest.distance_km }} km {{ nearest.direction }} in the <a href="{% url 'web:town_detail' nearest.town_fips %}">Town of {{ nearest.town_name }}</a> (straight-line distance from the town’s edge). Its latest readings are below.</p>
+    <p class="ae-small">There’s no monitoring site in the Town of {{ town.name }}. The nearest is <a href="{% url 'web:site_detail' nearest.site_id %}">{{ nearest.site_name }}</a>, {{ nearest.distance_km }} km {{ nearest.direction }} in the <a href="{% url 'web:town_detail' nearest.town_fips %}">Town of {{ nearest.town_name }}</a> (straight-line distance from the town’s edge). Its latest readings are below.</p>
     {% else %}
     <p class="ae-small ae-muted">There’s no monitoring site in the county yet.</p>
     {% endif %}
 
     {% if status_rows %}
-    <div class="ae-table-wrap">
-      <table class="ae-table ae-table--rich">
-        <caption class="ae-visually-hidden">Latest monitoring status{% if not nearest.sites_in_town %} at the nearest site{% endif %}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Site and measure</th>
-            <th scope="col" class="ae-num">Latest value</th>
-            <th scope="col">Compared with</th>
-            <th scope="col">Status</th>
-            <th scope="col">Date</th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for row in status_rows %}
-          <tr>
-            <td>
-              <div class="ae-cell-main">
-                <span class="ae-spot-ico">{% include "includes/map_marker.html" with type=row.site_type %}</span>
-                <span class="ae-spot-text">
-                  <span class="site-cell-name">{{ row.site_name }}</span>
-                  <span class="ae-caption">{{ row.parameter }} · <span class="ae-code">{{ row.code }}</span></span>
-                </span>
-              </div>
-            </td>
-            <td class="ae-num">{{ row.value }} <span class="ae-unit">{{ row.unit }}</span></td>
-            <td><span class="ae-small">{{ row.compared }}</span><br><span class="ae-caption">{{ row.compared_caption }}</span></td>
-            <td>
-              <span class="ae-badge ae-badge--{{ row.badge }}">
-                {% if row.icon == 'alert' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>
-                {% elif row.icon == 'check' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
-                {% else %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>{% endif %}{{ row.badge_text }}</span>
-            </td>
-            <td class="site-date-cell">
-              <span class="ae-tnum ae-small">{{ row.date|date:"Y-m-d" }}</span>
-              {% if row.live %}<span class="ae-badge ae-badge--live"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"></circle><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"></path></svg>Live</span>{% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </div>
+      {% if nearest.sites_in_town %}
+        {% include "includes/status_table.html" with rows=status_rows caption="Latest monitoring status" %}
+      {% else %}
+        {% include "includes/status_table.html" with rows=status_rows caption="Latest monitoring status at the nearest site" %}
+      {% endif %}
     {% endif %}
 
     {% if any_live or any_newer %}

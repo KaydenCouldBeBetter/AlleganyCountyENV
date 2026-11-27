@@ -88,11 +88,11 @@ def search(county, q):
                                 'caption': f'Town · {sites_text}',
                                 'url': reverse('web:town_detail', args=[town.fips])})
     for m, name, s in site_hits[:SITE_LIMIT]:
-        # Site pages (P-04/P-05) are not built yet: a site opens its town's page until they are.
+        # fips: the home map outlines the site's town while the result is highlighted (spotlight:highlight).
         result['sites'].append({'kind': 'site', 'id': s.pk, 'name': name, 'type': s.site_type.code, 'match': span(m),
                                 'caption': f'{TYPE_NAMES.get(s.site_type.code, s.site_type.name)} · {_site_code(s)}',
                                 'town': s.locality.name, 'fips': s.locality.fips,
-                                'url': reverse('web:town_detail', args=[s.locality.fips])})
+                                'url': reverse('web:site_detail', args=[s.pk])})
     result['town_total'], result['site_total'] = len(town_hits), len(site_hits)
     return result
 

@@ -56,11 +56,11 @@ class SearchTests(PageTestCase):
         ])
         self.assertEqual(self.run_search('wells')['towns'][0]['caption'], 'Town · no monitoring site')
 
-    def test_sites_ranked_captioned_and_opening_their_town(self):
+    def test_sites_ranked_captioned_and_opening_their_page(self):
         r = self.run_search('gage')
         self.assertEqual([(s['name'], s['match'], s['caption'], s['url']) for s in r['sites']], [
-            ('Alfred gage', [7, 11], 'Stream gage · A1', '/towns/9900101000/'),
-            ('Almond gage', [7, 11], 'Stream gage · B1', '/towns/9900102000/'),
+            ('Alfred gage', [7, 11], 'Stream gage · A1', f'/sites/{self.alfred_site}/'),
+            ('Almond gage', [7, 11], 'Stream gage · B1', f'/sites/{self.almond_site}/'),
         ])
         self.assertEqual((r['town_total'], r['site_total']), (0, 2))
 
