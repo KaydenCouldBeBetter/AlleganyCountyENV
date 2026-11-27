@@ -1,0 +1,16 @@
+{% autoescape off %}Hello,
+
+Someone used this email address to register for Allegany Env Data, but an account with this address already exists, so no new account was made.
+
+If it was you, sign in here:
+{{ login_url }}
+
+If you've forgotten your password, you can reset it here:
+{{ reset_request_url }}
+
+If it wasn't you, you can ignore this email. Your account and password haven't changed.
+
+--
+Allegany Env Data, Allegany County, NY
+Public environmental data shown by town. Results are screening comparisons, not regulatory determinations.
+{% endautoescape %}

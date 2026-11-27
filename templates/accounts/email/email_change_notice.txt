@@ -1,0 +1,15 @@
+{% autoescape off %}{% if full_name %}Hello {{ full_name }},{% else %}Hello,{% endif %}
+
+Someone, using your password, asked to change the email address on your Allegany Env Data account to {{ new_email_masked }}.
+
+Nothing has changed yet. The address only changes if the link we sent to the new address is opened within {{ valid_hours|default:24 }} hours.
+
+If this was you, you don't need to do anything here.
+
+If it wasn't you, someone may know your password. Reset it now, which also signs out your other devices:
+{{ reset_request_url }}
+
+--
+Allegany Env Data, Allegany County, NY
+Public environmental data shown by town. Results are screening comparisons, not regulatory determinations.
+{% endautoescape %}
