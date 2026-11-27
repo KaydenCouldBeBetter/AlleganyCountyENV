@@ -1,3 +1,8 @@
+# Fixed project name: without it Compose names the project after the folder, so `docker compose up` in a git
+# worktree (../AlleganyCountyENV-qwen3, …) made a new project with a new, empty volume, and the fixed container_name
+# forced the real database's container out (Nov 27, 2026). Every checkout now shares alleganycountyenv_pgdata.
+name: alleganycountyenv
+
 services:
   db:
     image: ${POSTGIS_IMAGE:-postgis/postgis:18-3.6}
