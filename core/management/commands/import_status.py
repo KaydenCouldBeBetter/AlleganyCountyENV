@@ -24,6 +24,7 @@ def _source_state(source, stale_days):
         days_since_success, error_message_line
     """
     runs = list(source.import_runs.all())
+    # The queryset is preloaded via prefetch_related in handle(); no extra query here.
 
     latest_run = max(runs, key=lambda r: r.started_at) if runs else None
     last_success = (
@@ -39,7 +40,7 @@ def _source_state(source, stale_days):
     if last_success is not None:
         success_date = timezone.localtime(last_success.finished_at).date()
         days_since_success = (today - success_date).days
-        if days_since_success >= stale_days:
+        if days_since_success > stale_days:
             is_stale = True
 
     never_succeeded = last_success is None
@@ -122,6 +123,14 @@ def _format_line(name, state):
     return lines
 
 
+def _summary(total, attention):
+    """Return the summary string for the given counts."""
+    if total == 1:
+        return f'1 source, {attention} need attention'
+    else:
+        return f'{total} sources, {attention} need attention'
+
+
 class Command(BaseCommand):
     help = 'Show import status for all data sources.'
 
@@ -142,7 +151,7 @@ class Command(BaseCommand):
         stale_days = options['stale_days']
         check = options['check']
 
-        sources = list(DataSource.objects.using(alias).order_by('name'))
+        sources = list(DataSource.objects.using(alias).order_by('name').prefetch_related('import_runs'))
         attention_count = 0
         all_lines = []
 
@@ -155,11 +164,7 @@ class Command(BaseCommand):
 
         # Summary line (Rule 7)
         total = len(sources)
-        if total == 1:
-            summary = f'1 source, {attention_count} need attention'
-        else:
-            summary = f'{total} sources, {attention_count} need attention'
-        all_lines.append(summary)
+        all_lines.append(_summary(total, attention_count))
 
         for line in all_lines:
             self.stdout.write(line)

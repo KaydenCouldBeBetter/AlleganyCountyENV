@@ -6,13 +6,18 @@ failed latest run, running latest run, no runs at all, ordering, summary line,
 """
 from datetime import timedelta
 from io import StringIO
+import re
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
 from django.utils import timezone
 
-from core.management.commands.import_status import _format_line, _source_state
+from core.management.commands.import_status import (
+    _format_line,
+    _source_state,
+    _summary,
+)
 from core.models import DataSource, ImportRun
 
 DB = 'superuser'
@@ -41,26 +46,30 @@ def _make_run(source, started_days=None, finished_days=None, status='succeeded',
     )
 
 
+class SummaryTests(TestCase):
+    databases = {DB}
+
+    def test_summary_zero(self):
+        self.assertEqual(_summary(0, 0), '0 sources, 0 need attention')
+
+    def test_summary_one_healthy(self):
+        self.assertEqual(_summary(1, 0), '1 source, 0 need attention')
+
+    def test_summary_one_needs_attention(self):
+        self.assertEqual(_summary(1, 2), '1 source, 2 need attention')
+
+    def test_summary_multiple_healthy(self):
+        self.assertEqual(_summary(5, 0), '5 sources, 0 need attention')
+
+    def test_summary_multiple_some_attention(self):
+        self.assertEqual(_summary(3, 1), '3 sources, 1 need attention')
+
+
 class SourceStateTests(TestCase):
     databases = {DB}
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls._cleanup()
-
-    @classmethod
-    def tearDownClass(cls):
-        super().tearDownClass()
-        cls._cleanup()
-
-    @classmethod
-    def _cleanup(cls):
-        ImportRun.objects.using(DB).all().delete()
-        DataSource.objects.using(DB).all().delete()
-
     def setUp(self):
-        self.source = DataSource.objects.using(DB).create(name='Test Source')
+        self.source = DataSource.objects.using(DB).create(name='Qwen test recent success')
 
     def test_recent_success_latest_succeeded(self):
         """Rule a: recent success, latest run succeeded: no flag, correct date and '5 days ago'."""
@@ -151,26 +160,52 @@ class SourceStateTests(TestCase):
         self.assertFalse(state['is_stale'])
 
 
+class StaleBoundaryTests(TestCase):
+    """Tests for the off-by-one fix: stale is strictly MORE THAN N days, not N or more."""
+    databases = {DB}
+
+    def setUp(self):
+        self.source = DataSource.objects.using(DB).create(name='Qwen test stale boundary')
+
+    def test_exact_7_days_not_stale(self):
+        """A success exactly 7 days ago is NOT stale when stale_days=7."""
+        _make_run(self.source, started_days=7, finished_days=7, status='succeeded',
+                  rows_added=10, rows_updated=0)
+        state = _source_state(self.source, stale_days=7)
+        self.assertFalse(state['is_stale'])
+        self.assertFalse(state['needs_attention'])
+        self.assertEqual(state['flag'], None)
+
+    def test_8_days_is_stale(self):
+        """A success 8 days ago is stale when stale_days=7."""
+        _make_run(self.source, started_days=8, finished_days=8, status='succeeded',
+                  rows_added=10, rows_updated=0)
+        state = _source_state(self.source, stale_days=7)
+        self.assertTrue(state['is_stale'])
+        self.assertTrue(state['needs_attention'])
+        self.assertEqual(state['flag'], 'STALE')
+
+    def test_stale_days_zero_today_not_stale(self):
+        """With --stale-days 0, a success today is not stale."""
+        _make_run(self.source, started_days=0, finished_days=0, status='succeeded',
+                  rows_added=10, rows_updated=0)
+        state = _source_state(self.source, stale_days=0)
+        self.assertFalse(state['is_stale'])
+
+    def test_stale_days_zero_yesterday_is_stale(self):
+        """With --stale-days 0, a success yesterday is stale."""
+        _make_run(self.source, started_days=1, finished_days=1, status='succeeded',
+                  rows_added=10, rows_updated=0)
+        state = _source_state(self.source, stale_days=0)
+        self.assertTrue(state['is_stale'])
+        self.assertTrue(state['needs_attention'])
+
+
 class FormatLineTests(TestCase):
     databases = {DB}
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls._cleanup()
-
-    @classmethod
-    def tearDownClass(cls):
-        super().tearDownClass()
-        cls._cleanup()
-
-    @classmethod
-    def _cleanup(cls):
-        ImportRun.objects.using(DB).all().delete()
-        DataSource.objects.using(DB).all().delete()
-
     def setUp(self):
-        self.source = DataSource.objects.using(DB).create(name='Test Source')
+        self.source = DataSource.objects.using(DB).create(name='Qwen test format')
 
     def test_padded_name_and_recent_success_line(self):
         """Format: name padded to 40, last success date, days ago, +added ~updated."""
@@ -234,81 +269,51 @@ class FormatLineTests(TestCase):
 class OrderingAndSummaryTests(TestCase):
     databases = {DB}
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls._cleanup()
-        cls.zulu = DataSource.objects.using(DB).create(name='Zulu Source')
-        cls.alpha = DataSource.objects.using(DB).create(name='Alpha Source')
-        cls.beta = DataSource.objects.using(DB).create(name='Beta Source')
-
-    @classmethod
-    def tearDownClass(cls):
-        cls._cleanup()
-        super().tearDownClass()
-
-    @classmethod
-    def _cleanup(cls):
-        ImportRun.objects.using(DB).all().delete()
-        DataSource.objects.using(DB).all().delete()
+    def setUp(self):
+        self.zulu = DataSource.objects.using(DB).create(name='Qwen test Zulu')
+        self.alpha = DataSource.objects.using(DB).create(name='Qwen test Alpha')
+        self.beta = DataSource.objects.using(DB).create(name='Qwen test Beta')
 
     def test_ordered_by_name(self):
         """Sources are ordered alphabetically by name."""
         out, err = StringIO(), StringIO()
         call_command('import_status', database=DB, stdout=out, stderr=err)
         output = out.getvalue()
-        alpha_pos = output.find('Alpha Source')
-        beta_pos = output.find('Beta Source')
-        zulu_pos = output.find('Zulu Source')
+        alpha_pos = output.find('Qwen test Alpha')
+        beta_pos = output.find('Qwen test Beta')
+        zulu_pos = output.find('Qwen test Zulu')
         self.assertLess(alpha_pos, beta_pos)
         self.assertLess(beta_pos, zulu_pos)
 
-    def test_summary_with_multiple_sources(self):
-        """Summary: 'N sources, M need attention' for multiple sources."""
-        _make_run(self.alpha, started_days=5, status='succeeded')
-        # beta and zulu have no runs → stale/never succeeded
-
+    def test_summary_regex(self):
+        """The last output line matches the summary regex and count matches actual DataSource count."""
         out, err = StringIO(), StringIO()
         call_command('import_status', database=DB, stdout=out, stderr=err)
         output = out.getvalue()
         lines = output.strip().splitlines()
-        self.assertTrue(lines[-1].startswith('3 sources'))
-        self.assertIn('need attention', lines[-1])
+        last_line = lines[-1]
+        self.assertRegex(last_line, r'^\d+ sources?, \d+ need attention$')
+        count_match = re.match(r'^(\d+)', last_line)
+        actual_count = DataSource.objects.using(DB).count()
+        self.assertEqual(int(count_match.group(1)), actual_count)
 
-    def test_summary_singular(self):
-        """Summary: '1 source' when there is exactly one source."""
-        self.beta.delete()
-        self.zulu.delete()
+    def test_qwen_sources_appear_in_output(self):
+        """Qwen-prefixed sources appear in the output alongside seed sources."""
         _make_run(self.alpha, started_days=5, status='succeeded')
 
         out, err = StringIO(), StringIO()
         call_command('import_status', database=DB, stdout=out, stderr=err)
         output = out.getvalue()
-        lines = output.strip().splitlines()
-        self.assertTrue(lines[-1].startswith('1 source'))
-        self.assertIn('need attention', lines[-1])
+        self.assertIn('Qwen test Alpha', output)
+        self.assertIn('Qwen test Beta', output)
+        self.assertIn('Qwen test Zulu', output)
 
 
 class CheckFlagTests(TestCase):
     databases = {DB}
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls._cleanup()
-
-    @classmethod
-    def tearDownClass(cls):
-        super().tearDownClass()
-        cls._cleanup()
-
-    @classmethod
-    def _cleanup(cls):
-        ImportRun.objects.using(DB).all().delete()
-        DataSource.objects.using(DB).all().delete()
-
     def setUp(self):
-        self.source = DataSource.objects.using(DB).create(name='Test Source')
+        self.source = DataSource.objects.using(DB).create(name='Qwen test check flag')
 
     def test_check_raises_when_attention_needed(self):
         """Rule i: --check raises CommandError when something needs attention."""
@@ -319,8 +324,16 @@ class CheckFlagTests(TestCase):
         self.assertIn('need attention', str(ctx.exception))
 
     def test_check_returns_normal_when_healthy(self):
-        """Rule i: --check returns normally when nothing needs attention."""
+        """Rule i: --check returns normally when nothing needs attention.
+
+        Give every existing DataSource a recent successful run (no deletions).
+        """
         _make_run(self.source, started_days=3, status='succeeded')
+        # Also give seed sources recent runs so none need attention
+        for ds in DataSource.objects.using(DB).all():
+            if not ds.import_runs.filter(status='succeeded').exists():
+                _make_run(ds, started_days=1, status='succeeded')
+
         call_command('import_status', database=DB, check=True, stdout=StringIO())
 
     def test_check_exits_1_via_call_command_error(self):
@@ -333,23 +346,8 @@ class CheckFlagTests(TestCase):
 class DatabaseValidationTests(TestCase):
     databases = {DB}
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls._cleanup()
-
-    @classmethod
-    def tearDownClass(cls):
-        super().tearDownClass()
-        cls._cleanup()
-
-    @classmethod
-    def _cleanup(cls):
-        ImportRun.objects.using(DB).all().delete()
-        DataSource.objects.using(DB).all().delete()
-
     def setUp(self):
-        self.source = DataSource.objects.using(DB).create(name='Test Source')
+        self.source = DataSource.objects.using(DB).create(name='Qwen test db validation')
 
     def test_unknown_database_alias_raises(self):
         """Rule j: unknown --database alias raises CommandError."""
@@ -360,23 +358,8 @@ class DatabaseValidationTests(TestCase):
 class ReadOnlyTests(TestCase):
     databases = {DB}
 
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        cls._cleanup()
-
-    @classmethod
-    def tearDownClass(cls):
-        super().tearDownClass()
-        cls._cleanup()
-
-    @classmethod
-    def _cleanup(cls):
-        ImportRun.objects.using(DB).all().delete()
-        DataSource.objects.using(DB).all().delete()
-
     def setUp(self):
-        self.source = DataSource.objects.using(DB).create(name='ReadOnly Source')
+        self.source = DataSource.objects.using(DB).create(name='Qwen test readonly')
 
     def test_command_writes_nothing(self):
         """Rule k: the command writes nothing to the database."""
