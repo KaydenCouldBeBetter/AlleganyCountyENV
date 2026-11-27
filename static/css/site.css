@@ -158,3 +158,35 @@ main:focus { outline: none; }
 
 /* Django messages, shown as Banners above the page content. */
 .ae-messages { display: grid; gap: var(--space-3); padding-block: var(--space-4) 0; }
+
+/* Sign-in and account pages (G-02 on; templates/accounts/): one centred panel, 480 px at most, as in the mockups. */
+.site-auth { width: 100%; max-width: 480px; margin-inline: auto; display: grid; gap: var(--space-4); }
+.site-auth-panel { display: grid; gap: var(--space-4); padding: var(--space-5); }
+.site-auth-head { display: grid; gap: 6px; }
+.site-auth-head h1 { font-size: 28px; line-height: 36px; }
+.site-auth-form { display: grid; gap: var(--space-4); }
+.site-auth-submit { width: 100%; }
+
+/* A password field with its Show / Hide button inside the box (static/js/password.js). .ae-btn sets display, which
+   overrides the browser's [hidden] rule, so restate it: the button stays hidden until the script shows it. */
+.site-password { position: relative; }
+.site-password .ae-input { width: 100%; padding-right: 72px; }
+.site-password-toggle { position: absolute; right: 6px; top: 8px; }
+.site-password-toggle[hidden] { display: none; }
+
+/* Header account menu (G-01): a <details> disclosure whose <summary> is the mockup's .ae-account button, opening the
+   design system's .ae-dropdown. Works without JS; static/js/menu.js adds Escape and click-outside. z-index above
+   Leaflet's panes (up to 1000), so the menu opens over the home map. */
+.site-account { position: relative; }
+.site-account > summary { list-style: none; }
+.site-account > summary::-webkit-details-marker { display: none; }
+.site-account[open] > summary { border-color: var(--on-brand-muted); }
+.site-account-panel { position: absolute; right: 0; top: calc(100% + var(--space-2)); width: 280px; z-index: 1100; }
+.site-account-panel .ae-dropdown-head { display: grid; gap: 2px; justify-content: stretch; }
+.site-account-panel form { margin: 0; }
+.site-account-panel .ae-btn { width: 100%; justify-content: center; }
+
+/* Phone menu, signed in: who it is, then Sign out as a row like the links above it. */
+.ae-mobile-nav .site-mobile-account { color: var(--on-brand-muted); font-size: 14px; line-height: 20px; padding-top: var(--space-3); }
+.ae-mobile-nav form { margin: 0; }
+.ae-mobile-nav .site-mobile-signout { width: 100%; min-height: 48px; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--brand-strong); color: var(--on-brand); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }

@@ -25,5 +25,6 @@ admin.site.index_title = 'Staff'
 # Public and Analyst pages (web app) are mounted at the root, after staff/ so /staff/… always reaches the admin.
 urlpatterns = [
     path('staff/', admin.site.urls),
+    path('accounts/', include('accounts.urls')),  # sign in, register, reset (docs/session-8-accounts-plan.md)
     path('', include('web.urls')),
 ]

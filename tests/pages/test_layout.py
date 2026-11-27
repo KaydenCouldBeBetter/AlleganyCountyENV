@@ -35,13 +35,15 @@ class HeaderTests(PageTestCase):
                 self.assertEqual(self.get(path).status_code, 200)
 
     def test_nav_order_is_fixed_and_marks_the_current_page(self):
-        # WCAG 3.2.3: same order on every page, in the bar and in the phone menu.
+        # WCAG 3.2.3: same order on every page, in the bar and in the phone menu. The phone menu ends with the
+        # account item, which for Public is Sign in (the bar shows it among the tools instead).
+        expected = {'ae-nav': ['Map', 'Towns', 'Methods'], 'ae-mobile-nav': ['Map', 'Towns', 'Methods', 'Sign in']}
         for path, current in PAGES.items():
             html = self.get(path).content.decode()
             for nav_class in ('ae-nav', 'ae-mobile-nav'):
                 with self.subTest(path=path, nav=nav_class):
                     links = nav_links(html, nav_class)
-                    self.assertEqual([text for text, _ in links], ['Map', 'Towns', 'Methods'])
+                    self.assertEqual([text for text, _ in links], expected[nav_class])
                     self.assertEqual([text for text, is_current in links if is_current], [current])
 
     def test_skip_link_is_the_first_link_and_targets_main(self):

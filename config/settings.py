@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'django.contrib.postgres',
     'core',
     'web',
+    'accounts',
 ]
 
 MIDDLEWARE = [
@@ -78,6 +79,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.staff_role',
+                'accounts.context_processors.account_name',
                 'web.context_processors.footer_sources',
             ],
         },

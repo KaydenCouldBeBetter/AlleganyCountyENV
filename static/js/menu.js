@@ -25,3 +25,23 @@
     }
   });
 })();
+
+// Account menu (header.html, signed in): a <details> that opens and closes by itself, with or without JS.
+// This only adds what people expect of a menu: Escape closes it (focus back on its button) and so does a click
+// anywhere outside it.
+(function () {
+  'use strict';
+  var menu = document.querySelector('details.site-account');
+  if (!menu) return;
+  var summary = menu.querySelector('summary');
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && menu.open) {
+      menu.open = false;
+      summary.focus();
+    }
+  });
+  document.addEventListener('click', function (event) {
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+})();
