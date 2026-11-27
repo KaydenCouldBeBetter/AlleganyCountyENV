@@ -1,0 +1,40 @@
+{% extends "accounts/auth_base.html" %}
+{% comment %}G-07 setup (screens/public-account/G07-setup.html, G07-setup-phone.html). Admins only, forced at the first
+sign-in (A-4). Context: qr_svg (the QR code as an SVG string drawn by segno from our own provisioning URI: the only
+value in these templates marked safe, so never pass anything typed by a user), secret_key (the same secret in groups of
+four for typing in), form (one field, code). The mockup's "Copy key" button needs a script and is not built; the key is
+plain text that can be selected. Contract: docs/session-8-page-templates.md.{% endcomment %}
+
+{% block title %}Set up two-step sign-in — Allegany Env Data{% endblock %}
+{% block panel_label %} aria-labelledby="setup-title"{% endblock %}
+
+{% block panel %}
+<div class="site-auth-head">
+  <h1 id="setup-title">Set up two-step sign-in</h1>
+  <p class="ae-muted">Admin accounts need a code from an authenticator app each time they sign in.</p>
+</div>
+{% include "accounts/includes/error_summary.html" %}
+<form method="post" class="site-auth-form" novalidate>
+  {% csrf_token %}
+  <ol class="acct-steps">
+    <li>
+      <p><b>Scan this code</b> with an authenticator app (for example Aegis, FreeOTP or Google Authenticator).</p>
+      <div class="acct-qr">
+        <div role="img" aria-label="QR code for your authenticator app">{{ qr_svg|safe }}</div>
+        <div class="acct-key">
+          <span class="ae-small">Can’t scan? Enter this key:</span>
+          <span class="ae-code">{{ secret_key }}</span>
+        </div>
+      </div>
+    </li>
+    <li>
+      <p><b>Enter the 6-digit code</b> the app shows.</p>
+      {% include "accounts/includes/field.html" with field=form.code label="Code" autocomplete="one-time-code" inputmode="numeric" required="1" %}
+    </li>
+  </ol>
+  <div class="acct-actions">
+    <button type="submit" class="ae-btn ae-btn--primary">Turn on two-step sign-in</button>
+    <a class="ae-btn ae-btn--secondary" href="{% url 'accounts:login' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

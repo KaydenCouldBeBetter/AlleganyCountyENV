@@ -1,0 +1,39 @@
+{% extends "accounts/auth_base.html" %}
+{% comment %}G-03 Register (screens/public-account/G03-desktop.html, G03-errors.html, G03-rules.html). The form has fields
+full_name, email, organization, password1, password2. There is no role field: every new account is an Analyst and the
+database refuses anything else. The same page follows a registration whether or not the email is already in use
+(US-05); that is verify_sent.html, not this page. Contract: docs/session-8-page-templates.md.{% endcomment %}
+
+{% block title %}Create an Analyst account — Allegany Env Data{% endblock %}
+{% block panel_label %} aria-labelledby="register-title"{% endblock %}
+
+{% block panel %}
+<div class="site-auth-head">
+  <h1 id="register-title">Create an Analyst account</h1>
+  <p class="ae-muted">Free. For officials, researchers and students who want the analysis tools.</p>
+</div>
+{% include "accounts/includes/error_summary.html" %}
+<div class="ae-banner ae-banner--info" role="status">
+  <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+  <div><strong>New accounts are Analyst accounts.</strong> You’ll see provisional data, flagged, and the analysis tools. Staff roles are given by an Admin.</div>
+</div>
+<form method="post" action="{% url 'accounts:register' %}" class="site-auth-form" novalidate>
+  {% csrf_token %}
+  {% include "accounts/includes/field.html" with field=form.full_name label="Full name" autocomplete="name" required="1" %}
+  {% include "accounts/includes/field.html" with field=form.email label="Email" type="email" autocomplete="email" required="1" help="We’ll send a link to confirm it." %}
+  {% include "accounts/includes/field.html" with field=form.organization label="Organization" autocomplete="organization" optional="1" %}
+  <div class="site-auth-form">
+    {% include "accounts/includes/password_field.html" with field=form.password1 label="Password" autocomplete="new-password" help="Your password must meet these rules:" %}
+    {% include "accounts/includes/password_rules.html" %}
+  </div>
+  {% include "accounts/includes/password_field.html" with field=form.password2 label="Confirm password" autocomplete="new-password" %}
+  <div class="acct-actions">
+    <button type="submit" class="ae-btn ae-btn--primary">Create account</button>
+    <a class="ae-btn ae-btn--secondary" href="{% url 'web:home' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block below %}
+<p class="acct-below">Already have an account? <a href="{% url 'accounts:login' %}">Sign in</a></p>
+{% endblock %}

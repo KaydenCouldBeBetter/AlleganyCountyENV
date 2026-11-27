@@ -1,0 +1,26 @@
+{% extends "accounts/auth_base.html" %}
+{% comment %}G-07 recovery codes, shown once right after setup. NOT IN THE MOCKUPS (the plan calls it the "optional
+mockup gap"): designed here from the same patterns, for review. Context: recovery_codes (a list of strings, each
+usable once), continue_url (where "continue" goes, for example the staff site). The view must show the codes only
+on the request that creates them, because after that they cannot be read back.{% endcomment %}
+
+{% block title %}Save your recovery codes — Allegany Env Data{% endblock %}
+{% block panel_label %} aria-labelledby="codes-title"{% endblock %}
+
+{% block panel %}
+<div class="acct-status acct-status--success"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg></div>
+<div class="site-auth-head">
+  <h1 id="codes-title">Two-step sign-in is on</h1>
+  <p class="ae-muted">Save these recovery codes now. If you lose your device, each code signs you in once.</p>
+</div>
+<div class="ae-banner ae-banner--warning" role="status">
+  <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+  <div><strong>We show these only once.</strong> Store them somewhere safe, such as a password manager. Don’t keep them in an email.</div>
+</div>
+<ul class="acct-codes" aria-label="Recovery codes">
+  {% for code in recovery_codes %}<li><span class="ae-code">{{ code }}</span></li>{% endfor %}
+</ul>
+<div class="acct-actions">
+  <a class="ae-btn ae-btn--primary" href="{{ continue_url }}">I’ve saved these codes — continue</a>
+</div>
+{% endblock %}

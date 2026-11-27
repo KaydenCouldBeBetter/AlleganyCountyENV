@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}G-08 My account (screens/public-account/G08-desktop.html, G08-phone.html). Two separate forms on one page, both
+POSTing to the page's own URL, told apart by the submit button's name="action" (profile or password). Context:
+profile_form (full_name, email, organization), password_form (old_password, new_password1, new_password2),
+pending_email (a new address waiting for its confirmation link, A-7, else empty), role ("analyst", "steward" or
+"admin"), role_label, role_since (a date). "Profile saved" and similar come through Django messages, which base.html
+already shows. Left out of the mockup's right column until their screens exist: "Your items" (saved comparisons,
+watchlist, notifications, CSV exports). Contract: docs/session-8-page-templates.md.{% endcomment %}
+
+{% block title %}My account — Allegany Env Data{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/accounts.css' %}">{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'web:home' %}">Home</a></li>
+      <li><span aria-current="page">My account</span></li>
+    </ol>
+  </nav>
+  <h1>My account</h1>
+  <div class="acct-profile">
+    <div class="acct-stack">
+      <section class="ae-panel acct-panel" aria-labelledby="profile-title">
+        <h2 id="profile-title">Profile</h2>
+        {% if pending_email %}
+        <div class="ae-banner ae-banner--info" role="status">
+          <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+          <div><strong>Confirm your new email.</strong> We sent a link to <b>{{ pending_email }}</b>. Your email stays the same until you use it.</div>
+        </div>
+        {% endif %}
+        {% include "accounts/includes/error_summary.html" with form=profile_form %}
+        <form method="post" class="site-auth-form" novalidate>
+          {% csrf_token %}
+          {% include "accounts/includes/field.html" with field=profile_form.full_name label="Full name" autocomplete="name" required="1" %}
+          {% include "accounts/includes/field.html" with field=profile_form.email label="Email" type="email" autocomplete="email" required="1" help="Changing it sends a confirmation link to the new address." %}
+          {% include "accounts/includes/field.html" with field=profile_form.organization label="Organization" autocomplete="organization" optional="1" %}
+          <div class="acct-actions"><button type="submit" name="action" value="profile" class="ae-btn ae-btn--primary">Save profile</button></div>
+        </form>
+      </section>
+
+      <section class="ae-panel acct-panel" aria-labelledby="password-title">
+        <h2 id="password-title">Change password</h2>
+        {% include "accounts/includes/error_summary.html" with form=password_form %}
+        <form method="post" class="site-auth-form" novalidate>
+          {% csrf_token %}
+          {% include "accounts/includes/password_field.html" with field=password_form.old_password label="Current password" autocomplete="current-password" %}
+          <div class="site-auth-form">
+            {% include "accounts/includes/password_field.html" with field=password_form.new_password1 label="New password" autocomplete="new-password" help="Your password must meet these rules:" %}
+            {% include "accounts/includes/password_rules.html" %}
+          </div>
+          {% include "accounts/includes/password_field.html" with field=password_form.new_password2 label="Confirm new password" autocomplete="new-password" %}
+          <div class="acct-actions"><button type="submit" name="action" value="password" class="ae-btn ae-btn--secondary">Change password</button></div>
+        </form>
+      </section>
+    </div>
+
+    <div class="acct-stack">
+      <section class="ae-panel acct-panel" aria-labelledby="role-title">
+        <h2 id="role-title">Your role</h2>
+        <div class="acct-role">
+          <span class="ae-badge ae-badge--neutral">{{ role_label }}</span>
+          {% if role_since %}<span class="ae-caption">since {{ role_since|date:"Y-m-d" }}</span>{% endif %}
+        </div>
+        {% if role == "analyst" %}
+        <ul class="ae-small acct-list">
+          <li>See provisional data, always flagged</li>
+          <li>Run exceedance, proximity, trend and comparison tools</li>
+          <li>Export results as CSV (each export is logged)</li>
+          <li>Save comparisons and follow towns and sites</li>
+        </ul>
+        {% else %}
+        <ul class="ae-small acct-list">
+          <li>Everything an Analyst can do</li>
+          <li>Open the staff site{% if role == "admin" %}, with two-step sign-in{% endif %}</li>
+          <li>Signed out after 30 minutes without activity</li>
+        </ul>
+        {% endif %}
+        <p class="ae-caption">Staff roles (Steward, Admin) are given by an Admin.</p>
+      </section>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/password.js' %}"></script>{% endblock %}

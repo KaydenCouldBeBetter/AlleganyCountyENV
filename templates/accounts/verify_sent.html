@@ -1,0 +1,34 @@
+{% extends "accounts/auth_base.html" %}
+{% comment %}G-04 Check your email (screens/public-account/G04-desktop.html, G04-resent.html). Shown after registering,
+and after "Send the link again". The words are the same whether or not the address already had an account (US-05).
+Context: email (the address typed), resent (true right after a resend), resent_at (text such as "1:41 PM ET", shown with
+resent), cooldown (whole seconds left before another send, 0 or missing when free), valid_hours (link life, default 24).
+Contract: docs/session-8-page-templates.md.{% endcomment %}
+
+{% block title %}Check your email — Allegany Env Data{% endblock %}
+{% block panel_label %} aria-labelledby="verify-sent-title"{% endblock %}
+
+{% block panel %}
+<div class="acct-status acct-status--accent"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"></rect><path d="m3 7 9 6 9-6"></path></svg></div>
+<div class="site-auth-head"><h1 id="verify-sent-title">Check your email</h1></div>
+<p>We sent a confirmation link to <b>{{ email }}</b>. Open it within {{ valid_hours|default:24 }} hours to finish setting up your account.</p>
+{% if resent %}
+<div class="ae-banner ae-banner--success" role="status">
+  <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
+  <div><strong>Sent again{% if resent_at %} at {{ resent_at }}{% endif %}.</strong> Links in earlier emails no longer work; use the newest one.</div>
+</div>
+{% endif %}
+<p class="ae-muted ae-small">Didn’t get it? Check your spam folder, then send it again.</p>
+<div class="acct-actions">
+  {% if cooldown %}
+  <button type="button" class="ae-btn ae-btn--secondary" disabled>Send again in {{ cooldown }} second{{ cooldown|pluralize }}</button>
+  {% else %}
+  <form method="post" action="{% url 'accounts:verify_resend' %}">
+    {% csrf_token %}
+    <input type="hidden" name="email" value="{{ email }}">
+    <button type="submit" class="ae-btn ae-btn--secondary">Send the link again</button>
+  </form>
+  {% endif %}
+  <a href="{% url 'accounts:register' %}">Use a different email</a>
+</div>
+{% endblock %}
