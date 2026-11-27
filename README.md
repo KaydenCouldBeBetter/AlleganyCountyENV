@@ -14,7 +14,7 @@ web app for environmental data in Allegany County, NY. Compares pressures (oil a
 PostgreSQL 18 + PostGIS (row-level security, triggers and audit log in SQL) · Django 6.1 (server-rendered) · Leaflet maps and Chart.js charts (both vendored in `static/vendor/`) · Docker Compose for the database. All open source.
 
 ## Status
-Phase 5 (implementation) is in progress. Built and tested (635 tests):
+Phase 5 (implementation) is in progress. Built and tested (636 tests):
 - the database, security layer and audit log;
 - reference data, including New York's water classes and numeric water-quality standards;
 - town boundaries;

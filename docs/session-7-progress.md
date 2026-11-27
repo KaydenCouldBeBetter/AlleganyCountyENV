@@ -1,6 +1,6 @@
 # Session 7 progress: site pages (Mac, then Fedora)
 
-**Status (Nov 26, 2026):** branch `feature/site-pages`; `manage.py test tests core` passes (635 tests, run in `envdb_test`). Every site in the county has a page at `/sites/<id>/`: monitoring sites (P-04, with the stream gage variant P-05) and pressure sites (P-06). The town page, map popups and Spotlight search link to them. **Not yet done:** merging into `main`. Plan, with how each step was built: `docs/session-7-site-pages-plan.md`.
+**Status (Nov 27, 2026):** merged into `main` (PR #8, merge commit `4333f8f`); `manage.py test tests core` passes (636 tests, run in `envdb_test`). Every site in the county has a page at `/sites/<id>/`: monitoring sites (P-04, with the stream gage variant P-05) and pressure sites (P-06). The town page, map popups and Spotlight search link to them. Plan, with how each step was built: `docs/session-7-site-pages-plan.md`.
 
 ## Steps
 One step per commit, each explained, reviewed by Kayden, then tested and broken on purpose. Steps 0–2 were built on the Mac (Nov 24), the rest on Fedora (Nov 25–26).
@@ -22,7 +22,8 @@ One step per commit, each explained, reviewed by Kayden, then tested and broken 
 | `43da924` | 7 | The pressure site page (P-06): DEC facts, town map, nearest monitoring sites (D82) |
 | `528c42c` | 8 | Links from the town page, map popups and Spotlight |
 | `515c90b` | 9 | Deliberate breaks and real-data timing; a test that the switch can't get past RLS |
-| (docs commit) | 10 | Docs: project record (D79–D83), `docs/analysis.md`, Methods "Distances", README, this file |
+| `62cce2a` | 10 | Docs: project record (D79–D83), `docs/analysis.md`, Methods "Distances", README, this file |
+| `4333f8f` | — | Merged into `main` (PR #8, Nov 27) |
 
 ### Decisions (D79–D83, in the project record)
 D79 site page layout, periods and defaults · D80 Chart.js 4.6.1, core only · D81 the retrieval date through a definer function · D82 pressure pages show only stored DEC facts, with DEC's labels · D83 "Not compared" at a site with no water class.
@@ -34,7 +35,7 @@ D79 site page layout, periods and defaults · D80 Chart.js 4.6.1, core only · D
 - **Not stored, so not shown:** the mockup's well operator, permit number, and completion and plugging dates (D82).
 
 ### Verified
-- **Tests:** 635. The site pages' tests are in `tests/pages/test_site.py`; `SiteQueryTests` reruns `SitePageTests`, so those tests count twice.
+- **Tests:** 636. The site pages' tests are in `tests/pages/test_site.py`; `SiteQueryTests` reruns `SitePageTests`, so those tests count twice.
 - **Deliberate breaks**, each caught. Steps 7–9 are listed in the plan:
   - the provisional switch offered to Public;
   - a test-only RLS policy that leaks provisional rows;
@@ -56,6 +57,7 @@ D79 site page layout, periods and defaults · D80 Chart.js 4.6.1, core only · D
   - The Wellsville gage since 2016 (3,926 days) takes 0.21 s on the server. Its chart is drawn in about 0.5 s on desktop, and 1.2–1.7 s at phone width with the CPU slowed 4×.
 
 ### Worth knowing
+- **`envdb_test` is shared** with any other checkout whose `.env` names `envdb` (the `AlleganyCountyENV-qwen` folder does). Its test runs emptied `core_datasource` here (Nov 26: 7 failures, 96 errors, all "Data source ... is missing"). Fix: `DROP DATABASE envdb_test`, then `bash db/bootstrap/test-database.sh`.
 - **`runserver --noreload` keeps old templates and code.** Restart it after edits before checking in a browser.
 - **`.ae-chart` and `.ae-empty` set `display`,** which beats the browser's `[hidden]` rule, so `site.css` restates `[hidden]` for them.
 - **`app.include_provisional` is always set,** to `'on'` or empty, never left alone: test requests share one transaction, and a value left from one request leaked into the next.
@@ -63,7 +65,7 @@ D79 site page layout, periods and defaults · D80 Chart.js 4.6.1, core only · D
 - **Logging in as an Analyst against `envdb` writes a session row,** so the switch was timed only in tests, not on real data.
 
 ## Next
-1. Merge `feature/site-pages` into `main` (pull request), then pull on the Mac.
+1. Pull `main` on the Mac and migrate `envdb` to 0025.
 2. Page size: Caddy's `encode` (Phase 7), and the badge SVGs shared through `<use>`.
 3. R9 climate (no token needed; project record, open items).
 4. Accounts (G-02/G-03). After that, the provisional switch can be reached outside tests.

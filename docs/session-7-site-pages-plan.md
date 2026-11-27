@@ -1,6 +1,6 @@
 # Session 7 plan: site pages (P-04, P-05, P-06)
 
-**Branch:** `feature/site-pages`, stacked on `data-followups` (PR #7; merge it first) · **Written:** Nov 24, 2026 · **Status:** plan only; nothing here is built yet.
+**Branch:** `feature/site-pages`, stacked on `data-followups` (PR #7; merge it first) · **Written:** Nov 24, 2026 · **Status:** built and merged into `main` (PR #8, Nov 27, 2026); results in `docs/session-7-progress.md`.
 
 Goal (US-03, US-10, US-07 in part, US-09 in part, A2, P1): every site in the county has a page at `/sites/<id>/`, linked from the town page, the map and Spotlight search. That covers water-quality sites, stream gages, groundwater wells, and the pressure sites (oil and gas wells, cleanup sites, spills).
 - **Monitoring sites** show a chart per measure, with the standard line and its citation, or the gage's typical range. They also show the water class with its citation, the source and its retrieval date, and a table alternative.
