@@ -152,12 +152,23 @@ if sys.argv[1:2] == ['test']:
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
+# NFR S1: Argon2 for every new or changed password (argon2-cffi). The others stay listed only so a password hashed
+# before the switch still verifies; Django re-hashes it with Argon2 at that user's next sign-in.
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+    'django.contrib.auth.hashers.ScryptPasswordHasher',
+]
+
+# NFR S1: at least 12 characters, plus Django's validators (the G-03 rules list shows these four).
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 12},
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
@@ -166,6 +177,29 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
+
+
+# Accounts and sessions (docs/session-8-accounts-plan.md)
+
+LOGIN_URL = '/accounts/login/'  # a path, not a URL name: the accounts URLs arrive in a later step
+LOGIN_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/'
+
+# A-6: Analysts stay signed in for 2 weeks (Django's default, stated on purpose). The 30-minute idle limit for
+# Stewards and Admins (NFR S3) is a middleware, added in a later step.
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
+
+# NFR S2: cookies are HttpOnly and SameSite=Lax. No script reads the CSRF cookie (forms carry the token), so it
+# is HttpOnly too. Secure cookies and HSTS need HTTPS, so they switch on with DJANGO_HTTPS=1 (Phase 7, behind
+# Caddy): over plain HTTP in development a Secure cookie is never sent back and nobody could sign in.
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SAMESITE = 'Lax'
+HTTPS_ONLY = os.environ.get('DJANGO_HTTPS') == '1'
+SESSION_COOKIE_SECURE = HTTPS_ONLY
+CSRF_COOKIE_SECURE = HTTPS_ONLY
+SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365 if HTTPS_ONLY else 0
 
 
 # Internationalization
