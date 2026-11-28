@@ -15,6 +15,7 @@ from django.views.generic import FormView
 from . import registration, tokens
 from .forms import RegisterForm, ResendForm, ResetPasswordForm, ResetRequestForm, SignInForm
 from .lockout import eastern, tries_left
+from .middleware import EXPIRED_EMAIL
 
 # What G-04 and G-05 show, kept in the visitor's session (never in the URL) so a reload shows the same page.
 SENT_EMAIL = 'accounts.verify.email'      # the address the page names
@@ -33,9 +34,15 @@ class SignInView(auth_views.LoginView):
     authentication_form = SignInForm
     redirect_authenticated_user = True
 
+    def get_initial(self):
+        # G-09: after the idle sign-out the email is waiting in the new session (never in the URL).
+        email = self.request.session.get(EXPIRED_EMAIL)
+        return {'username': email} if email else {}
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['tries_left'] = tries_left(self.request)
+        context['expired'] = self.request.GET.get('expired') == '1'
         return context
 
 

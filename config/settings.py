@@ -43,7 +43,7 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
+    'config.apps.StaffAdminConfig',  # django.contrib.admin with the staff site of accounts/staff.py (A-5)
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -64,6 +64,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'core.middleware.DatabaseIdentityMiddleware',  # must follow authentication; see its docstring
+    'accounts.middleware.StaffIdleTimeoutMiddleware',  # must follow identity: staff signed out after 30 idle minutes
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'axes.middleware.AxesMiddleware',  # last, as axes requires: turns a locked sign-in into the lockout page

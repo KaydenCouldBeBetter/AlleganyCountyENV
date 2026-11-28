@@ -21,8 +21,8 @@ class AuditPageTests(SecurityTestCase):
         connections['default'] = connections[DB]
         cur = connections[DB].cursor()
         cur.execute('RESET ROLE')
-        # The staff site needs is_staff to enter at all; what a user may do is decided by groups and RLS.
-        cur.execute('UPDATE auth_user SET is_staff = true')
+        # No is_staff anywhere: the staff site admits by database role (accounts/staff.py), and what a user may do is
+        # decided by groups and RLS.
         cur.execute("DELETE FROM audit.audit_log WHERE false")  # no-op: documents that the log is never cleaned here
 
     def tearDown(self):

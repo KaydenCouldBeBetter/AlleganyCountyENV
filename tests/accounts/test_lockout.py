@@ -57,14 +57,13 @@ class LockoutTests(AccountPageTestCase):
         self.assertEqual(self.fail_sign_in('jordan@example.org', times=2).status_code, 429)
         self.assertEqual(set(self.attempts().values_list('username', flat=True)), {'jordan@example.org'})
 
-    def test_every_sign_in_form_counts_against_the_same_email(self):
-        # The staff site's own login page does not lower-case what is typed; AXES_USERNAME_CALLABLE does, so failures
-        # there and on our sign-in page share one count.
-        for _ in range(3):
-            self.as_web()
-            self.browser.post('/staff/login/', {'username': 'JORDAN@Example.org', 'password': WRONG})
-        self.assertEqual(self.fail_sign_in(times=2).status_code, 429)
-        self.assertEqual(set(self.attempts().values_list('username', flat=True)), {'jordan@example.org'})
+    def test_the_staff_login_page_is_no_way_around_the_lock(self):
+        # /staff/login/ reads no password at all (accounts/staff.py), so it can't be used to keep guessing.
+        self.fail_sign_in(times=5)
+        self.as_web()
+        response = self.browser.post('/staff/login/', {'username': 'jordan@example.org', 'password': GOOD})
+        self.assertEqual(response.status_code, 302)
+        self.assertIsNone(self.signed_in_id())
 
     def test_locks_by_email_not_by_network(self):
         for n in range(5):
