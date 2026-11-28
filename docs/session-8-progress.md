@@ -25,7 +25,8 @@ One step per commit, each planned, tested twice in full, broken on purpose, and 
 | `ceae905` | 10 | My account (G-08): profile, email change by link, password change |
 | `e0a508f` | — | Review items 9 and 10 (per-network email cap, `purge_unconfirmed`) and "Haven't confirmed your email?" |
 | `988e2f4` | 11 | End to end: three journeys on the site-page fixture |
-| (this commit) | 12 | Docs: this file, `docs/security.md` sections 9–12, decisions D84–D93 |
+| `a8d61be` | 12 | Docs: this file, `docs/security.md` sections 9–12, decisions D84–D93, README |
+| — | — | `docs/session-8-overnight-report.md`: what the night did, what to check, how to merge |
 
 ### Decisions (D84–D93, in the project record)
 D84 email confirmation before sign-in · D85 `core_account` and `core_accounttoken` outside RLS · D86 lockout by email with django-axes · D87 two-step sign-in for Admins, our own flow · D88 staff site by database role, `/staff/login/` closed · D89 2 weeks for Analysts, 30 idle minutes for staff · D90 email change by link, username with it · D91 `create_admin` · D92 hash-pinned packages, Argon2, cookies · D93 per-network email cap and `purge_unconfirmed`.
