@@ -30,8 +30,13 @@ staff_role and account_name are display only (core and accounts context processo
           </div>
         </div>
       </details>
-      {% elif current != 'login' %}
+      {% else %}
+      {% if current != 'login' %}
       <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}" class="ae-hide-sm">Sign in</a>
+      {% endif %}
+      {% if current != 'register' %}
+      <a href="{% url 'accounts:register' %}" class="ae-btn ae-btn--onbrand ae-btn--sm ae-hide-sm">Register</a>
+      {% endif %}
       {% endif %}
       <button type="button" class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
     </div>
@@ -46,8 +51,13 @@ staff_role and account_name are display only (core and accounts context processo
   <a href="{% url 'accounts:profile' %}">My account</a>
   <p class="site-mobile-account">Signed in as {{ account_name }}{% if staff_role %} ({{ staff_role }}){% endif %}</p>
   <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="site-mobile-signout">Sign out</button></form>
-  {% elif current != 'login' %}
+  {% else %}
+  {% if current != 'login' %}
   <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}">Sign in</a>
+  {% endif %}
+  {% if current != 'register' %}
+  <a href="{% url 'accounts:register' %}">Register</a>
+  {% endif %}
   {% endif %}
 </nav>
 {% endwith %}
