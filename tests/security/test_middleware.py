@@ -2,7 +2,7 @@
 from django.contrib.auth import get_user_model
 from django.db import connections
 from django.http import JsonResponse
-from django.test import Client, override_settings
+from django.test import Client, RequestFactory, override_settings
 from django.urls import path
 
 from .base import DB, SecurityTestCase
@@ -64,7 +64,9 @@ class MiddlewareTests(SecurityTestCase):
         connections[DB].cursor().execute("UPDATE auth_user SET password = %s WHERE id = %s",
                                          [make_password('correct horse battery'), self.jordan])
         connections[DB].cursor().execute('SET LOCAL ROLE envdb_web')
+        # django-axes (step 5) counts attempts per request, so authenticate() needs one; Client.login() passes it on.
+        request = RequestFactory().post('/accounts/login/')
         c = Client()
-        self.assertTrue(c.login(username='jordan', password='correct horse battery'))
+        self.assertTrue(c.login(request=request, username='jordan', password='correct horse battery'))
         self.assertEqual(c.get('/t/obs/').json()['total'], 4)  # Analyst: validated + provisional
-        self.assertFalse(Client().login(username='jordan', password='wrong'))
+        self.assertFalse(Client().login(request=request, username='jordan', password='wrong'))

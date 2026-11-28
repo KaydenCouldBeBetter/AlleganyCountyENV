@@ -160,6 +160,11 @@ cffi==2.1.1 \
 Django==6.1.2 \
     --hash=sha256:141efee6ec64d1db6db90683bf734c550102450f444fb099063b0be1bd27d991 \
     --hash=sha256:a1e92451ccb8b514e91bbb3b6d186d20b4030558f116b5d9de6535455ff210b7
+# django-axes: sign-in lockout (NFR S4, A-3), vetted in docs/session-8-package-vetting.md; hashes rechecked against
+# PyPI and downloaded with --require-hashes for Linux (3.14) and macOS arm64 (3.12) on Nov 27, 2026.
+django-axes==9.0.0 \
+    --hash=sha256:863aef4563673c1e77bb3d21be1ba1d2612b0cf9d5365c27c9af9ae1c614c3c0 \
+    --hash=sha256:fb7b0322a09d8f090d5a980690cb5468dc1903d3d950f1968c4e067348d58059
 psycopg==3.3.7 \
     --hash=sha256:6574f23fd79bf129ee0616b49f6e358faf7ae1bf3a362d2ad599cf8f9c3d4935 \
     --hash=sha256:d592e88a077e01ff57f22d59f16e828b92f2b2d9f439b6679d582b48d74cf306

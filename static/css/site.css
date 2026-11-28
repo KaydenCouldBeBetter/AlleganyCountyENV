@@ -171,7 +171,8 @@ main:focus { outline: none; }
    overrides the browser's [hidden] rule, so restate it: the button stays hidden until the script shows it. */
 .site-password { position: relative; }
 .site-password .ae-input { width: 100%; padding-right: 72px; }
-.site-password-toggle { position: absolute; right: 6px; top: 8px; }
+/* Centred, not top: 8px: on phones .ae-btn--link grows to the 44 px touch size (bundle.css) and would sit low. */
+.site-password-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); }
 .site-password-toggle[hidden] { display: none; }
 
 /* Header account menu (G-01): a <details> disclosure whose <summary> is the mockup's .ae-account button, opening the

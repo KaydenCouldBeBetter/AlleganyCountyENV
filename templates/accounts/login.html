@@ -2,8 +2,10 @@
 {% load static %}
 {% comment %}G-02 Sign in (screens/public-account/G02-desktop.html, G02-wrong.html). accounts.views.SignInView, form
 accounts.forms.SignInForm. One message for every failure, so the page never tells which accounts exist. The typed
-email is kept; the password never comes back. Still to come: the attempts-left and locked states (step 5), and the
-"Forgot your password?" (step 7) and "Create an Analyst account" (step 6) links, added once those pages exist.{% endcomment %}
+email is kept; the password never comes back. After a failure: tries left before the lock (tries_left, from axes).
+Locked (G02-locked.html, accounts.lockout.lockout_response, status 429): locked_until in ET and a disabled button,
+the same for every email. Still to come: "Forgot your password?" and the locked state's Reset password (step 7),
+and "Create an Analyst account" (step 6), linked once those pages exist.{% endcomment %}
 
 {% block title %}Sign in — Allegany Env Data{% endblock %}
 
@@ -15,10 +17,15 @@ email is kept; the password never comes back. Still to come: the attempts-left a
         <h1 id="sign-in-title">Sign in</h1>
         <p class="ae-muted">Analysts, Stewards and Admins all sign in here. Browsing the map doesn’t need an account.</p>
       </div>
-      {% if form.non_field_errors %}
+      {% if locked_until %}
       <div class="ae-banner ae-banner--error" role="alert">
         <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg>
-        <div><strong>{{ form.non_field_errors.0 }}</strong> Check both and try again.</div>
+        <div><strong>Sign-in is paused for this account until {{ locked_until }} ET.</strong> There were {{ failure_limit }} failed attempts in a row. Wait until then and try again.</div>
+      </div>
+      {% elif form.non_field_errors %}
+      <div class="ae-banner ae-banner--error" role="alert">
+        <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg>
+        <div><strong>{{ form.non_field_errors.0 }}</strong> Check both and try again.{% if tries_left %} You have {{ tries_left }} tr{{ tries_left|pluralize:"y,ies" }} left before sign-in pauses for 15 minutes.{% endif %}</div>
       </div>
       {% endif %}
       <form method="post" action="{% url 'accounts:login' %}" class="site-auth-form" novalidate>
@@ -39,7 +46,11 @@ email is kept; the password never comes back. Still to come: the attempts-left a
           </div>
         </div>
         {% endwith %}
+        {% if locked_until %}
+        <button type="submit" class="ae-btn ae-btn--primary site-auth-submit" disabled>Sign in — available at {{ locked_until }}</button>
+        {% else %}
         <button type="submit" class="ae-btn ae-btn--primary site-auth-submit">Sign in</button>
+        {% endif %}
       </form>
     </section>
   </div>

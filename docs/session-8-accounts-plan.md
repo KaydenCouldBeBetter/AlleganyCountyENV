@@ -69,6 +69,11 @@ New Django app **`accounts`** for the views, forms and templates. Models stay in
 - **A-3 Sign-in lockout (S4: 5 failures in 15 min).**
   - *Recommended:* **django-axes 9.0.0**: MIT license, published Oct 30, 2026 (4 weeks old), lists Django 6.1. Use the newest release that is a few weeks old; 9.1.0 is only 5 days old. Read the 9.0 changelog before pinning it, since it's a new major version.
   - Configuration: lock by **email only, not IP**, so a shared campus or library address can't lock people out together. Lock for 15 minutes. **Access log off**, so no history of IP addresses is kept. Its tables sit outside row-level security (sign-in happens before identity is known), with explicit grants.
+  - **As built (step 5, Nov 27), two corrections to the line above:**
+    - **IP addresses are kept, briefly.** axes stores each failure's IP address and browser in `axes_accessattempt` (its lock key is email, IP and browser). The row goes when its 15 minutes pass or the next good sign-in clears it. So there's no *long-term* IP history: the success log and failure log are off, and the web role has no grants on them.
+    - **How it counts:** a failure count lives until 15 minutes pass with no new failure on it, so five failures spread over an hour still lock. That's stricter than "5 in 15 minutes".
+  - **The lock is a fixed 15 minutes:** failures during it aren't counted, so guessing on doesn't extend it.
+  - **Silenced warning:** axes's system check W006 ("no ip_address") is silenced on purpose. Counting by email alone can't be dodged by rotating browsers (tested). It doesn't stop one guess each at many emails from one address, which A-3 accepted.
   - *Alternative:* a small table of our own (about 40 lines plus tests). No dependency, but it's our own security code to maintain.
 - **A-4 Two-step sign-in for Admins (S10).**
   - *Recommended:* **django-otp 1.7.5** (Unlicense, Oct 16, 2026): TOTP plus single-use recovery codes. The QR code is drawn by **segno 1.6.6** (BSD, pure Python, no Pillow).

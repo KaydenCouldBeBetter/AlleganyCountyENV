@@ -41,8 +41,11 @@ class AccountPageTestCase(PageTestCase):
         return self.browser.get(path)
 
     def sign_in(self, email='jordan@example.org', password=GOOD, **extra):
+        """Upper-case keys (REMOTE_ADDR, HTTP_USER_AGENT) go to the request's META; the rest are form fields."""
+        meta = {key: value for key, value in extra.items() if key.isupper()}
+        fields = {key: value for key, value in extra.items() if not key.isupper()}
         self.as_web()
-        return self.browser.post('/accounts/login/', {'username': email, 'password': password, **extra})
+        return self.browser.post('/accounts/login/', {'username': email, 'password': password, **fields}, **meta)
 
     def signed_in_id(self):
         return self.browser.session.get('_auth_user_id')

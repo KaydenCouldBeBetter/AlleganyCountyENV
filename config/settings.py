@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -53,6 +54,7 @@ INSTALLED_APPS = [
     'core',
     'web',
     'accounts',
+    'axes',  # sign-in lockout (NFR S4); settings under "Accounts and sessions"
 ]
 
 MIDDLEWARE = [
@@ -64,6 +66,7 @@ MIDDLEWARE = [
     'core.middleware.DatabaseIdentityMiddleware',  # must follow authentication; see its docstring
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'axes.middleware.AxesMiddleware',  # last, as axes requires: turns a locked sign-in into the lockout page
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -186,6 +189,28 @@ AUTH_PASSWORD_VALIDATORS = [
 LOGIN_URL = '/accounts/login/'  # a path, not a URL name: the accounts URLs arrive in a later step
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
+
+# NFR S4 / A-3: lock an email after 5 failed sign-ins (django-axes 9.0.0; accounts/lockout.py explains how it counts).
+# The axes backend goes first so a locked email is refused before any password is checked.
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+AXES_FAILURE_LIMIT = 5                                    # axes defaults to 3
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = ['username']                    # by email, never by IP: shared networks don't lock each other
+AXES_USERNAME_CALLABLE = 'accounts.lockout.username'      # the email trimmed and lower-cased: one count per account
+AXES_RESET_ON_SUCCESS = True                              # a good sign-in clears earlier failures
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False     # a fixed 15 minutes; guessing on doesn't extend the lock
+AXES_LOCKOUT_CALLABLE = 'accounts.lockout.lockout_response'  # the sign-in page's locked state, not a bare 429
+AXES_DISABLE_ACCESS_LOG = True       # no record of successful sign-ins. Failure rows (with IP and browser) stay only
+                                     # until their 15 minutes pass; AXES_ENABLE_ACCESS_FAILURE_LOG stays off (default)
+AXES_ENABLE_ADMIN = False            # no axes pages in the staff site (they would show IP addresses); revisit with S-screens
+# axes.W006 warns whenever 'ip_address' is not a lockout parameter. With ['username'] alone axes counts by email across
+# every address and browser, so rotating User-Agents or cookies cannot get around one account's lock (tested in
+# tests/accounts/test_lockout.py). What it does not stop is one guess each at many emails from one address; A-3
+# accepted that so a shared campus or library network cannot lock everyone out.
+SILENCED_SYSTEM_CHECKS = ['axes.W006']
 
 # A-6: Analysts stay signed in for 2 weeks (Django's default, stated on purpose). The 30-minute idle limit for
 # Stewards and Admins (NFR S3) is a middleware, added in a later step.
