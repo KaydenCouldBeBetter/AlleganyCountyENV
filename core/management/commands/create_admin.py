@@ -14,13 +14,13 @@ from getpass import getpass
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 from django.core.validators import validate_email
 from django.db import connections, transaction
 from django.utils import timezone
 
+from accounts.forms import EMAIL_MAX, password_problems as rule_problems
 from core.models import Account
 
 PASSWORD_TRIES = 3
@@ -33,6 +33,8 @@ def clean_email(value):
         validate_email(email)
     except ValidationError:
         raise CommandError(f'{value!r} is not a valid email address.') from None
+    if len(email) > EMAIL_MAX:  # the email is also the username, which holds 150 characters
+        raise CommandError(f'That email is too long ({EMAIL_MAX} characters at most).')
     return email
 
 
@@ -53,12 +55,10 @@ def refuse_if_taken(alias, email):
         raise CommandError(f'An account with the email {email} already exists.')
 
 
-def password_problems(password, email):
-    try:
-        validate_password(password, user=User(username=email, email=email))
-    except ValidationError as exc:
-        return exc.messages
-    return []
+def password_problems(password, email, full_name):
+    """The sign-up rules (accounts.forms.password_problems), checked against this email and full name."""
+    problems = rule_problems(password, email=email, full_name=full_name)
+    return ValidationError(problems).messages if problems else []
 
 
 def create_admin(alias, email, full_name, password):
@@ -98,18 +98,18 @@ class Command(BaseCommand):
             refuse_if_taken(alias, email)
         full_name = clean_name(options['full_name'] if options['full_name'] is not None else input('Full name: '))
 
-        password = self.ask_password(email)
+        password = self.ask_password(email, full_name)
         user = create_admin(alias, email, full_name, password)
         self.stdout.write(self.style.SUCCESS(
             f'Created Admin {user.email} ({full_name}). Sign in with this email at /accounts/login/.'))
 
-    def ask_password(self, email):
+    def ask_password(self, email, full_name):
         for _ in range(PASSWORD_TRIES):
             password = getpass('Password: ')
             if getpass('Password (again): ') != password:
                 self.stderr.write('The passwords do not match.')
                 continue
-            problems = password_problems(password, email)
+            problems = password_problems(password, email, full_name)
             if not problems:
                 return password
             for problem in problems:

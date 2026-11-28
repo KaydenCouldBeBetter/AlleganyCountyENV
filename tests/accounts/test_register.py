@@ -225,6 +225,43 @@ class SameEmailTests(RegisterTestCase):
         self.assertEqual(len(mail.outbox), 1)
 
 
+class SwitchedOffTests(RegisterTestCase):
+    """Review 8: staff switching off an account that never confirmed remove its link row (S-12 will do this); from
+    then on nothing a visitor does switches it back on."""
+
+    def test_an_unconfirmed_account_without_its_link_row_stays_off(self):
+        self.register()
+        token = self.link_in(mail.outbox[0])
+        self.as_owner()
+        AccountToken.objects.filter(user__email='river@example.org').delete()  # what switching it off does
+        self.assertContains(self.open_link(token), 'This link doesn’t work')
+        mail.outbox.clear()
+        self.register(password=OTHER, full_name='Someone Else')
+        self.age_session(timedelta(seconds=61))
+        cache.clear()
+        self.resend()
+        user = self.user()
+        self.assertFalse(user.is_active)
+        self.assertTrue(check_password(GOOD, user.password))  # registering again changed nothing
+        self.assertEqual(Account.objects.get(user=user).full_name, 'River Stone')
+        self.assertIsNone(self.token_row())
+        self.assertEqual(len(mail.outbox), 2)
+        for message in mail.outbox:  # only "already registered", never a new link
+            self.assertIn('an account with this address already exists', message.body)
+            self.assertIsNone(LINK.search(message.body))
+
+
+class SendFailureTests(RegisterTestCase):
+    def test_a_failed_send_is_logged_without_the_address_and_the_page_is_the_same(self):
+        with mock.patch('django.core.mail.EmailMultiAlternatives.send', side_effect=OSError('mail server down')), \
+                self.assertLogs('accounts.emails', 'ERROR') as logs:
+            response = self.register()
+        self.assertRedirects(response, '/accounts/verify/sent/', fetch_redirect_response=False)
+        self.assertEqual(logs.output[0].splitlines()[0], 'ERROR:accounts.emails:Could not send the verify email.')
+        self.assertNotIn('river@example.org', '\n'.join(logs.output))
+        self.assertFalse(self.user().is_active)  # the account exists; "Send the link again" covers the lost email
+
+
 class CheckYourEmailTests(RegisterTestCase):
     def test_only_reached_after_registering(self):
         self.assertRedirects(self.visit('/accounts/verify/sent/'), '/accounts/register/', fetch_redirect_response=False)

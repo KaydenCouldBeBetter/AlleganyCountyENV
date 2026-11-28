@@ -4,7 +4,7 @@ the request's transaction, signed out, so the database treats the visitor as Pub
 What the visitor sees never depends on whether the email already had an account. Behind the same page:
 
 - New email: an inactive user (A-1), its account row, an Analyst membership, and a verification link.
-- An account still waiting for its link: the new name, organization and password replace the old ones and a new link
+- An account still waiting for its link (_waiting): the new name, organization and password replace the old ones and a new link
   replaces the old one, so whoever registers last decides the password the link switches on. Within 60 seconds of the
   last link nothing changes (otherwise a second registration could swap the password under a link already sent).
 - A confirmed (or deactivated) account: nothing changes; the address gets the "already registered" email, at most once
@@ -41,8 +41,13 @@ def _find(email):
 
 
 def _waiting(user, account):
-    """True while an account has never been confirmed: no verified time and not switched on by anyone."""
-    return account is not None and account.email_verified_at is None and not user.is_active
+    """True while an account is waiting for its link: never confirmed, not switched on, and holding a link row.
+
+    The link row is what tells "waiting" from "switched off by staff" for an account that never confirmed: staff
+    deactivating one delete its row (the staff users screen, S-12), and from then on neither an old link nor registering
+    again switches it back on; the address only gets the "already registered" email (review 8)."""
+    return (account is not None and account.email_verified_at is None and not user.is_active
+            and AccountToken.objects.filter(user=user, purpose=AccountToken.VERIFY).exists())
 
 
 def _last_link(user):

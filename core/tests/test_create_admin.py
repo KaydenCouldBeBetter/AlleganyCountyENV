@@ -115,6 +115,18 @@ class CreateAdminTests(TestCase):
         self.run_command(passwords=['river@example.org'] * 2 + [GOOD] * 2)
         self.assertIn('too similar', self.err.getvalue())
 
+    def test_a_password_like_the_full_name_is_refused(self):
+        # The name lives in core_account, not auth_user, so Django alone would not compare against it (review 4).
+        self.run_command(passwords=['RiverSong1234'] * 2 + [GOOD] * 2)
+        self.assertIn('This password is too similar to your name or email.', self.err.getvalue())
+        self.assertEqual(self.asked.call_count, 4)
+
+    def test_an_email_longer_than_the_username_column_is_refused_plainly(self):
+        email = 'a' * 139 + '@example.org'  # 151 characters: a valid email, too long for auth_user.username
+        with self.assertRaisesMessage(CommandError, 'That email is too long (150 characters at most).'):
+            self.run_command(email=email)
+        self.assertEqual(self.asked.call_count, 0)
+
     def test_three_bad_tries_create_nothing(self):
         with self.assertRaisesMessage(CommandError, 'No acceptable password after 3 tries; nothing was created.'):
             self.run_command(passwords=['short'] * 6)

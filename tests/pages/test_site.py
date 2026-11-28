@@ -166,10 +166,13 @@ class SitePageTests(PageTestCase):
         cls.temp = cur.fetchone()[0]
 
         def readings(site, parameter, value, days_ago):
+            # Noon New York time on the local day d days back, so each reading has its own local day whatever the
+            # hour the tests run (at 11 PM, "now minus d days" put two readings on the day the clocks went back).
             for d in days_ago:
                 cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, "
                             "entered_by_id, status, reject_reason) "
-                            "VALUES (%s, %s, now() - %s * interval '1 day', %s, %s, %s, 'validated', '')",
+                            "VALUES (%s, %s, ((now() AT TIME ZONE 'America/New_York')::date - %s + time '12:00') "
+                            "AT TIME ZONE 'America/New_York', %s, %s, %s, 'validated', '')",
                             [site, parameter, d, value, cls.source, cls.kayden])
         # Sampled: one dissolved-oxygen reading below the C(T) minimum, three temperature readings (no standard).
         cls.sampled = place('Sampled stream', 'water_quality_site', -107.96, 42.24)
@@ -212,7 +215,8 @@ class SitePageTests(PageTestCase):
         # Step 6: a provisional 9 mg/L, 50 days ago. Public never sees it; an Analyst only with ?provisional=1.
         cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, "
                     "entered_by_id, status, reject_reason) "
-                    "VALUES (%s, %s, now() - interval '50 days', 9, %s, %s, 'provisional', '')",
+                    "VALUES (%s, %s, ((now() AT TIME ZONE 'America/New_York')::date - 50 + time '12:00') "
+                    "AT TIME ZONE 'America/New_York', 9, %s, %s, 'provisional', '')",
                     [cls.charted, cls.param, cls.source, cls.kayden])
         cls.flow_gage = place('Flow gage', 'stream_gage', -107.99, 42.24)
         cur.execute("SELECT id FROM core_parameter WHERE code = 'streamflow'")
@@ -361,8 +365,8 @@ class SitePageTests(PageTestCase):
 
     def test_two_readings_get_a_sentence_and_the_table_newest_first(self):
         cur = connections[DB].cursor()
-        cur.execute("SELECT (now() - interval '700 days') AT TIME ZONE 'America/New_York', "
-                    "(now() - interval '500 days') AT TIME ZONE 'America/New_York'")
+        cur.execute("SELECT (now() AT TIME ZONE 'America/New_York')::date - 700 + time '12:00', "
+                    "(now() AT TIME ZONE 'America/New_York')::date - 500 + time '12:00'")  # as readings() places them
         older, newer = cur.fetchone()
         shown = self.readings(self.page(self.sampled))
         self.assertIn(f'Only two dissolved oxygen readings in this period ( {older:%Y-%m-%d} and {newer:%Y-%m-%d} ), '
@@ -415,8 +419,9 @@ class SitePageTests(PageTestCase):
     # --- the stream gage variant (P-05, step 4) ---
 
     def days_ago(self, n):
+        """The local (New York) date n days before today, the day readings() puts a reading on."""
         cur = connections[DB].cursor()
-        cur.execute("SELECT ((now() - %s * interval '1 day') AT TIME ZONE 'America/New_York')::date", [n])
+        cur.execute("SELECT (now() AT TIME ZONE 'America/New_York')::date - %s", [n])
         return cur.fetchone()[0]
 
     def test_a_gage_shows_its_latest_daily_flow_against_its_typical_range(self):

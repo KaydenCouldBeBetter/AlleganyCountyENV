@@ -3,6 +3,7 @@
 Each email is a subject, a plain-text body and an HTML body, sent as one multipart message. Development prints it in
 the runserver console (D23); real sending is Phase 7.
 """
+import logging
 from functools import partial
 from hashlib import sha256
 
@@ -12,6 +13,8 @@ from django.db import transaction
 from django.template.loader import render_to_string
 
 from .tokens import RESEND_AFTER
+
+logger = logging.getLogger(__name__)
 
 
 def build(name, to, context):
@@ -23,10 +26,21 @@ def build(name, to, context):
     return message
 
 
+def _send(name, message):
+    """Send, and log a failure instead of raising it. The send runs after the commit, so raising could not undo
+    anything: it would only turn the normal page into an error page, and a page that differs from the branches that
+    send nothing (review 12). A lost email is covered by "Send the link again" and by password reset. The log names
+    the kind of email, not the address."""
+    try:
+        message.send()
+    except Exception:
+        logger.exception('Could not send the %s email.', name)
+
+
 def send_after_commit(name, to, context):
     """Render now, so a template mistake fails the request that caused it, but send only once the request's
     transaction commits: nobody gets a link to an account that was rolled back."""
-    transaction.on_commit(partial(build(name, to, context).send))
+    transaction.on_commit(partial(_send, name, build(name, to, context)))
 
 
 def once_a_minute(kind, address):
