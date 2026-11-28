@@ -41,3 +41,25 @@
 - An Admin session without the record (force_login) is signed out; `reset_2fa` removes the devices and ends the session.
 - Grants: exactly the list above, and nothing for import and readonly; the function is executable by the web role only.
 - Existing tests that sign in as the Admin fixture pass the second step through a test helper that gives the fixture a confirmed device.
+
+---
+
+## Step 10: My account (G-08; A-7; review findings 2 and 5)
+
+**Page:** `/accounts/profile/` (name `accounts:profile`, the name the template contract uses; the plan's `/account/` would need a second `accounts` namespace, so the route moved under `/accounts/`). Signed-in users only (others go to sign-in with `next`). The header's account menu and the phone menu get a "My account" link.
+
+**Profile form** (`action=profile`): full name, organization, email, and a **current password box used only when the email changes** (A-7 asks for it, and the notice email says the change was made "using your password"; the template had no box, so one is added under Email, labelled for that purpose).
+- Name and organization save at once ("Profile saved. Your changes are live.", the G-08 wording).
+- A changed email (lower-cased, compared case-insensitively) needs the current password, then:
+  - a one-time link (the `email_change` purpose of `core_accounttoken`, 24 hours, a newer request replaces it) goes to the **new** address (`email_change_confirm`), and a notice to the **old** address (`email_change_notice`, the new address masked like `r***@example.org`, with the reset link);
+  - the page shows "Confirm your new email… stays the same until you use it" while the link is waiting;
+  - if the new address already belongs to another account, the page and the notice are the same but no link is sent (no way to probe which emails have accounts from here either); at most one confirmation email a minute per address.
+- **The link** (`/accounts/email/<token>/`, works signed out, then a result page without the token): under an advisory lock on the address, re-check that no other account uses it as email **or username** (review 2: username is only case-sensitively unique in Django), then change **both** `email` and `username` in one transaction and use up the link. States: changed, expired, doesn't work, and "already in use" (someone took it meanwhile). The session stays signed in (Django's session hash comes from the password, not the username).
+
+**Password form** (`action=password`): current password, new password twice, with the shared rules (name and email). Success keeps this session (`update_session_auth_hash`), signs out every other session, and an Admin keeps their second-step record (it names the device, not the password).
+
+**Review 5, wrong current passwords:** both current-password checks go through `authenticate()`, so django-axes counts a wrong one against this email exactly like a failed sign-in. The 5th wrong one in a row signs the session out and sign-in pauses for 15 minutes ("Too many wrong passwords…"). Someone holding a stolen session can't guess the password here without limit.
+
+**Role panel:** the database role (`app_role()`), its label and the template's list. The "since" date is left out: memberships have no date column (the audit log has it, but reading it is Admin-only); noted for the staff screens.
+
+**Tests** (`tests/accounts/test_profile.py`): sign-in required; name and organization saved, blank name refused; email change needs the right current password; pending banner; link to the new address, masked notice to the old; the address and username change only when the link is used, after which the new email signs in and the old doesn't; a taken address gets the same page and no link; taken in between → "already in use"; expired and replaced links; password change keeps this session and ends others; wrong current passwords count toward the lock and the 5th signs out; the role panel for each role; the header link.

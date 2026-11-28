@@ -4,7 +4,8 @@
 POSTing to the page's own URL, told apart by the submit button's name="action" (profile or password). Context:
 profile_form (full_name, email, organization), password_form (old_password, new_password1, new_password2),
 pending_email (a new address waiting for its confirmation link, A-7, else empty), role ("analyst", "steward" or
-"admin"), role_label, role_since (a date). "Profile saved" and similar come through Django messages, which base.html
+"admin"), role_label, role_since (a date; None for now, as memberships have no date). profile_form also has
+current_password, used only to change the email (A-7; added Nov 28 by accounts step 10). "Profile saved" and similar come through Django messages, which base.html
 already shows. Left out of the mockup's right column until their screens exist: "Your items" (saved comparisons,
 watchlist, notifications, CSV exports). Contract: docs/session-8-page-templates.md.{% endcomment %}
 
@@ -36,6 +37,7 @@ watchlist, notifications, CSV exports). Contract: docs/session-8-page-templates.
           {% csrf_token %}
           {% include "accounts/includes/field.html" with field=profile_form.full_name label="Full name" autocomplete="name" required="1" %}
           {% include "accounts/includes/field.html" with field=profile_form.email label="Email" type="email" autocomplete="email" required="1" help="Changing it sends a confirmation link to the new address." %}
+          {% include "accounts/includes/password_field.html" with field=profile_form.current_password label="Current password" autocomplete="current-password" help="Needed only to change your email." optional="1" %}
           {% include "accounts/includes/field.html" with field=profile_form.organization label="Organization" autocomplete="organization" optional="1" %}
           <div class="acct-actions"><button type="submit" name="action" value="profile" class="ae-btn ae-btn--primary">Save profile</button></div>
         </form>

@@ -3,19 +3,25 @@ from datetime import datetime
 from axes.utils import reset as clear_failed_sign_ins
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth import views as auth_views
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
-from django.views.generic import FormView
+from django.views.generic import FormView, View
 
-from . import registration, tokens, twostep
-from .forms import CodeForm, RegisterForm, ResendForm, ResetPasswordForm, ResetRequestForm, SignInForm
+from core.models import Account
+
+from . import profile, registration, tokens, twostep
+from .forms import (ChangePasswordForm, CodeForm, ProfileForm, RegisterForm, ResendForm, ResetPasswordForm,
+                    ResetRequestForm, SignInForm)
 from .lockout import eastern, tries_left
 from .middleware import EXPIRED_EMAIL
+from .staff import database_role
 
 # What G-04 and G-05 show, kept in the visitor's session (never in the URL) so a reload shows the same page.
 SENT_EMAIL = 'accounts.verify.email'      # the address the page names
@@ -282,3 +288,85 @@ def two_step_recovery_codes(request):
         return redirect('web:home')
     return render(request, 'accounts/2fa_recovery_codes.html',
                   {'recovery_codes': new['codes'], 'continue_url': new['next']})
+
+
+# --- G-08 My account (accounts.profile explains the email change) ----------------------------------------------------
+
+ROLE_LABELS = {'analyst': 'Analyst', 'steward': 'Steward', 'admin': 'Admin'}
+EMAIL_CHANGE_RESULT = 'accounts.email_change.result'  # [state, email] from the last email-change link opened
+
+
+@method_decorator(never_cache, name='dispatch')
+class MyAccountView(LoginRequiredMixin, View):
+    """Two forms on one page, told apart by the submit button's name="action" (profile or password)."""
+
+    def get(self, request):
+        return self.page(self.profile_form(), ChangePasswordForm(request))
+
+    def post(self, request):
+        action = request.POST.get('action')
+        if action == 'profile':
+            return self.save_profile(ProfileForm(request, request.POST))
+        if action == 'password':
+            return self.change_password(ChangePasswordForm(request, request.POST))
+        return redirect('accounts:profile')
+
+    def profile_form(self):
+        user = self.request.user
+        account = Account.objects.filter(user=user).first()
+        return ProfileForm(self.request, initial={'full_name': account.full_name if account else '', 'email': user.email,
+                                                  'organization': account.organization if account else ''})
+
+    def save_profile(self, form):
+        if not form.is_valid():
+            return self.locked_out() if form.locked else self.page(form, ChangePasswordForm(self.request))
+        user, data = self.request.user, form.cleaned_data
+        Account.objects.update_or_create(user=user, defaults={'full_name': data['full_name'],
+                                                              'organization': data['organization']})
+        if form.email_changes():
+            if profile.request_email_change(self.request, user, data['email']):
+                messages.success(self.request, f'Profile saved. Check {data["email"]} for a link to confirm your new '
+                                               'email.')
+            else:
+                messages.info(self.request, 'Profile saved. You asked for an email change less than a minute ago; '
+                                            'use the link we sent then, or try again in a minute.')
+        else:
+            messages.success(self.request, 'Profile saved. Your changes are live.')
+        return redirect('accounts:profile')
+
+    def change_password(self, form):
+        if not form.is_valid():
+            return self.locked_out() if form.locked else self.page(self.profile_form(), form)
+        form.save()
+        update_session_auth_hash(self.request, form.user)  # this session stays; every other one ends
+        messages.success(self.request, 'Password changed. You were signed out on your other devices.')
+        return redirect('accounts:profile')
+
+    def locked_out(self):
+        """The 5th wrong current password in a row (review 5): the email is locked like after 5 failed sign-ins, and
+        this session ends, so a stolen session can't keep guessing. AxesMiddleware then answers with the locked
+        sign-in page (status 429, "Sign-in is paused for this account until ..."); the redirect is only a fallback."""
+        logout(self.request)
+        return redirect('accounts:login')
+
+    def page(self, profile_form, password_form):
+        role = database_role(self.request)
+        return render(self.request, 'accounts/profile.html', {
+            'profile_form': profile_form, 'password_form': password_form,
+            'pending_email': profile.pending_email(self.request.user),
+            'role': role, 'role_label': ROLE_LABELS.get(role, 'No role'), 'role_since': None,
+        })
+
+
+def email_change(request, token):
+    """The link in the email-change confirmation. Uses it, then sends the browser to the result page, so the token
+    leaves the address bar (as with the verification link)."""
+    request.session[EMAIL_CHANGE_RESULT] = list(profile.confirm_email_change(token))
+    return redirect('accounts:email_change_result')
+
+
+@never_cache
+def email_change_result(request):
+    state, email = request.session.get(EMAIL_CHANGE_RESULT) or ('invalid', None)
+    return render(request, 'accounts/email_change_result.html',
+                  {'state': state, 'email': email, 'valid_hours': tokens.VALID_HOURS})

@@ -184,6 +184,10 @@ main:focus { outline: none; }
 .site-account[open] > summary { border-color: var(--on-brand-muted); }
 .site-account-panel { position: absolute; right: 0; top: calc(100% + var(--space-2)); width: 280px; z-index: 1100; }
 .site-account-panel .ae-dropdown-head { display: grid; gap: 2px; justify-content: stretch; }
+/* "My account" in the account menu: the header's own link rule (.ae .ae-tools a, white on brand) would make it white on
+   the white panel, so the colour is set at the same specificity plus one. */
+.ae .ae-tools .site-account-panel a.ae-dropdown-item { display: flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border-bottom: 1px solid var(--border); color: var(--accent); font-weight: 600; }
+.ae .ae-tools .site-account-panel a.ae-dropdown-item:hover { color: var(--accent-hover); background: var(--accent-tint); }
 .site-account-panel form { margin: 0; }
 .site-account-panel .ae-btn { width: 100%; justify-content: center; }
 

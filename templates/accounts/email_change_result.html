@@ -1,0 +1,32 @@
+{% extends "accounts/auth_base.html" %}
+{% comment %}After the email-change link (A-7; accounts.profile.confirm_email_change). Not in the mockups: built from
+verify_result.html's patterns. Context: state is "changed", "expired", "taken" (another account got the address after
+the request) or "invalid"; email is the new address (not for invalid); valid_hours.{% endcomment %}
+
+{% block title %}{% if state == "changed" %}Email changed{% elif state == "expired" %}This link has expired{% elif state == "taken" %}That email is already in use{% else %}This link doesn’t work{% endif %} — Allegany Env Data{% endblock %}
+{% block panel_label %} aria-labelledby="email-change-title"{% endblock %}
+
+{% block panel %}
+{% if state == "changed" %}
+<div class="acct-status acct-status--success"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg></div>
+<div class="site-auth-head"><h1 id="email-change-title">Email changed</h1></div>
+<p>Your account now uses <b>{{ email }}</b>. Sign in with it from now on.</p>
+{% elif state == "expired" %}
+<div class="acct-status acct-status--danger"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></div>
+<div class="site-auth-head"><h1 id="email-change-title">This link has expired</h1></div>
+<p>Email-change links work for {{ valid_hours|default:24 }} hours. Your email hasn’t changed. To use <b>{{ email }}</b>, ask again on My account.</p>
+{% elif state == "taken" %}
+<div class="acct-status acct-status--danger"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg></div>
+<div class="site-auth-head"><h1 id="email-change-title">That email is already in use</h1></div>
+<p>Another account uses <b>{{ email }}</b>, so your email hasn’t changed.</p>
+{% else %}
+<div class="acct-status acct-status--danger"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg></div>
+<div class="site-auth-head"><h1 id="email-change-title">This link doesn’t work</h1></div>
+<p>It may have been replaced by a newer request, or already used. Your email hasn’t changed.</p>
+{% endif %}
+<div class="acct-actions">
+  {% if user.is_authenticated %}<a class="ae-btn ae-btn--primary" href="{% url 'accounts:profile' %}">Go to My account</a>
+  {% else %}<a class="ae-btn ae-btn--primary" href="{% url 'accounts:login' %}">Sign in</a>{% endif %}
+  <a class="ae-btn ae-btn--secondary" href="{% url 'web:home' %}">Back to the map</a>
+</div>
+{% endblock %}

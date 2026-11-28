@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 
 from core.models import Account
 
-from . import emails
+from . import emails, profile
 
 # auth_user.username holds the email (create_admin, registration), and username is 150 characters at most.
 EMAIL_MAX = get_user_model()._meta.get_field('username').max_length
@@ -169,3 +169,56 @@ class CodeForm(forms.Form):
         if not self.recovery and not (code.isdigit() and len(code) == 6):
             raise ValidationError('Enter the 6 digits your app shows, without spaces.')
         return code
+
+
+class ProfileForm(forms.Form):
+    """G-08 Profile: full name, organization, email, and the current password, needed only to change the email
+    (A-7). Name and organization save at once; a new email only starts the change (accounts.profile)."""
+    full_name = RegisterForm.base_fields['full_name']
+    email = forms.EmailField(label='Email', max_length=EMAIL_MAX, error_messages=EMAIL_ERRORS)
+    organization = RegisterForm.base_fields['organization']
+    current_password = forms.CharField(label='Current password', strip=False, required=False,
+                                       widget=forms.PasswordInput)
+
+    def __init__(self, request, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.request, self.user, self.locked = request, request.user, False
+
+    clean_full_name = RegisterForm.clean_full_name
+    clean_organization = RegisterForm.clean_organization
+
+    def clean_email(self):
+        return self.cleaned_data['email'].strip().lower()
+
+    def email_changes(self):
+        return self.cleaned_data.get('email', self.user.email) != self.user.email.lower()
+
+    def clean(self):
+        cleaned = super().clean()
+        if 'email' in cleaned and self.email_changes():
+            password = cleaned.get('current_password')
+            if not password:
+                self.add_error('current_password', 'Enter your current password to change your email.')
+            elif not profile.password_is_right(self.request, self.user, password):
+                self.locked = profile.locked_out(self.request)
+                self.add_error('current_password', 'Your current password is wrong.')
+        return cleaned
+
+
+class ChangePasswordForm(ResetPasswordForm):
+    """G-08 Change password: the current password (checked through authenticate(), so wrong ones count toward the
+    lock, review 5), then the new one twice with the same rules as registration and reset."""
+    old_password = forms.CharField(label='Current password', strip=False, widget=forms.PasswordInput,
+                                   error_messages={'required': 'Enter your current password.'})
+    field_order = ['old_password', 'new_password1', 'new_password2']
+
+    def __init__(self, request, *args, **kwargs):
+        super().__init__(request.user, *args, **kwargs)
+        self.request, self.locked = request, False
+
+    def clean_old_password(self):
+        password = self.cleaned_data['old_password']
+        if not profile.password_is_right(self.request, self.user, password):
+            self.locked = profile.locked_out(self.request)
+            raise ValidationError('Your current password is wrong.')
+        return password
