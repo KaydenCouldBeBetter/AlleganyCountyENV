@@ -1,8 +1,12 @@
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm, SetPasswordForm
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+
+from core.models import Account
+
+from . import emails
 
 # auth_user.username holds the email (create_admin, registration), and username is 150 characters at most.
 EMAIL_MAX = get_user_model()._meta.get_field('username').max_length
@@ -16,6 +20,26 @@ EMAIL_ERRORS = {
 def one_line(value):
     """Trim and collapse runs of spaces, tabs and newlines to one space."""
     return ' '.join(value.split())
+
+
+MISMATCH = 'The two passwords don’t match. Type the same password in both boxes.'
+
+
+def password_problems(password, *, email, full_name):
+    """What is wrong with a new password under the G-03 rules (AUTH_PASSWORD_VALIDATORS), as errors for the field
+    that shows the rules; empty when it passes. Register, reset and My account all use this.
+
+    Django's similarity rule compares username, first_name, last_name and email, but the name lives in
+    Account.full_name (A-2) and first_name stays blank; an unsaved user carrying the name makes "not too similar to
+    your name or email" true. Django names the attribute in its message ("the username", "the first name"), which the
+    visitor never typed, so that message is said the way the rules list says it."""
+    person = get_user_model()(username=email, email=email, first_name=full_name)
+    try:
+        validate_password(password, user=person)
+    except ValidationError as exc:
+        return ['This password is too similar to your name or email.' if e.code == 'password_too_similar' else e
+                for e in exc.error_list]
+    return []
 
 
 class SignInForm(AuthenticationForm):
@@ -74,20 +98,11 @@ class RegisterForm(forms.Form):
         cleaned = super().clean()
         password1, password2 = cleaned.get('password1'), cleaned.get('password2')
         if password1 and password2 and password1 != password2:
-            self.add_error('password2', 'The two passwords don’t match. Type the same password in both boxes.')
+            self.add_error('password2', MISMATCH)
         if password1:
-            # The G-03 rules (AUTH_PASSWORD_VALIDATORS). An unsaved user carries the name and email typed here, so
-            # "not too similar to your name or email" checks what this person entered.
-            email = cleaned.get('email', '')
-            person = get_user_model()(username=email, email=email, first_name=cleaned.get('full_name', ''))
-            try:
-                validate_password(password1, user=person)
-            except ValidationError as exc:
-                # Django names the attribute ("the username", "the first name"); the form only asked for a name and
-                # an email, so say it the way the rules list does.
-                self.add_error('password1', [
-                    'This password is too similar to your name or email.' if e.code == 'password_too_similar' else e
-                    for e in exc.error_list])
+            problems = password_problems(password1, email=cleaned.get('email', ''), full_name=cleaned.get('full_name', ''))
+            if problems:
+                self.add_error('password1', problems)
         return cleaned
 
 
@@ -98,3 +113,43 @@ class ResendForm(forms.Form):
 
     def clean_email(self):
         return self.cleaned_data['email'].strip().lower()
+
+
+class ResetRequestForm(PasswordResetForm):
+    """G-06 request: one email box. Django sends the link only to an active account with a usable password whose
+    email matches (case-insensitively); for any other address it sends nothing and the next page is the same (US-05).
+    An address gets at most one reset email a minute, so the form can't be used to flood someone's inbox."""
+    email = forms.EmailField(label='Email', max_length=EMAIL_MAX, error_messages=EMAIL_ERRORS)
+
+    def clean_email(self):
+        return self.cleaned_data['email'].strip().lower()
+
+    def send_mail(self, subject_template_name, email_template_name, context, from_email, to_email,
+                  html_email_template_name=None):
+        if emails.once_a_minute('password_reset', to_email):
+            super().send_mail(subject_template_name, email_template_name, context, from_email, to_email,
+                              html_email_template_name)
+
+
+class ResetPasswordForm(SetPasswordForm):
+    """G-06 set a new password: the new password twice, checked like registration (password_problems) against this
+    account's email and full name, with the rule errors under the first box, where the rules list is."""
+    error_messages = {'password_mismatch': MISMATCH}
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(user, *args, **kwargs)
+        # The labels the page shows, so the "things to fix" list names the boxes the same way.
+        self.fields['new_password1'].label = 'New password'
+        self.fields['new_password2'].label = 'Confirm new password'
+        self.fields['new_password1'].error_messages['required'] = 'Choose a password.'
+        self.fields['new_password2'].error_messages['required'] = 'Type the same password again.'
+
+    def clean(self):
+        self.validate_passwords('new_password1', 'new_password2')
+        password = self.cleaned_data.get('new_password1')
+        if password:
+            full_name = Account.objects.filter(user=self.user).values_list('full_name', flat=True).first() or ''
+            problems = password_problems(password, email=self.user.email, full_name=full_name)
+            if problems:
+                self.add_error('new_password1', problems)
+        return self.cleaned_data

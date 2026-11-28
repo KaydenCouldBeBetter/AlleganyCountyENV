@@ -12,12 +12,9 @@ What the visitor sees never depends on whether the email already had an account.
 
 Every branch hashes the typed password, even when it is thrown away, so the time taken doesn't tell them apart either.
 """
-from hashlib import sha256
-
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.models import Group
-from django.core.cache import cache
 from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
@@ -62,15 +59,10 @@ def _send_link(request, user, full_name, now):
 
 
 def _tell_already_registered(request, email):
-    # cache.add only succeeds when the key is absent, so at most one of these per address per RESEND_AFTER. The key
-    # holds a hash, not the address. The default cache lives in the server process (one process in development);
-    # Phase 7 with several workers needs a shared cache for the limit to hold across them.
-    key = 'accounts.already_registered:' + sha256(email.encode()).hexdigest()
-    if cache.add(key, 1, timeout=int(tokens.RESEND_AFTER.total_seconds())):
+    if emails.once_a_minute('already_registered', email):
         emails.send_after_commit('already_registered', email, {
             'login_url': request.build_absolute_uri(reverse('accounts:login')),
-            # Step 7 (password reset) replaces this with the reset request page, accounts:password_reset.
-            'reset_request_url': request.build_absolute_uri(reverse('accounts:login')),
+            'reset_request_url': request.build_absolute_uri(reverse('accounts:password_reset')),
         })
 
 

@@ -189,6 +189,9 @@ AUTH_PASSWORD_VALIDATORS = [
 LOGIN_URL = '/accounts/login/'  # a path, not a URL name: the accounts URLs arrive in a later step
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/'
+# G-06: a reset link works for 24 hours (Kayden, Nov 27; Django's default is 3 days) and only once: Django's token
+# includes the password hash, so setting a new password ends it, and a newer link does not end an older unused one.
+PASSWORD_RESET_TIMEOUT = 24 * 60 * 60
 
 # NFR S4 / A-3: lock an email after 5 failed sign-ins (django-axes 9.0.0; accounts/lockout.py explains how it counts).
 # The axes backend goes first so a locked email is refused before any password is checked.

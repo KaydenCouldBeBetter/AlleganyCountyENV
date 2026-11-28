@@ -1,8 +1,11 @@
 from datetime import datetime
 
+from axes.utils import reset as clear_failed_sign_ins
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -10,7 +13,7 @@ from django.views.decorators.http import require_POST
 from django.views.generic import FormView
 
 from . import registration, tokens
-from .forms import RegisterForm, ResendForm, SignInForm
+from .forms import RegisterForm, ResendForm, ResetPasswordForm, ResetRequestForm, SignInForm
 from .lockout import eastern, tries_left
 
 # What G-04 and G-05 show, kept in the visitor's session (never in the URL) so a reload shows the same page.
@@ -18,6 +21,8 @@ SENT_EMAIL = 'accounts.verify.email'      # the address the page names
 SENT_AT = 'accounts.verify.sent_at'       # when this browser last asked for a link (ISO time): the page's cooldown
 RESENT_AT = 'accounts.verify.resent_at'   # "Sent again at 1:41 PM ET", shown once after a resend
 RESULT = 'accounts.verify.result'         # [state, email] from the last link opened
+RESET_EMAIL = 'accounts.reset.email'      # the address typed on G-06, named on the "sent" page
+RESET_HOURS = settings.PASSWORD_RESET_TIMEOUT // 3600
 
 
 class SignInView(auth_views.LoginView):
@@ -117,3 +122,51 @@ def verify_result(request):
     state, email = request.session.get(RESULT) or ('invalid', None)
     return render(request, 'accounts/verify_result.html',
                   {'state': state, 'email': email, 'valid_hours': tokens.VALID_HOURS})
+
+
+# --- G-06 Password reset: Django's views with the project's forms, templates and emails ----------------------------
+
+@method_decorator(never_cache, name='dispatch')
+class ResetRequestView(auth_views.PasswordResetView):
+    """Ask for a link. The next page is the same whether or not an account uses the address (ResetRequestForm)."""
+    form_class = ResetRequestForm
+    success_url = reverse_lazy('accounts:password_reset_done')
+    subject_template_name = 'accounts/email/password_reset_subject.txt'
+    email_template_name = 'accounts/email/password_reset.txt'
+    html_email_template_name = 'accounts/email/password_reset.html'
+    extra_email_context = {'valid_hours': RESET_HOURS}
+
+    def form_valid(self, form):
+        self.request.session[RESET_EMAIL] = form.cleaned_data['email']
+        return super().form_valid(form)
+
+
+@method_decorator(never_cache, name='dispatch')
+class ResetSentView(auth_views.PasswordResetDoneView):
+    """"If an account uses <address>, we've sent it a reset link", the same words either way."""
+
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), 'email': self.request.session.get(RESET_EMAIL),
+                'valid_hours': RESET_HOURS}
+
+
+class ResetConfirmView(auth_views.PasswordResetConfirmView):
+    """The emailed link. Django moves the token into the session and the address bar shows /set-password/ instead,
+    so the token can't leak through the Referer header or history. Setting the password ends the link (the token
+    includes the password hash) and every other session (the session hash changes). It also clears failed sign-ins
+    for this email, so a reset gets someone out of a lockout at once (G02-locked: "reset your password to get back
+    in now"). The visitor is not signed in afterwards; they sign in with the new password."""
+    form_class = ResetPasswordForm
+    success_url = reverse_lazy('accounts:password_reset_complete')
+
+    def get_context_data(self, **kwargs):
+        return {**super().get_context_data(**kwargs), 'valid_hours': RESET_HOURS}
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        clear_failed_sign_ins(username=self.user.username.strip().lower())  # the key accounts.lockout.username uses
+        return response
+
+
+class ResetDoneView(auth_views.PasswordResetCompleteView):
+    """Password changed; signed out on other devices."""

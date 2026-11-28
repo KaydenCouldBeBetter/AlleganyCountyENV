@@ -12,4 +12,8 @@ urlpatterns = [
     path('verify/resend/', views.verify_resend, name='verify_resend'),             # POST only, back to G-04
     path('verify/result/', views.verify_result, name='verify_result'),             # G-05  accounts/verify_result.html
     path('verify/<str:token>/', views.verify, name='verify'),                      # the emailed link, then G-05
+    path('password-reset/', views.ResetRequestView.as_view(), name='password_reset'),           # G-06 request
+    path('password-reset/sent/', views.ResetSentView.as_view(), name='password_reset_done'),    # G-06 sent
+    path('reset/done/', views.ResetDoneView.as_view(), name='password_reset_complete'),         # G-06 done
+    path('reset/<uidb64>/<token>/', views.ResetConfirmView.as_view(), name='password_reset_confirm'),  # emailed link
 ]

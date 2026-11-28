@@ -41,3 +41,7 @@
 .acct-list { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); }
 @media (max-width: 900px) { .acct-profile { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 480px) { .acct-codes { grid-template-columns: minmax(0, 1fr); } }
+
+/* G-02: "Forgot your password?" and, when locked, the Reset password button, on one row (G02-locked mockup). */
+.acct-links { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.acct-links > a:first-child { font-weight: 600; }

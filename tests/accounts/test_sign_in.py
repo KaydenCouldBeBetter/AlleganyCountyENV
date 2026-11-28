@@ -52,13 +52,14 @@ class AccountPageTestCase(PageTestCase):
 
 
 class SignInPageTests(AccountPageTestCase):
-    def test_the_page_has_email_and_password_and_no_link_to_the_reset_page_yet(self):
+    def test_the_page_has_email_password_and_the_forgot_password_link(self):
         html = self.visit('/accounts/login/').content.decode()
         self.assertIn('<h1 id="sign-in-title">Sign in</h1>', html)
         self.assertIn('type="email" autocomplete="username"', html)
         self.assertIn('type="password" autocomplete="current-password"', html)
         self.assertIn('name="csrfmiddlewaretoken"', html)
-        self.assertNotIn('Forgot your password', html)  # step 7
+        self.assertIn('<a href="/accounts/password-reset/">Forgot your password?</a>', html)  # step 7
+        self.assertNotIn('Reset password</a>', html)  # the button is only for the locked state
         self.assertNotIn('href="/accounts/login/?next=', html)  # no Sign in link on the sign-in page itself
         self.assertIn('aria-label="Show password" hidden>Show</button>', html)  # shown only by static/js/password.js
 

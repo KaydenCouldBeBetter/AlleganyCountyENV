@@ -4,8 +4,8 @@
 accounts.forms.SignInForm. One message for every failure, so the page never tells which accounts exist. The typed
 email is kept; the password never comes back. After a failure: tries left before the lock (tries_left, from axes).
 Locked (G02-locked.html, accounts.lockout.lockout_response, status 429): locked_until in ET and a disabled button,
-the same for every email. "New here? Create an Analyst account" sits under the panel (accounts.css). Still to come:
-"Forgot your password?" and the locked state's Reset password (step 7).{% endcomment %}
+the same for every email, with a Reset password button: a reset clears the lock (accounts.views.ResetConfirmView).
+"Forgot your password?" under the form; "New here? Create an Analyst account" under the panel (accounts.css).{% endcomment %}
 
 {% block title %}Sign in — Allegany Env Data{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/accounts.css' %}">{% endblock %}
@@ -21,7 +21,7 @@ the same for every email. "New here? Create an Analyst account" sits under the p
       {% if locked_until %}
       <div class="ae-banner ae-banner--error" role="alert">
         <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg>
-        <div><strong>Sign-in is paused for this account until {{ locked_until }} ET.</strong> There were {{ failure_limit }} failed attempts in a row. Wait until then and try again.</div>
+        <div><strong>Sign-in is paused for this account until {{ locked_until }} ET.</strong> There were {{ failure_limit }} failed attempts in a row. Wait until then, or reset your password to get back in now.</div>
       </div>
       {% elif form.non_field_errors %}
       <div class="ae-banner ae-banner--error" role="alert">
@@ -53,6 +53,10 @@ the same for every email. "New here? Create an Analyst account" sits under the p
         <button type="submit" class="ae-btn ae-btn--primary site-auth-submit">Sign in</button>
         {% endif %}
       </form>
+      <div class="acct-links">
+        <a href="{% url 'accounts:password_reset' %}">Forgot your password?</a>
+        {% if locked_until %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{% url 'accounts:password_reset' %}">Reset password</a>{% endif %}
+      </div>
     </section>
     <p class="acct-below">New here? <a href="{% url 'accounts:register' %}">Create an Analyst account</a></p>
   </div>
