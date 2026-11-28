@@ -50,6 +50,32 @@ class AccountPageTestCase(PageTestCase):
     def signed_in_id(self):
         return self.browser.session.get('_auth_user_id')
 
+    def authenticator(self, user_id=None):
+        """The Admin fixture's confirmed authenticator (made once), ready for a fresh code: last_t is cleared, since
+        django-otp accepts each 30-second code only once and tests sign in faster than that."""
+        from django_otp.plugins.otp_totp.models import TOTPDevice
+        connections[DB].cursor().execute('RESET ROLE')
+        device = (TOTPDevice.objects.filter(user_id=user_id or self.kayden, confirmed=True).first()
+                  or TOTPDevice.objects.create(user_id=user_id or self.kayden, name='Test app', confirmed=True))
+        device.last_t = -1
+        device.throttling_failure_count = 0
+        device.throttling_failure_timestamp = None
+        device.save()
+        return device
+
+    def code_for(self, device):
+        from django_otp.oath import totp
+        return f'{totp(device.bin_key, device.step, device.t0, device.digits, device.drift):06d}'
+
+    def sign_in_admin(self, email='kayden@example.org', **extra):
+        """Both steps of an Admin's sign-in (accounts.twostep): the password, then a code from their authenticator.
+        Returns the second step's response."""
+        device = self.authenticator()
+        first = self.sign_in(email, **extra)
+        assert first['Location'] == '/accounts/2fa/verify/', first['Location']
+        self.as_web()
+        return self.browser.post('/accounts/2fa/verify/', {'code': self.code_for(device)})
+
 
 class SignInPageTests(AccountPageTestCase):
     def test_the_page_has_email_password_and_the_forgot_password_link(self):

@@ -15,5 +15,8 @@ UNPROTECTED_ACCOUNT = ['core_account', 'core_accounttoken']
 # django-axes (migration 0027, NFR S4): failures are recorded during sign-in, before identity is known. Grants are
 # tested in tests/accounts/test_lockout.py.
 UNPROTECTED_AXES = ['axes_accessattempt', 'axes_accessattemptexpiration', 'axes_accesslog', 'axes_accessfailurelog']
+# django-otp (migration 0028, A-4): both steps of an Admin's sign-in run before identity is known. Grants are tested in
+# tests/accounts/test_two_step.py.
+UNPROTECTED_OTP = ['otp_totp_totpdevice', 'otp_static_staticdevice', 'otp_static_statictoken']
 REFERENCE = ['core_locality', 'core_datasource', 'core_unit', 'core_parameter', 'core_waterclass', 'core_standard',
              'core_sitetype', 'core_qualifier']

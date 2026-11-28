@@ -16,4 +16,7 @@ urlpatterns = [
     path('password-reset/sent/', views.ResetSentView.as_view(), name='password_reset_done'),    # G-06 sent
     path('reset/done/', views.ResetDoneView.as_view(), name='password_reset_complete'),         # G-06 done
     path('reset/<uidb64>/<token>/', views.ResetConfirmView.as_view(), name='password_reset_confirm'),  # emailed link
+    path('2fa/setup/', views.two_step_setup, name='2fa_setup'),                            # G-07 setup (Admins)
+    path('2fa/verify/', views.two_step_verify, name='2fa_verify'),                         # G-07 sign-in code
+    path('2fa/recovery-codes/', views.two_step_recovery_codes, name='2fa_recovery_codes'), # shown once after setup
 ]

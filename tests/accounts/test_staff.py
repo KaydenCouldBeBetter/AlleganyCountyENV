@@ -36,7 +36,7 @@ class StaffSiteTests(AccountPageTestCase):
         for email in ('sam@example.org', 'kayden@example.org'):
             with self.subTest(email=email):
                 self.browser = Client()
-                self.sign_in(email)
+                self.sign_in_admin(email) if email.startswith('kayden') else self.sign_in(email)
                 response = self.staff_get()
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'Allegany Env — Staff')
@@ -104,7 +104,7 @@ class IdleSignOutTests(AccountPageTestCase):
         self.assertRedirects(again, '/towns/?sort=name', fetch_redirect_response=False)
 
     def test_29_idle_minutes_are_fine_and_each_request_restarts_the_clock(self):
-        self.sign_in('kayden@example.org')
+        self.sign_in_admin()
         self.go('/')
         self.idle_for(29)
         self.assertEqual(self.go('/towns/').status_code, 200)
@@ -147,3 +147,6 @@ class MiddlewareOrderTests(SimpleTestCase):
                         order.index('accounts.middleware.StaffIdleTimeoutMiddleware'))
         self.assertLess(order.index('django.contrib.sessions.middleware.SessionMiddleware'),
                         order.index('accounts.middleware.StaffIdleTimeoutMiddleware'))
+        # The same holds for the two-step check (step 9), which also asks app_role().
+        self.assertLess(order.index('core.middleware.DatabaseIdentityMiddleware'),
+                        order.index('accounts.middleware.AdminSecondStepMiddleware'))

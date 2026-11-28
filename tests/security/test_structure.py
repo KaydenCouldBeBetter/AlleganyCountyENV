@@ -1,7 +1,7 @@
 from django.db import connections
 
 from .base import DB, SecurityTestCase
-from .tables import PROTECTED, UNPROTECTED_ACCOUNT, UNPROTECTED_AXES, UNPROTECTED_DJANGO
+from .tables import PROTECTED, UNPROTECTED_ACCOUNT, UNPROTECTED_AXES, UNPROTECTED_DJANGO, UNPROTECTED_OTP
 
 
 class GuardTests(SecurityTestCase):
@@ -50,7 +50,7 @@ class CatalogTests(SecurityTestCase):
     def test_django_infrastructure_tables_are_outside_rls(self):
         cur = connections[DB].cursor()
         cur.execute("SELECT relname FROM pg_class WHERE relname = ANY(%s) AND relrowsecurity",
-                    [UNPROTECTED_DJANGO + UNPROTECTED_ACCOUNT + UNPROTECTED_AXES])
+                    [UNPROTECTED_DJANGO + UNPROTECTED_ACCOUNT + UNPROTECTED_AXES + UNPROTECTED_OTP])
         self.assertEqual(cur.fetchall(), [])
 
     def test_no_superuser_flag_possible(self):

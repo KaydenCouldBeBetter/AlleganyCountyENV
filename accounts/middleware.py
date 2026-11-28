@@ -5,6 +5,7 @@ from django.contrib.auth import REDIRECT_FIELD_NAME, logout
 from django.shortcuts import redirect
 from django.urls import reverse
 
+from . import twostep
 from .staff import STAFF_ROLES, database_role
 
 IDLE_LIMIT_SECONDS = 30 * 60           # NFR S3 / A-6: staff are signed out after 30 minutes without a request
@@ -36,4 +37,23 @@ class StaffIdleTimeoutMiddleware:
                     query[REDIRECT_FIELD_NAME] = request.get_full_path()
                 return redirect(f"{reverse('accounts:login')}?{urlencode(query)}")
             request.session[LAST_SEEN] = now
+        return self.get_response(request)
+
+
+class AdminSecondStepMiddleware:
+    """Sign out an Admin session that didn't pass the second step with a device that still exists (A-4): a session
+    from before two-step sign-in existed, someone made an Admin while signed in, or an authenticator removed by
+    reset_2fa. accounts.twostep makes sure a normal Admin sign-in never gets here.
+
+    Must follow core.middleware.DatabaseIdentityMiddleware (the role comes from app_role()). The role check is the
+    only query under the Admin identity; a session that fails gets only the redirect to sign in again."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.user.is_authenticated and database_role(request) == 'admin' and not twostep.passed(request):
+            logout(request)
+            query = {REDIRECT_FIELD_NAME: request.get_full_path()} if request.method == 'GET' else {}
+            return redirect(f"{reverse('accounts:login')}{'?' + urlencode(query) if query else ''}")
         return self.get_response(request)

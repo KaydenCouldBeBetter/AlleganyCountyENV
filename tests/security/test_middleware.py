@@ -5,7 +5,7 @@ from django.http import JsonResponse
 from django.test import Client, RequestFactory, override_settings
 from django.urls import path
 
-from .base import DB, SecurityTestCase
+from .base import DB, SecurityTestCase, pass_second_step
 
 
 def observations_view(request):
@@ -35,8 +35,10 @@ class MiddlewareTests(SecurityTestCase):
     def get(self, who=None):
         c = Client()
         if who:
+            connections[DB].cursor().execute('RESET ROLE')  # the fixture writer gives an Admin their second step
             user = get_user_model().objects.using(DB).get(pk=self.users[who])
             c.force_login(user)
+            pass_second_step(c, user)
         connections[DB].cursor().execute('SET LOCAL ROLE envdb_web')
         return c.get('/t/obs/').json()
 

@@ -12,8 +12,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from django.views.generic import FormView
 
-from . import registration, tokens
-from .forms import RegisterForm, ResendForm, ResetPasswordForm, ResetRequestForm, SignInForm
+from . import registration, tokens, twostep
+from .forms import CodeForm, RegisterForm, ResendForm, ResetPasswordForm, ResetRequestForm, SignInForm
 from .lockout import eastern, tries_left
 from .middleware import EXPIRED_EMAIL
 
@@ -33,6 +33,15 @@ class SignInView(auth_views.LoginView):
     template_name = 'accounts/login.html'
     authentication_form = SignInForm
     redirect_authenticated_user = True
+
+    def form_valid(self, form):
+        """The password is right. An Admin is not signed in yet: the second step (G-07) comes first, and until it
+        passes the database sees a Public visitor (accounts.twostep)."""
+        user = form.get_user()
+        if not twostep.is_admin(user):
+            return super().form_valid(form)
+        twostep.begin(self.request, user, self.get_success_url())
+        return redirect('accounts:2fa_verify' if twostep.confirmed_totp(user) else 'accounts:2fa_setup')
 
     def get_initial(self):
         # G-09: after the idle sign-out the email is waiting in the new session (never in the URL).
@@ -177,3 +186,99 @@ class ResetConfirmView(auth_views.PasswordResetConfirmView):
 
 class ResetDoneView(auth_views.PasswordResetCompleteView):
     """Password changed; signed out on other devices."""
+
+
+# --- G-07 Two-step sign-in for Admins (accounts.twostep explains the flow) ------------------------------------------
+
+WRONG_CODE = 'That code didn’t work. Check the app shows Allegany Env Data and try the newest code.'
+TOO_MANY = 'Too many wrong codes. Sign in again with your password.'
+
+
+def _start_again(request, message):
+    messages.error(request, message)
+    return redirect('accounts:login')
+
+
+@never_cache
+def two_step_setup(request):
+    """G-07 setup, forced at an Admin's first sign-in: scan, then enter the first code to turn it on."""
+    user = twostep.pending_user(request)
+    if user is None:
+        return redirect('accounts:login')
+    if twostep.confirmed_totp(user):
+        return redirect('accounts:2fa_verify')
+    device = twostep.setup_device(request, user)
+    form = CodeForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        if _must_wait(form, device):
+            pass
+        elif device.verify_token(form.cleaned_data['code']):
+            codes = twostep.confirm_setup(user, device)
+            next_url = twostep.complete(request, user, device)
+            request.session[twostep.NEW_CODES] = {'codes': codes, 'next': next_url}
+            return redirect('accounts:2fa_recovery_codes')
+        elif twostep.count_wrong(request):
+            return _start_again(request, TOO_MANY)
+        else:
+            form.add_error('code', WRONG_CODE)
+        _empty_code_box(form)
+    return render(request, 'accounts/2fa_setup.html', {
+        'form': form, 'qr_svg': twostep.qr_svg(device), 'secret_key': twostep.secret_key(device)})
+
+
+@never_cache
+def two_step_verify(request):
+    """G-07 sign-in code: the second step for an Admin who has set up an authenticator."""
+    user = twostep.pending_user(request)
+    if user is None:
+        return redirect('accounts:login')
+    totp = twostep.confirmed_totp(user)
+    if totp is None:
+        return redirect('accounts:2fa_setup')
+    use_recovery = request.GET.get('recovery') == '1'
+    device = twostep.recovery_device(user) if use_recovery else totp
+    form = CodeForm(request.POST or None, recovery=use_recovery)
+    if request.method == 'POST' and form.is_valid():
+        code = form.cleaned_data['code']
+        if device is not None and _must_wait(form, device):
+            pass
+        elif device is not None and device.verify_token(twostep.clean_recovery_code(code) if use_recovery else code):
+            next_url = twostep.complete(request, user, device)
+            if use_recovery:
+                left = device.token_set.count()
+                messages.warning(request, f'You used a recovery code. {left} recovery code{"" if left == 1 else "s"} '
+                                          'left. If you lost your device, ask another Admin to reset two-step sign-in.')
+            return redirect(next_url)
+        elif twostep.count_wrong(request):
+            return _start_again(request, TOO_MANY)
+        else:
+            form.add_error('code', WRONG_CODE)
+        _empty_code_box(form)
+    return render(request, 'accounts/2fa_verify.html', {'form': form, 'use_recovery': use_recovery})
+
+
+def _empty_code_box(form):
+    """A refused code is never right again (codes change every 30 seconds, recovery codes are single-use), so the box
+    comes back empty for the next one."""
+    form.data = form.data.copy()
+    form.data['code'] = ''
+
+
+def _must_wait(form, device):
+    """django-otp's throttle asks for a pause after wrong codes (1, 2, 4, 8... seconds, kept on the device). A try
+    during the pause isn't checked and isn't counted as one of the 5; the page says how long to wait."""
+    wait = twostep.wait_seconds(device)
+    if wait:
+        form.add_error('code', f'Too many tries in a row. Wait {wait} second{"" if wait == 1 else "s"}, then enter the '
+                               'newest code.')
+    return bool(wait)
+
+
+@never_cache
+def two_step_recovery_codes(request):
+    """The 10 recovery codes, shown once right after setup: taken out of the session as they are shown."""
+    new = request.session.pop(twostep.NEW_CODES, None)
+    if not new or not request.user.is_authenticated:
+        return redirect('web:home')
+    return render(request, 'accounts/2fa_recovery_codes.html',
+                  {'recovery_codes': new['codes'], 'continue_url': new['next']})

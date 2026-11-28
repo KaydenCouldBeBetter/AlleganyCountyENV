@@ -55,6 +55,9 @@ INSTALLED_APPS = [
     'web',
     'accounts',
     'axes',  # sign-in lockout (NFR S4); settings under "Accounts and sessions"
+    'django_otp',  # two-step sign-in for Admins (NFR S10, A-4): device models only; our own flow (accounts/twostep.py)
+    'django_otp.plugins.otp_totp',
+    'django_otp.plugins.otp_static',
 ]
 
 MIDDLEWARE = [
@@ -64,6 +67,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'core.middleware.DatabaseIdentityMiddleware',  # must follow authentication; see its docstring
+    'accounts.middleware.AdminSecondStepMiddleware',  # must follow identity: an Admin session needs both steps
     'accounts.middleware.StaffIdleTimeoutMiddleware',  # must follow identity: staff signed out after 30 idle minutes
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -216,8 +220,13 @@ AXES_ENABLE_ADMIN = False            # no axes pages in the staff site (they wou
 # accepted that so a shared campus or library network cannot lock everyone out.
 SILENCED_SYSTEM_CHECKS = ['axes.W006']
 
+# NFR S10 / A-4: two-step sign-in for Admins, with django-otp's device models but our own flow (accounts/twostep.py):
+# django-otp's OTPMiddleware and login views are not used, because they sign in after the password alone.
+OTP_TOTP_ISSUER = 'Allegany Env Data'   # the name authenticator apps show
+OTP_ADMIN_HIDE_SENSITIVE_DATA = True    # django-otp's own admin pages must never show a key
+
 # A-6: Analysts stay signed in for 2 weeks (Django's default, stated on purpose). The 30-minute idle limit for
-# Stewards and Admins (NFR S3) is a middleware, added in a later step.
+# Stewards and Admins (NFR S3) is accounts.middleware.StaffIdleTimeoutMiddleware.
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
 
 # NFR S2: cookies are HttpOnly and SameSite=Lax. No script reads the CSRF cookie (forms carry the token), so it

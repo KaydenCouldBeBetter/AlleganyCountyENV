@@ -153,3 +153,19 @@ class ResetPasswordForm(SetPasswordForm):
             if problems:
                 self.add_error('new_password1', problems)
         return self.cleaned_data
+
+
+class CodeForm(forms.Form):
+    """G-07: one box, either the 6-digit code from the authenticator app or (recovery=True) a recovery code. Whether
+    the code is right is the device's answer (accounts.twostep), not the form's."""
+    code = forms.CharField(max_length=32, error_messages={'required': 'Enter the code.'})
+
+    def __init__(self, *args, recovery=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.recovery = recovery
+
+    def clean_code(self):
+        code = ''.join(self.cleaned_data['code'].split())
+        if not self.recovery and not (code.isdigit() and len(code) == 6):
+            raise ValidationError('Enter the 6 digits your app shows, without spaces.')
+        return code
