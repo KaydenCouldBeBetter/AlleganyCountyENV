@@ -1,5 +1,7 @@
 # Session 8 review findings (independent read, Nov 27, 2026)
 
+**What became of each (Nov 28):** 1 `1114188` (`/staff/login/` only redirects; 403 for non-staff) · 2 `ceae905` (the link changes email and username after re-checking both) · 3 `adf97c9` (every branch hashes) · 4 `adf97c9`, `f486fe2`, `dfb4666` (register, reset, My account and `create_admin` pass the full name) · 5 `ceae905` (current passwords go through `authenticate()`) · 6 `adf97c9`, `dfb4666` (150-character cap, also in `create_admin`) · 7 D86 and `docs/security.md` section 10 · 8 `dfb4666` · 9 and 10 `e0a508f` · 11 `docs/security.md` section 5 · 12 `dfb4666` · the "Haven't confirmed?" link `e0a508f`.
+
 **Scope:** commits `3787230` to `8f84b6f` (core_account tables, Argon2 and cookie settings, `create_admin`, sign in and out, header, axes lockout, migrations 0026 and 0027), read against `docs/session-8-accounts-plan.md`. Read-only: nothing was run against the database (`envdb_test` is shared), so test results are Opus's own; I read the tests and checked claims in the code and in Django 6.1.2's source.
 
 **Verdict:** no defect in what is committed. Seven things to settle in the steps still to come are below, most important first. Each is something the plan or the code makes easy to get wrong.

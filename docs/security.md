@@ -1,6 +1,7 @@
-# Database security (Phase 5, step 5)
+# Database security (Phase 5, step 5; accounts added in session 8)
 
-Enforcement lives in PostgreSQL; Django hides and filters for convenience only. Source rules:
+Enforcement lives in PostgreSQL; Django hides and filters for convenience only. Accounts, sign-in, two-step sign-in and
+the staff site are sections 9 to 12. Source rules:
 `allegany-env-ui/docs/design.md` D, `requirements.md` section 6, decisions D11–D14, D26, D30, D34–D42.
 Hand-written SQL: `core/sql/0006…0009` (each with a `_reverse.sql`), loaded by `core/sqlfiles.py`.
 
@@ -43,6 +44,7 @@ Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) 
 | `app_user_id()`, `app_role()`, `app_localities()` | SECURITY DEFINER, owner `envdb_definer`, `search_path = pg_catalog, public, pg_temp`, EXECUTE only for roles that evaluate policies. Called as `(SELECT …)` so PostgreSQL evaluates them once per query (D40). |
 | `series_last_reported(site_ids)` | SECURITY DEFINER, owner `envdb_definer`, pinned `search_path`; EXECUTE for `envdb_web` and `envdb_readonly` only. Returns (site, parameter, last date) for the P-03 "Live" badge (D62): the only thing Public learns about provisional readings is that one exists on a date. The definer reads observations through its own policy `definer_last_reported` (status <> 'rejected'), and needs nothing on `core_site` because the caller passes the site ids. Migration 0015; tested in `tests/security/test_series_last_reported.py`. |
 | `source_last_retrieved(source_ids)` | SECURITY DEFINER, owner `envdb_definer`, pinned `search_path`; EXECUTE for `envdb_web` and `envdb_readonly` only. Returns (data source, local date of its latest **succeeded** import run) for "retrieved <date>" on the site pages (D81, 0025); import runs themselves stay staff-only. The definer reads import runs through its own policy `definer_last_retrieved` (succeeded only) and a **column** grant on `data_source_id`, `status` and `finished_at` alone, so not even a mistake in the function could expose an error message, a row count or who ran an import (tested in `tests/security/test_source_last_retrieved.py`). |
+| `app_user_is_admin(user_id)` | SECURITY DEFINER, owner `envdb_definer`, pinned `search_path`; EXECUTE for `envdb_web` only (0028). After an Admin's password the visitor is still Public and cannot read memberships, so the sign-in page asks this one yes/no (active and in the Admin group) to know a second step is due (section 11). |
 | `site_set_locality` | BEFORE INSERT/UPDATE on site: sets `locality_id` from `ST_Covers` on the town polygons; refuses a point outside every town (23514). The Steward's RLS check then sees the trigger's value. |
 | `observation_check_range` | Refuses a value outside the parameter's plausible range (23514). |
 | `observation_stamp_review` | Stamps `reviewed_by` / `reviewed_at` from `app_user_id()` when status changes; the client cannot forge them. |
@@ -69,11 +71,17 @@ Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) 
 - **The owner (or a superuser) can disable triggers, drop the audit table or change grants.** Nothing in-database prevents that; it is controlled by keeping `envdb_owner` NOLOGIN and the migrator credential private.
 - The web role has no DELETE on observation, site, auth_user; self-removal of an Analyst membership is Admin-only (deactivate instead).
 - Password changes are not logged (the field is never copied).
+- **Accounts (section 9):** the sign-in lockout is by email, so someone who knows an address can lock that account for 15 minutes; locking by IP instead would let one shared network lock out everyone behind it, so this is accepted. One guess each at many emails from one address is not stopped by the lockout (the per-network cap covers only the pages that send email).
+- **Failed sign-ins keep an IP address and browser for up to 15 minutes** (django-axes' `AccessAttempt` always stores them, even when locking by email only); there is no longer-term history, because both axes logs are off and have no grants.
+- **TOTP secrets and recovery codes are stored in plain text** by django-otp, so database backups contain them; whoever can read a backup could sign in as an Admin with that Admin's password. Backups are protected accordingly (Phase 8).
+- **Whoever registers an unconfirmed address last picks its password** (review 11). Registering again while an address is still waiting for its link replaces the name, organization and password and sends a new link, so a typo in the first password doesn't lock its owner out (an inactive account can't use password reset). The effect is small: only an Analyst account, and if the owner opens a link a stranger triggered, they can reset the password after confirming. Within 60 seconds of the last link nothing is replaced.
+- **The 30-minute idle sign-out and the Admin second-step check are middleware, not database rules** (sections 11 and 12). The database cannot tell how long ago a session was used; a bug that skipped the middleware would leave those sessions working, though still only with their own role's rows.
+- **Email is development-only until Phase 7:** links are printed in the runserver console. A failed send is logged (never the address) and the visitor sees the normal page.
 
 ## 6. SQLSTATEs and messages the UI should translate
 | SQLSTATE | Meaning | Message starts with |
 |---|---|---|
-| 42501 | RLS or privilege refusal ("not allowed") | `new row violates row-level security policy` / `permission denied` |
+| 42501 | RLS or privilege refusal ("not allowed") | `new row violates row-level security policy` / `permission denied`. Registration never shows one: the form has no role field, and the Steward or Admin membership a forged form could try is refused here (tested) |
 | 23514 | bad data | `envdb: value … plausible range`, `envdb: the site location is outside every town`, CHECK names (`observation_reject_needs_reason`) |
 | 23001 | protected record | `envdb: a validated observation cannot be deleted`, `envdb: the last active Admin…`, `envdb: the audit log is append-only` |
 | 23P01 | overlapping standard dates | `standard_no_overlap` |
@@ -107,3 +115,52 @@ BEGIN; SET LOCAL ROLE envdb_owner; SELECT count(*) FROM core_observation; ROLLBA
 -- Nobody edits the audit log
 BEGIN; SET LOCAL ROLE envdb_migrator; DELETE FROM audit.audit_log; ROLLBACK;             -- permission denied
 ```
+
+## 9. Accounts: the tables outside row-level security (session 8)
+Sign-in, registration, the emailed links and both steps of an Admin's sign-in run before the database knows who is asking, so the tables they use cannot be under row-level security: the same reason as `auth_user` and `django_session` (trap 4). What protects them is what protects `auth_user`: these grants, the web role being the app's only login, and parameterized queries (D42).
+
+| Table | Holds | `envdb_web` | Audited | Notes |
+|---|---|---|---|---|
+| `core_account` (0026) | full name, organization, `email_verified_at` | SELECT, INSERT, UPDATE | yes | never DELETE: an account is deactivated, not deleted |
+| `core_accounttoken` (0026) | SHA-256 of an emailed link; purpose (`verify`, `email_change`); the pending new address | SELECT, INSERT, UPDATE, DELETE | no | one row per user and purpose, so a new link replaces the old; removed when used, or by `purge_unconfirmed` once days past its 24 hours |
+| `axes_accessattempt` (0027) | failed sign-ins per email, IP and browser | SELECT, INSERT, UPDATE, DELETE | no | rows end on a good sign-in or 15 minutes after the last failure |
+| `axes_accessattemptexpiration` (0027) | axes bookkeeping | SELECT, DELETE | no | nothing writes it (attempt expiration is off) |
+| `axes_accesslog`, `axes_accessfailurelog` (0027) | not used | **none** | no | both logs are off; with no grant, switching one on by mistake fails loudly instead of quietly keeping a history of IP addresses |
+| `otp_totp_totpdevice`, `otp_static_staticdevice` (0028) | an Admin's authenticator key; their recovery-code set | SELECT, INSERT, UPDATE, DELETE | no | secrets, stored in plain text by django-otp (section 5) |
+| `otp_static_statictoken` (0028) | single-use recovery codes | SELECT, INSERT, DELETE | no | a code is deleted when used |
+
+`envdb_import` and `envdb_readonly` get nothing from any of these ("nothing about people", D50); `envdb_backup` reads them through the default privileges. Each is listed in `tests/security/tables.py` as unprotected on purpose, and the grants are tested exactly (`tests/security/test_accounts.py`, `tests/accounts/test_lockout.py`, `tests/accounts/test_two_step.py`).
+
+**Registration makes Analysts only.** `join_analyst_or_admin` (0009) lets a signed-out visitor add an Analyst membership and nothing else; the form has no role field, and a test proves the database refuses a Steward or Admin membership from a signed-out visitor (42501).
+
+**A new account is inactive until its emailed link is used** (A-1): Django refuses an inactive sign-in, and `app_user_id()` already treats an inactive user as Public. An account counts as "waiting" only while its link row exists, so an unconfirmed account that staff switch off (by removing that row) cannot be switched back on by the old link or by registering again (review 8).
+
+**Nothing tells a visitor which emails have accounts** (US-05): register, "Send the link again", password reset and the email change answer with the same page for any address; every registration hashes the typed password even when it is thrown away, so the time taken matches too; the sign-in page's error, "tries left" and locked state are the same for an unknown email. Limits: one email of each kind per address per minute, and 10 email requests per network per hour across register, resend and reset (`accounts/limits.py`, review 9).
+
+## 10. Passwords, sessions and cookies
+- **Passwords (NFR S1):** Argon2 first in `PASSWORD_HASHERS`; the older PBKDF2 hashers stay listed so an existing password still verifies, and Django re-hashes it at that user's next sign-in. At least 12 characters, plus Django's common-password, similarity and all-numeric rules. The similarity rule is given the full name (it lives in `core_account`, so Django alone would not see it) on every form that sets a password and in `create_admin`.
+- **Lockout (NFR S4, D86):** django-axes 9.0.0, by email (trimmed and lower-cased), never by IP. Five failures lock that email for a fixed 15 minutes; failures during a lock are not counted, and a good sign-in clears the count. Failures keep adding up while each comes within 15 minutes of the one before, so five spread over an hour also lock: stricter than "5 in 15 minutes", on purpose. Wrong **current** passwords on My account go through the same `authenticate()`, so they count too, and the 5th signs that session out (review 5). A password reset clears the lock.
+- **Sessions (A-6):** Analysts stay signed in for 2 weeks. Stewards and Admins are signed out after 30 idle minutes (section 12).
+- **Password changes:** reset and My account both end every other session (Django's session hash comes from the password); My account keeps the session that made the change. Changing the email changes the sign-in name too and keeps the session.
+- **Cookies (NFR S2):** session and CSRF cookies are HttpOnly and SameSite=Lax. Secure and HSTS are off until `DJANGO_HTTPS=1` (Phase 7): over plain HTTP a Secure cookie is never sent back and nobody could sign in.
+- **Sign-out:** POST only, with the CSRF token.
+
+## 11. Two-step sign-in for Admins (NFR S10, D87)
+**The rule: the database sees an Admin identity only after both steps.** `DatabaseIdentityMiddleware` sends `app.user_id` for any signed-in session, and `app_role()` answers `admin` for an Admin's id, so `login()` must not run after the password alone (django-otp's own login views do exactly that, so they are not used; only its device models are).
+1. After the password, the sign-in page asks `app_user_is_admin()` (section 3). For an Admin it calls no `login()`: it rotates the session key and keeps a pending record (user id, the password's session hash, start time, wrong tries, where to go next). The visitor is Public to the database meanwhile.
+2. The pending record lasts 10 minutes and allows 5 wrong codes; it ends early if the user is deactivated, stops being an Admin, or their password changes. django-otp also throttles each device (1, 2, 4, 8… seconds after each wrong code, stored in the database, so a new pending record doesn't reset it).
+3. **First sign-in:** setup is forced. The authenticator is created unconfirmed (django-otp ignores unconfirmed devices); the first correct code confirms it, makes 10 single-use recovery codes, signs in, and shows the codes once.
+4. **Later sign-ins:** a 6-digit code (each accepted once) or an unused recovery code (deleted when used).
+5. After both steps the session records which device passed. `AdminSecondStepMiddleware` signs out any Admin session without such a record, or whose device no longer exists: a session from before this existed, someone made an Admin while signed in, a device removed by `reset_2fa`. Its role check is the only query that runs under that identity.
+6. A lost device: `manage.py reset_2fa --email …` (through the migrator) removes the authenticator and codes; the next sign-in sets up again. "Another Admin resets it" in the staff site comes with the users screen (S-12).
+
+Stewards sign in with a password only (A-4).
+
+## 12. The staff site (A-5, D88)
+`/staff/` is Django's admin with `accounts.staff.StaffSite` (installed by `config.apps.StaffAdminConfig`):
+- **Who gets in:** an active user whose database role (`app_role()`) is Steward or Admin; `is_staff` is ignored (groups sit under row-level security, `is_staff` does not; D42), and a superuser cannot exist (`auth_user_no_superuser`). Admins arrive only after both steps (section 11).
+- Signed in without a staff role: 403. Signed out: the one sign-in page, `/accounts/login/?next=…`.
+- **`/staff/login/` never signs anyone in** (review finding 1): every request, POST included, is redirected without reading a password, so the stock admin login (which would call `login()` after a password alone) is closed. Tested with an Admin's correct password and `is_staff` set.
+- **Idle sign-out (NFR S3):** `StaffIdleTimeoutMiddleware` keeps the time of a Steward's or Admin's last request in the session; after 30 minutes the next request signs them out and goes to `/accounts/login/?expired=1&next=…`, with the email waiting in the new session (never in the URL). Both account middlewares must follow the identity middleware, because they ask `app_role()`; a test pins that order.
+- What each role may do inside the staff site (Django model permissions) comes with the staff screens.
+

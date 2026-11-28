@@ -1,5 +1,7 @@
 # Session 8 plan: accounts (G-01 variants, G-02 to G-09)
 
+**Built (Nov 28):** steps 0–12, the last ones overnight on `feature/accounts-overnight` (`docs/session-8-overnight-plan.md`); what happened in `docs/session-8-progress.md`.
+
 **Branch:** `feature/accounts` off `main` (pull PR #9 first) · **Written:** Nov 27, 2026 · **Status:** questions answered by Kayden Nov 27 (every recommendation in section 2 accepted); ready to build.
 
 Goal (US-05, US-05b, US-19 in part, NFR S1, S3, S4, S10; D11, D12, D23, D38, D39):

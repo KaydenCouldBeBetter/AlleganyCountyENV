@@ -1,5 +1,7 @@
 # Session 8 docs: drafts for plan step 12
 
+**Applied Nov 28, 2026 (step 12, overnight):** sections 1 and 2 went into the project record (D84–D93, corrected to what was built) and `docs/security.md` (new sections 9–12, plus sections 3, 5 and 6); section 3 became `docs/session-8-progress.md`. This file is kept as the record of the drafts.
+
 **Written:** Nov 27, 2026, by Sonnet, while Opus builds steps 5 to 10. **Purpose:** the text of step 12 (`docs/security.md`, decisions in the project record, `docs/session-8-progress.md`), written ahead so step 12 is copy, check, adjust. **Nothing here is applied:** this file is a draft; none of the three target documents was touched.
 
 **How to read the markers.** Text with no marker describes code that is committed and I checked against it. **[STEP n]** marks text that describes a plan step not yet built: it states what the plan says and must be checked against the code (and the review findings in `docs/session-8-review-findings.md`) before it goes in. Facts I could not know yet are left as **TBD**.

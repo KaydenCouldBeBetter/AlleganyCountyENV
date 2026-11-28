@@ -20,9 +20,10 @@ Phase 5 (implementation) is in progress. Built and tested (636 tests):
 - town boundaries;
 - the analysis views;
 - the public pages (home map, towns, town summary, a page for every site with its latest results, readings and chart, search, Methods) and the staff site;
-- importers for USGS daily values, DEC oil and gas wells, DEC cleanup sites, DEC spills and Water Quality Portal samples.
+- importers for USGS daily values, DEC oil and gas wells, DEC cleanup sites, DEC spills and Water Quality Portal samples;
+- accounts: register with email confirmation, sign in with a lockout, password reset, two-step sign-in for Admins, staff access by role with a 30-minute idle sign-out, and My account (signed-in Analysts can include provisional data on the site pages).
 
-Not built yet: climate data, accounts, the other staff screens. Air data is left out by decision (D78). See `docs/session-7-progress.md` (latest), the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
+Not built yet: climate data, the Analyst screens, the other staff screens. Air data is left out by decision (D78). See `docs/session-8-progress.md` (latest), the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
 
 ## Set up from a clean checkout
 Needs Docker with Compose, Python 3, and the GDAL, GEOS and PROJ system libraries (required by `django.contrib.gis`).
@@ -51,6 +52,15 @@ docker compose up -d --wait                # PostgreSQL/PostGIS: creates roles, 
 .venv/bin/python manage.py import_wqp 36003
 ```
 Each import is recorded as an import run. A failed run changes nothing and is recorded as failed. Imports never delete, and never change a value a Steward or Admin has reviewed.
+
+```bash
+# The first Admin (asks for the password twice; refused while an active Admin exists). Two-step sign-in is set up at
+# their first sign-in, with an authenticator app. Everyone else registers at /accounts/register/ as an Analyst.
+.venv/bin/python manage.py create_admin --email you@example.org --full-name "Your Name"
+.venv/bin/python manage.py reset_2fa --email you@example.org          # an Admin who lost their device and codes
+.venv/bin/python manage.py purge_unconfirmed --days 7 --dry-run        # registrations never confirmed
+```
+In development, emails (confirmation, reset and email-change links) are printed in the runserver console.
 `USGS_API_KEY` in `.env` is optional; without it USGS rate-limits requests (free key: https://api.waterdata.usgs.gov/signup/).
 
 ## Run the tests
