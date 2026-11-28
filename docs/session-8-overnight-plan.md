@@ -77,3 +77,14 @@
 **"Haven't confirmed your email?" on the sign-in page.** Under the form, for everyone (so it reveals nothing): a small disclosure with an email box and "Send the link again", posting to the existing resend view, which answers the same for any address and keeps its minute and the new per-network cap.
 
 **Tests:** the 11th email request from one address is refused on all three pages and a different address still works; nothing is sent past the cap. purge: removes only old waiting accounts and old expired change links, keeps confirmed, switched-off, recent and active ones, `--dry-run` changes nothing, output has no addresses. The sign-in page shows the resend form to everyone and it reaches G-04.
+
+---
+
+## Step 11: end to end
+
+Three journeys through the real pages, each from nothing to the thing the accounts work unlocks, on the site-page fixture (`tests/pages/test_site.py`, whose charted stream has a provisional reading):
+1. **Analyst:** Public sees no provisional switch → register → the emailed link → sign in → the switch is there, off by default → switched on, the provisional 9 mg/L appears, flagged → My account says Analyst → sign out → the switch is gone again.
+2. **Steward:** sign in → the header's Staff link → `/staff/` → 31 idle minutes → G-09 with the email filled in → sign in again → back where they were.
+3. **Admin, first sign-in:** password → forced setup → first code → recovery codes once → `/staff/` → the site page with the switch; a session without the second step would be signed out.
+
+Then a browser check (desktop 1440 and phone 390, headless Chrome) of the signed-in Analyst's site page with the switch on, rendered from the same journey.
