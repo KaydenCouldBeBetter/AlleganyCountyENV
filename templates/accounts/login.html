@@ -4,10 +4,11 @@
 accounts.forms.SignInForm. One message for every failure, so the page never tells which accounts exist. The typed
 email is kept; the password never comes back. After a failure: tries left before the lock (tries_left, from axes).
 Locked (G02-locked.html, accounts.lockout.lockout_response, status 429): locked_until in ET and a disabled button,
-the same for every email. Still to come: "Forgot your password?" and the locked state's Reset password (step 7),
-and "Create an Analyst account" (step 6), linked once those pages exist.{% endcomment %}
+the same for every email. "New here? Create an Analyst account" sits under the panel (accounts.css). Still to come:
+"Forgot your password?" and the locked state's Reset password (step 7).{% endcomment %}
 
 {% block title %}Sign in — Allegany Env Data{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/accounts.css' %}">{% endblock %}
 
 {% block content %}
 <div class="site-column">
@@ -53,6 +54,7 @@ and "Create an Analyst account" (step 6), linked once those pages exist.{% endco
         {% endif %}
       </form>
     </section>
+    <p class="acct-below">New here? <a href="{% url 'accounts:register' %}">Create an Analyst account</a></p>
   </div>
 </div>
 {% endblock %}
