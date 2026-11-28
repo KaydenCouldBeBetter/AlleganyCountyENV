@@ -42,3 +42,27 @@ Opus's docstring in `accounts/lockout.py` already says so: with `AXES_USE_ATTEMP
 
 ## Not checked
 Test results (not run, shared test database); behaviour behind Caddy (IP detection and `SECURE_PROXY_SSL_HEADER`, Phase 7); anything not yet written (register, verify, reset, two-step, idle timeout, My account).
+
+---
+
+# Step 6 review (`adf97c9`: register, confirm email; read Nov 27, 2026, 11:15 PM)
+
+**Verdict:** no defect in what it does. Findings 3, 4 and 6 above are done: every branch hashes the typed password (and a test asserts it), the rules check the typed name, and the email is capped at 150. Other things that are right and worth keeping: one advisory lock per address, so two registrations cannot race; mail is sent only after the transaction commits (and a test shows nothing is sent if the request then fails); the token is a 32-byte random value and only its SHA-256 is stored; the link is used on `GET` and then redirects, so the token leaves the address bar; a submitted role is ignored and the database refuses a Steward membership (42501, tested); the "already registered" email is limited to one a minute per address; the pages say the same thing for every branch. Five gaps follow, most important first. None blocks step 7.
+
+**8. An Admin cannot durably deactivate an account that never confirmed its email.**
+`confirm()` switches on any user holding a valid link, and `_waiting()` treats "inactive, never verified" as waiting for a link, which is also what an Admin-deactivated unconfirmed account looks like. So (a) clicking the emailed link within 24 hours reactivates it, and (b) registering again with that address issues a fresh link and reactivates it too. A-1's "never verified versus deactivated by an Admin" only works once an account has been verified. This matters with the first spam or abusive registration that staff deactivate through `/staff/`.
+*Suggest:* count an account as waiting only while its link row exists, and have the deactivation delete that row (the web role may delete tokens). Record the rule for the users screen (S-12), and add a test that a deactivated unconfirmed account stays inactive after its link and after registering again.
+
+**9. No limit on how many addresses one visitor can register or resend to (Phase 7, but decide now).**
+Each address gets at most one email a minute, but nothing limits the number of addresses. A script can send many "confirm" or "you already have an account" emails from our sending domain, using up the SMTP provider's quota or getting the domain blacklisted, and create as many inactive accounts as it likes. Axes covers sign-in only. *Suggest:* a per-IP cap on register plus resend (for example 10 an hour), which needs the real client IP behind Caddy (Phase 7), and put it on the Phase 7 list.
+
+**10. Unconfirmed accounts and expired links are never removed.**
+A link that expires stays in `core_accounttoken` until it is replaced or the account is deleted, and a never-confirmed account stays forever. The comment in `0026_accounts.sql` ("lives a day at most") is therefore not true, and with #9 this table grows without bound. *Suggest:* `manage.py purge_unconfirmed --days 7`, run as the migrator (the web role cannot delete `auth_user`) from a daily job in Phase 7, and correct that comment.
+
+**11. "Whoever registers last decides the password" lets a stranger pick the password of an unconfirmed address.**
+It is deliberate and documented (an inactive account cannot use password reset, so a mistyped first password needs this), and the effect is small: Analyst only, and the real owner can still reset the password after confirming. But if the owner clicks a link that a stranger triggered, the stranger knows the password. Say so under Limitations in `docs/security.md` (section 2 of `docs/session-8-docs-drafts.md` has the list). Not worth changing.
+
+**12. With a real SMTP server, a failed send fails the request after the account exists (Phase 7).**
+`send_after_commit` runs when `ATOMIC_REQUESTS` commits, so an SMTP error raises after the commit: the visitor sees a 500 page, the account and link exist, and the response differs from the branches that send nothing. The console backend hides this. *Suggest:* catch and log send errors and show the normal "check your email" page (the resend button covers a lost mail), and measure response times of the three branches against the real SMTP server before relying on the timing defence.
+
+**Small:** a person who registered but has not confirmed can only see "The email or password is wrong." when they try to sign in. The page can safely add "Haven't confirmed your email? Send the link again" for everyone, which reveals nothing (a form posting to `verify_resend`). Also, mail scanners that open links will use the link before the person does; the "doesn't work" page already says "Sign in if you already confirmed", which covers it.
