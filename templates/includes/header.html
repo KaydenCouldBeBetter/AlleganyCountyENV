@@ -1,9 +1,10 @@
 {% comment %}
 G-01 site header (design-system SiteHeader). Nav order is fixed on every page: Map, Towns, (Analyze), Methods (WCAG 3.2.3).
 The current item comes from the matched URL name, so views pass nothing.
-Signed out: Sign in (back to this page afterwards; not on the sign-in page itself). Signed in: the account menu, a
-<details> disclosure (works without JS) with Sign out as a POST form. Not drawn until they exist: Analyze (Analyst+),
-Register (step 6), My account (step 10) and the notification bell.
+Signed out: Sign in (back to this page afterwards; not on the sign-in page itself) and Register (no ?next=, as
+registering doesn't sign anyone in; not on the register page itself). Signed in: the account menu, a <details>
+disclosure (works without JS) with My account and Sign out as a POST form. Not drawn until they exist: Analyze
+(Analyst+) and the notification bell.
 staff_role and account_name are display only (core and accounts context processors); the database decides access.
 {% endcomment %}
 {% with current=request.resolver_match.url_name %}
