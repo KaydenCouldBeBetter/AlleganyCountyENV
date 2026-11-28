@@ -6,6 +6,7 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth.hashers import make_password
+from django.core.cache import cache
 from django.db import connections
 from django.test import Client
 
@@ -30,6 +31,9 @@ class AccountPageTestCase(PageTestCase):
     def setUp(self):
         super().setUp()
         self.browser = Client()
+        # The once-a-minute and per-network limits (accounts.emails, accounts.limits) live in the cache, which
+        # outlives each test's rollback, and every test request comes from 127.0.0.1.
+        cache.clear()
 
     def as_web(self):
         cur = connections[DB].cursor()

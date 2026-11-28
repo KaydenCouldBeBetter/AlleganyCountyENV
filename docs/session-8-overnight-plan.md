@@ -63,3 +63,17 @@
 **Role panel:** the database role (`app_role()`), its label and the template's list. The "since" date is left out: memberships have no date column (the audit log has it, but reading it is Admin-only); noted for the staff screens.
 
 **Tests** (`tests/accounts/test_profile.py`): sign-in required; name and organization saved, blank name refused; email change needs the right current password; pending banner; link to the new address, masked notice to the old; the address and username change only when the link is used, after which the new email signs in and the old doesn't; a taken address gets the same page and no link; taken in between → "already in use"; expired and replaced links; password change keeps this session and ends others; wrong current passwords count toward the lock and the 5th signs out; the role panel for each role; the header link.
+
+---
+
+## Review extras (Kayden asked for all four on Nov 27)
+
+**Review 9, a per-network cap on account emails.** Every page that sends an email to an address the visitor types (register, "Send the link again", password reset) shares one budget per IP address: 10 an hour (`ACCOUNTS_EMAILS_PER_IP_PER_HOUR`). The 11th gets the same page with "Too many requests from your network in the last hour. Try again later." and status 429, and nothing is sent or created. The cap is per network, not per address, so it reveals nothing about accounts. Counted in the cache like the once-a-minute limits (so the same Phase 7 note applies: a shared cache when there are several workers). The address is `REMOTE_ADDR`; behind Caddy in Phase 7 that is Caddy's own address unless the real client address is passed on, so Phase 7 must set that up (and the same applies to django-axes's records). Sign-in is not capped here; axes covers it per email.
+
+**Review 10, `manage.py purge_unconfirmed --days 7`** (migrator, one transaction, `--dry-run` to only count). Removes accounts that never confirmed and whose verification link was sent more than N days ago (inactive, no `email_verified_at`, holding a link row: so an unconfirmed account that staff switched off, which has no link row (review 8), stays, and its address stays blocked). Also removes email-change links that expired more than N days ago. Prints counts only, never addresses. The "lives a day at most" comment in `core/sql/0026_accounts.sql` becomes true-ish: corrected to say links are removed when used, replaced, or by this command. Scheduling it (a daily job) is Phase 7.
+
+**Review 11, Limitations note:** written into `docs/security.md` in step 12 with the other account notes.
+
+**"Haven't confirmed your email?" on the sign-in page.** Under the form, for everyone (so it reveals nothing): a small disclosure with an email box and "Send the link again", posting to the existing resend view, which answers the same for any address and keeps its minute and the new per-network cap.
+
+**Tests:** the 11th email request from one address is refused on all three pages and a different address still works; nothing is sent past the cap. purge: removes only old waiting accounts and old expired change links, keeps confirmed, switched-off, recent and active ones, `--dry-run` changes nothing, output has no addresses. The sign-in page shows the resend form to everyone and it reaches G-04.

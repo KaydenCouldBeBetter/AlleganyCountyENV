@@ -11,7 +11,8 @@ GRANT SELECT, INSERT, UPDATE ON core_account TO envdb_web;
 GRANT SELECT, INSERT, UPDATE, DELETE ON core_accounttoken TO envdb_web;
 
 -- Audit core_account like auth_user. Not the token table: each row is the key to an account (stored only as a hash,
--- but still), and it lives a day at most, like django_session.
+-- but still), and it is short-lived: removed when its link is used or replaced, or by manage.py purge_unconfirmed once
+-- it is days past its 24 hours (review 10; corrected Nov 28, the comment used to say "a day at most").
 --
 -- audit.log_change() belongs to envdb_definer, and since 0007 the owner has no EXECUTE on it, which CREATE TRIGGER
 -- needs. The owner may switch to the definer (GRANT envdb_definer TO envdb_owner WITH INHERIT FALSE, SET TRUE), so

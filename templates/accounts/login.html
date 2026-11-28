@@ -6,6 +6,9 @@ email is kept; the password never comes back. After a failure: tries left before
 Locked (G02-locked.html, accounts.lockout.lockout_response, status 429): locked_until in ET and a disabled button,
 the same for every email, with a Reset password button: a reset clears the lock (accounts.views.ResetConfirmView).
 "Forgot your password?" under the form; "New here? Create an Analyst account" under the panel (accounts.css).
+"Haven't confirmed your email?" (review, Nov 28) opens a resend form for everyone, so it reveals nothing: it posts to
+accounts:verify_resend, which answers the same for any address. An unconfirmed account's sign-in only ever says "The
+email or password is wrong", so this is how such a person finds the way back.
 G-09 (G09-desktop.html, ?expired=1 from accounts.middleware.StaffIdleTimeoutMiddleware): an info banner, and the email
 filled in from the session. The banner only explains; anyone can add ?expired=1, and it changes nothing else.{% endcomment %}
 
@@ -64,6 +67,17 @@ filled in from the session. The banner only explains; anyone can add ?expired=1,
         <a href="{% url 'accounts:password_reset' %}">Forgot your password?</a>
         {% if locked_until %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{% url 'accounts:password_reset' %}">Reset password</a>{% endif %}
       </div>
+      <details class="acct-resend">
+        <summary>Haven’t confirmed your email?</summary>
+        <form method="post" action="{% url 'accounts:verify_resend' %}" class="site-auth-form">
+          {% csrf_token %}
+          <div class="ae-field">
+            <label class="ae-label" for="id_resend_email">Email you registered with</label>
+            <input class="ae-input" id="id_resend_email" name="email" type="email" autocomplete="email" maxlength="150" required value="{{ form.username.value|default_if_none:'' }}">
+          </div>
+          <div class="acct-actions"><button type="submit" class="ae-btn ae-btn--secondary">Send the link again</button></div>
+        </form>
+      </details>
     </section>
     <p class="acct-below">New here? <a href="{% url 'accounts:register' %}">Create an Analyst account</a></p>
   </div>

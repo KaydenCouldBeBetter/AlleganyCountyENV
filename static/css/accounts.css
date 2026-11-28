@@ -45,3 +45,8 @@
 /* G-02: "Forgot your password?" and, when locked, the Reset password button, on one row (G02-locked mockup). */
 .acct-links { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .acct-links > a:first-child { font-weight: 600; }
+
+/* G-02: "Haven't confirmed your email?", a disclosure under the links that opens a one-box resend form. */
+.acct-resend { border-top: 1px solid var(--border); padding-top: var(--space-3); }
+.acct-resend > summary { cursor: pointer; font-weight: 600; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+.acct-resend[open] > summary { margin-bottom: var(--space-3); }

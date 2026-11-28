@@ -225,6 +225,10 @@ SILENCED_SYSTEM_CHECKS = ['axes.W006']
 OTP_TOTP_ISSUER = 'Allegany Env Data'   # the name authenticator apps show
 OTP_ADMIN_HIDE_SENSITIVE_DATA = True    # django-otp's own admin pages must never show a key
 
+# Review 9: register, "Send the link again" and password reset share this many emails per IP address per hour
+# (accounts/limits.py). Behind Caddy (Phase 7) the real client address must reach Django for this to mean anything.
+ACCOUNTS_EMAILS_PER_IP_PER_HOUR = 10
+
 # A-6: Analysts stay signed in for 2 weeks (Django's default, stated on purpose). The 30-minute idle limit for
 # Stewards and Admins (NFR S3) is accounts.middleware.StaffIdleTimeoutMiddleware.
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
