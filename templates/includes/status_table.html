@@ -38,6 +38,7 @@ names only the measure; otherwise the site's name links to its page).{% endcomme
             {% if row.icon == 'alert' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>
             {% elif row.icon == 'check' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>
             {% else %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>{% endif %}{{ row.badge_text }}</span>
+          {% if row.status == 'provisional' %}<span class="ae-badge ae-badge--provisional"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Provisional</span>{% endif %}
         </td>
         <td class="site-date-cell">
           <span class="ae-tnum ae-small">{{ row.date|date:"Y-m-d" }}</span>

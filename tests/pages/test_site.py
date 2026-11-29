@@ -223,6 +223,13 @@ class SitePageTests(PageTestCase):
         streamflow = cur.fetchone()[0]
         for d in range(1, 41):
             readings(cls.flow_gage, streamflow, 41 - d, [d])
+        # A provisional daily flow for yesterday, an hour after the validated 40: the newest reading once
+        # ?provisional=1 is on (D46), so the gage's Latest daily flow box can show the provisional badge.
+        cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, "
+                    "entered_by_id, status, reject_reason) "
+                    "VALUES (%s, %s, ((now() AT TIME ZONE 'America/New_York')::date - 1 + time '13:00') "
+                    "AT TIME ZONE 'America/New_York', 45, %s, %s, 'provisional', '')",
+                    [cls.flow_gage, streamflow, cls.source, cls.kayden])
 
     def page(self, site=None, who=None):
         r = self.get(f'/sites/{site or self.alfred_site}/', who)
@@ -574,6 +581,30 @@ class SitePageTests(PageTestCase):
         page = self.get(f'/sites/{self.charted}/?provisional=1', 'jordan').content.decode()
         on = text(page).split('Latest results', 1)[1].split('What does “exceeds” mean here?')[0]
         self.assertIn('Dissolved oxygen 9 mg/L', on)
+
+    def test_the_latest_results_table_badges_a_provisional_reading(self):
+        """D46: switched on, the site page's Latest results marks the newest (provisional) reading with the
+        Provisional badge the readings table uses; off (and for Public) it does not."""
+        on = text(self.get(f'/sites/{self.charted}/?provisional=1', 'jordan').content.decode())
+        on = on.split('Latest results', 1)[1].split('What does “exceeds” mean here?')[0]
+        self.assertIn('Dissolved oxygen 9 mg/L', on)
+        self.assertIn('Provisional', on)
+        self.assertNotIn('Provisional', self.latest(self.charted, 'jordan'))
+
+    def test_the_latest_daily_flow_box_badges_a_provisional_reading(self):
+        """D46: switched on, a gage's Latest daily flow box marks its newest (provisional) reading with the
+        Provisional badge; off it shows the validated reading without it."""
+        on = text(self.get(f'/sites/{self.flow_gage}/?provisional=1', 'jordan').content.decode())
+        box = on.split('Latest daily flow', 1)[1].split('Latest results', 1)[0]
+        self.assertIn('Provisional', box)
+        off = text(self.page(self.flow_gage)).split('Latest daily flow', 1)[1].split('Latest results', 1)[0]
+        self.assertNotIn('Provisional', off)
+
+    def test_the_town_page_never_shows_the_provisional_badge(self):
+        """D46: the town page never reads ?provisional=1 (town_detail), so its status table shows only validated
+        readings and never the Provisional badge — even for a signed-in Analyst who passed the parameter."""
+        page = self.get('/towns/9900101000/?provisional=1', 'jordan').content.decode()
+        self.assertNotIn('ae-badge--provisional', page)
 
     def test_the_setting_is_never_saved(self):
         self.get(f'/sites/{self.charted}/?provisional=1', 'jordan')
