@@ -1,328 +1,150 @@
-"""P-02 town table sorting: default order, direction flips, pressure columns, caption text,
-hidden rows, aria-sort attributes, sort-link parameter preservation, and tie-breaking.
-
-Tests for:
-- ?sort=<key> ascending, ?sort=-<key> descending
-- Valid keys: name, monitoring, and each pressure layer code (e.g., oil_gas_well, spill)
-- Default: name ascending
-- Ties broken by name A-Z
-- Caption text reflects sort direction
-- aria-sort attributes on <th> elements
-- Sort links preserve ?q= and ?view=table
-- Invalid sort key falls back to name ascending
-- Filtered (hidden) rows remain in the DOM and are sorted correctly
-"""
+"""P-02: ?sort= on the town table (web.views._town_table, includes/town_table.html), on /towns/ and the home page's
+table view. The fixture county has Alfred (1 monitoring site), Almond (1) and Wellsville (0), so sorting by
+monitoring sites always has a tie between Alfred and Almond."""
 import re
+from html import unescape
+from urllib.parse import parse_qs, urlsplit
 
 from django.db import connections
+from django.test import SimpleTestCase
+
+from web.views import _parse_sort, _sort_value
 
 from .base import DB, PageTestCase
 from .test_home import table_rows
 
+ICONS = {'ascending': 'M12 5v14M6 13l6 6 6-6', 'descending': 'M12 19V5M6 11l6-6 6 6', '': 'm7 15 5 5 5-5M7 9l5-5 5 5'}
 
-class SortDefaultTests(PageTestCase):
-    """Default sort is name ascending: Alfred, Almond, Wellsville."""
 
-    def html(self, path='/', who=None):
-        r = self.get(path, who)
+def headers(html):
+    """{label: (href, aria-sort or '', icon path)} for each column of the town table, in order."""
+    head = re.search(r'<thead>(.*?)</thead>', html, re.S).group(1)
+    found = {}
+    for attrs, href, label, icon in re.findall(
+            r'<th([^>]*)><a class="ae-sort" href="([^"]*)" data-keep-q>([^<]*)<svg[^>]*><path d="([^"]*)"></path></svg></a></th>', head):
+        aria = re.search(r'aria-sort="(\w+)"', attrs)
+        found[label] = (unescape(href), aria.group(1) if aria else '', icon)
+    assert len(found) == head.count('<th '), 'a header cell is not a sort link'
+    return found
+
+
+def query(url):
+    return parse_qs(urlsplit(url).query)
+
+
+class SortParsingTests(SimpleTestCase):
+    KEYS = ['name', 'monitoring', 'spill']
+
+    def test_known_columns_in_both_directions(self):
+        for value, expected in [('name', ('name', False)), ('-name', ('name', True)),
+                                ('monitoring', ('monitoring', False)), ('-spill', ('spill', True))]:
+            with self.subTest(value=value):
+                self.assertEqual(_parse_sort(value, self.KEYS), expected)
+
+    def test_anything_else_is_the_default(self):
+        for value in ('', '-', '--name', 'bogus', '-bogus', 'Name', ' name', 'oil_gas_well'):  # no such column here
+            with self.subTest(value=value):
+                self.assertEqual(_parse_sort(value, self.KEYS), ('name', False))
+
+    def test_the_default_has_no_value(self):
+        self.assertEqual([_sort_value('name', False), _sort_value('name', True), _sort_value('spill', False),
+                          _sort_value('spill', True)], ['', '-name', 'spill', '-spill'])
+
+
+class TownSortTests(PageTestCase):
+    def html(self, path):
+        r = self.get(path)
         self.assertEqual(r.status_code, 200)
         return r.content.decode()
 
-    def sort_caption(self, html):
-        """Extract the data-sorted attribute from the meta caption span."""
-        m = re.search(r'<span[^>]*id="town-table-meta"[^>]*data-sorted="([^"]*)"', html)
-        return m.group(1) if m else ''
+    def names(self, html):
+        return [row[0] for row in table_rows(html)]
 
-    def get_sorted_headers(self, html):
-        """Return list of (header text, aria-sort) for each th in thead."""
-        thead = re.search(r'<thead>(.*?)</thead>', html, re.S).group(1)
-        headers = []
-        for m in re.finditer(r'<th([^>]*)>', thead):
-            attrs = m.group(1)
-            th_content = re.search(r'<th[^>]*>(.*?)</th>', thead[m.start():], re.S)
-            if th_content:
-                text = re.sub(r'<[^>]+>', '', th_content.group(1)).strip()
-                aria = re.search(r'aria-sort="([^"]*)"', attrs)
-                aria = aria.group(1) if aria else ''
-                headers.append((text, aria))
-        return headers
-
-    def test_default_town_order(self):
-        """P-02: without ?sort=, towns appear A–Z: Alfred, Almond, Wellsville."""
-        html = self.html('/?view=table')
-        rows = table_rows(html)
-        names = [r[0] for r in rows]
-        self.assertEqual(names, ['Alfred', 'Almond', 'Wellsville'])
-
-    def test_default_caption(self):
-        """P-02: default caption says 'sorted by name'."""
-        html = self.html('/?view=table')
-        self.assertIn('sorted by name', self.sort_caption(html))
-
-    def test_name_aria_sort_ascending(self):
-        """P-02: the Town column header has aria-sort='ascending' by default."""
-        html = self.html('/?view=table')
-        headers = self.get_sorted_headers(html)
-        town_header = [h for h in headers if h[0] == 'Town'][0]
-        self.assertEqual(town_header[1], 'ascending')
-
-    def test_other_columns_no_aria_sort(self):
-        """P-02: non-sorted columns have no aria-sort attribute."""
-        html = self.html('/?view=table')
-        headers = self.get_sorted_headers(html)
-        for text, aria in headers:
-            if text == 'Town':
-                continue
-            self.assertNotIn('ascending', aria)
-            self.assertNotIn('descending', aria)
-
-
-class SortDirectionFlipTests(PageTestCase):
-    """Flipping sort direction reverses order and updates caption/aria."""
-
-    def html(self, path='/', who=None):
-        r = self.get(path, who)
-        self.assertEqual(r.status_code, 200)
-        return r.content.decode()
-
-    def sort_caption(self, html):
-        m = re.search(r'<span[^>]*id="town-table-meta"[^>]*data-sorted="([^"]*)"', html)
-        return m.group(1) if m else ''
-
-    def get_sorted_headers(self, html):
-        thead = re.search(r'<thead>(.*?)</thead>', html, re.S).group(1)
-        headers = []
-        for m in re.finditer(r'<th([^>]*)>', thead):
-            attrs = m.group(1)
-            th_content = re.search(r'<th[^>]*>(.*?)</th>', thead[m.start():], re.S)
-            if th_content:
-                text = re.sub(r'<[^>]+>', '', th_content.group(1)).strip()
-                aria = re.search(r'aria-sort="([^"]*)"', attrs)
-                aria = aria.group(1) if aria else ''
-                headers.append((text, aria))
-        return headers
-
-    def test_reverse_name_order(self):
-        """?sort=-name: towns appear Z–A: Wellsville, Almond, Alfred."""
-        html = self.html('/?view=table&sort=-name')
-        rows = table_rows(html)
-        names = [r[0] for r in rows]
-        self.assertEqual(names, ['Wellsville', 'Almond', 'Alfred'])
-
-    def test_reverse_name_caption(self):
-        """?sort=-name caption says 'Z to A'."""
-        html = self.html('/?view=table&sort=-name')
-        caption = self.sort_caption(html)
-        self.assertIn('Z to A', caption)
-
-    def test_reverse_name_aria_descending(self):
-        """?sort=-name: Town column gets aria-sort='descending'."""
-        html = self.html('/?view=table&sort=-name')
-        headers = self.get_sorted_headers(html)
-        town_header = [h for h in headers if h[0] == 'Town'][0]
-        self.assertEqual(town_header[1], 'descending')
-
-    def test_monitoring_sort_ascending(self):
-        """?sort=monitoring: towns ordered by monitoring count, ties by name."""
-        html = self.html('/?view=table&sort=monitoring')
-        rows = table_rows(html)
-        names = [r[0] for r in rows]
-        self.assertEqual(names, ['Wellsville', 'Alfred', 'Almond'])
-
-    def test_monitoring_sort_descending(self):
-        """?sort=-monitoring: highest monitoring count first, ties by name."""
-        html = self.html('/?view=table&sort=-monitoring')
-        rows = table_rows(html)
-        names = [r[0] for r in rows]
-        self.assertEqual(names, ['Alfred', 'Almond', 'Wellsville'])
-
-    def test_monitoring_caption(self):
-        """?sort=monitoring caption says 'sorted by monitoring sites'."""
-        html = self.html('/?view=table&sort=monitoring')
-        caption = self.sort_caption(html)
-        self.assertIn('monitoring sites', caption)
-
-    def test_monitoring_aria_ascending(self):
-        """?sort=monitoring: Monitoring sites column gets aria-sort='ascending'."""
-        html = self.html('/?view=table&sort=monitoring')
-        headers = self.get_sorted_headers(html)
-        mon_header = [h for h in headers if 'Monitoring' in h[0]][0]
-        self.assertEqual(mon_header[1], 'ascending')
-
-
-class SortPressureColumnTests(PageTestCase):
-    """Sorting by pressure layer columns works correctly."""
-
-    def html(self, path='/', who=None):
-        r = self.get(path, who)
-        self.assertEqual(r.status_code, 200)
-        return r.content.decode()
-
-    def sort_caption(self, html):
-        m = re.search(r'<span[^>]*id="town-table-meta"[^>]*data-sorted="([^"]*)"', html)
-        return m.group(1) if m else ''
-
-    def get_sorted_headers(self, html):
-        thead = re.search(r'<thead>(.*?)</thead>', html, re.S).group(1)
-        headers = []
-        for m in re.finditer(r'<th([^>]*)>', thead):
-            attrs = m.group(1)
-            th_content = re.search(r'<th[^>]*>(.*?)</th>', thead[m.start():], re.S)
-            if th_content:
-                text = re.sub(r'<[^>]+>', '', th_content.group(1)).strip()
-                aria = re.search(r'aria-sort="([^"]*)"', attrs)
-                aria = aria.group(1) if aria else ''
-                headers.append((text, aria))
-        return headers
-
-    def _insert_spill(self, name, lon, lat, source_id, almond_loc):
-        """Insert a spill site as superuser (envdb_web can't INSERT on core_site)."""
+    def add_spills(self, **per_town):
+        """Spill sites inside each town's square (tests/security/base.py): add_spills(almond=2, wellsville=1)."""
         cur = connections[DB].cursor()
         cur.execute('RESET ROLE')
-        cur.execute("INSERT INTO core_site (name, site_type_id, data_source_id, source_site_id, water_class_citation, location) "
-                    "VALUES (%s, 'spill', %s, %s, '', ST_SetSRID(ST_MakePoint(%s, %s), 4326))",
-                    [name, source_id, f'S{source_id}', lon, lat])
-        return cur.fetchone()[0] if cur.description else None
+        for town, count in per_town.items():
+            for n in range(count):
+                cur.execute(
+                    "INSERT INTO core_site (name, site_type_id, data_source_id, source_site_id, water_class_citation, "
+                    "location) SELECT %s, 'spill', %s, %s, '', ST_PointOnSurface(boundary::geometry) "
+                    "FROM core_locality WHERE id = %s",
+                    [f'{town} spill {n}', self.source, f'{town}-{n}', getattr(self, town)])
 
-    def _delete_spill(self, name):
-        cur = connections[DB].cursor()
-        cur.execute('RESET ROLE')
-        cur.execute("DELETE FROM core_site WHERE name = %s", [name])
+    def assertSorted(self, html, names, sorted_by, column, direction):
+        self.assertEqual(self.names(html), names)
+        self.assertIn(f'data-sorted="{sorted_by}">3 towns · sorted by {sorted_by}</span>', html)
+        for label, (_, aria, icon) in headers(html).items():
+            expected = direction if label == column else ''
+            self.assertEqual((label, aria, icon), (label, expected, ICONS[expected]))
+        self.assertEqual(html.count('aria-sort='), 1)
 
-    def test_spill_sort_ascending(self):
-        """?sort=spill with spill sites: 0-count towns first (ties by name), then 1-count."""
-        site_id = self._insert_spill('Test spill', -107.85, 42.25, self.source, self.almond)
-        try:
-            html = self.html('/?view=table&sort=spill')
-            rows = table_rows(html)
-            names = [r[0] for r in rows]
-            # 0-count first (ties by name A-Z): Alfred, Wellsville, then Almond (1)
-            self.assertEqual(names, ['Alfred', 'Wellsville', 'Almond'])
-        finally:
-            self._delete_spill('Test spill')
+    def test_every_order_on_both_pages(self):
+        a, b, w = 'Alfred', 'Almond', 'Wellsville'
+        for sort, names, words, column, direction in [
+                ('', [a, b, w], 'name', 'Town', 'ascending'),
+                ('name', [a, b, w], 'name', 'Town', 'ascending'),
+                ('-name', [w, b, a], 'name, Z to A', 'Town', 'descending'),
+                ('-monitoring', [a, b, w], 'monitoring sites, most first', 'Monitoring sites', 'descending'),
+                ('monitoring', [w, a, b], 'monitoring sites, fewest first', 'Monitoring sites', 'ascending')]:
+            for page in ('/towns/?', '/?view=table&'):
+                with self.subTest(sort=sort, page=page):
+                    self.assertSorted(self.html(f'{page}sort={sort}'), names, words, column, direction)
 
-    def test_spill_sort_descending(self):
-        """?sort=-spill with spill sites: 1-count first, then 0-count (ties by name)."""
-        site_id = self._insert_spill('Test spill', -107.85, 42.25, self.source, self.almond)
-        try:
-            html = self.html('/?view=table&sort=-spill')
-            rows = table_rows(html)
-            names = [r[0] for r in rows]
-            # 1-count first, then 0-count (ties by name A-Z): Almond, Alfred, Wellsville
-            self.assertEqual(names, ['Almond', 'Alfred', 'Wellsville'])
-        finally:
-            self._delete_spill('Test spill')
+    def test_a_pressure_column_sorts_and_breaks_ties_by_name(self):
+        self.add_spills(almond=2, wellsville=2)
+        for sort, names, words, direction in [
+                ('-spill', ['Almond', 'Wellsville', 'Alfred'], 'spills, most first', 'descending'),
+                ('spill', ['Alfred', 'Almond', 'Wellsville'], 'spills, fewest first', 'ascending')]:
+            with self.subTest(sort=sort):
+                html = self.html(f'/towns/?sort={sort}')
+                self.assertSorted(html, names, words, 'Spills', direction)
+                self.assertEqual({r[0]: r[3] for r in table_rows(html)}, {'Alfred': [0], 'Almond': [2], 'Wellsville': [2]})
 
-    def test_spill_caption(self):
-        """?sort=spill caption includes the layer label."""
-        site_id = self._insert_spill('Test spill', -107.85, 42.25, self.source, self.almond)
-        try:
-            html = self.html('/?view=table&sort=spill')
-            caption = self.sort_caption(html)
-            self.assertIn('spill', caption)
-        finally:
-            self._delete_spill('Test spill')
+    def test_each_pressure_column_sorts_by_its_own_count(self):
+        self.add_spills(wellsville=1)
+        connections[DB].cursor().execute(
+            "INSERT INTO core_site (name, site_type_id, data_source_id, source_site_id, water_class_citation, location) "
+            "SELECT 'Well', 'oil_gas_well', %s, 'W1', '', ST_PointOnSurface(boundary::geometry) FROM core_locality "
+            "WHERE id = %s", [self.source, self.almond])
+        self.assertEqual(self.names(self.html('/towns/?sort=-oil_gas_well')), ['Almond', 'Alfred', 'Wellsville'])
+        self.assertEqual(self.names(self.html('/towns/?sort=-spill')), ['Wellsville', 'Alfred', 'Almond'])
 
-    def test_spill_aria(self):
-        """?sort=spill: spill th gets aria-sort='ascending'."""
-        site_id = self._insert_spill('Test spill', -107.85, 42.25, self.source, self.almond)
-        try:
-            html = self.html('/?view=table&sort=spill')
-            headers = self.get_sorted_headers(html)
-            spill_headers = [h for h in headers if 'spill' in h[0].lower()]
-            self.assertTrue(len(spill_headers) > 0)
-            self.assertEqual(spill_headers[0][1], 'ascending')
-        finally:
-            self._delete_spill('Test spill')
+    def test_unknown_sorts_are_the_default(self):
+        for sort in ('bogus', '-', '-bogus', 'spill', '-spill'):  # no spills in the fixture, so no such column
+            with self.subTest(sort=sort):
+                self.assertSorted(self.html(f'/towns/?sort={sort}'), ['Alfred', 'Almond', 'Wellsville'], 'name',
+                                  'Town', 'ascending')
 
+    def test_header_links_flip_the_sorted_column_and_start_the_others(self):
+        self.add_spills(almond=1)
+        for current, town, monitoring, spills in [
+                ('', '/towns/?sort=-name', '/towns/?sort=-monitoring', '/towns/?sort=-spill'),
+                ('?sort=-name', '/towns/', '/towns/?sort=-monitoring', '/towns/?sort=-spill'),
+                ('?sort=-monitoring', '/towns/', '/towns/?sort=monitoring', '/towns/?sort=-spill'),
+                ('?sort=monitoring', '/towns/', '/towns/?sort=-monitoring', '/towns/?sort=-spill'),
+                ('?sort=-spill', '/towns/', '/towns/?sort=-monitoring', '/towns/?sort=spill')]:
+            with self.subTest(current=current):
+                links = {label: href for label, (href, _, _) in headers(self.html('/towns/' + current)).items()}
+                self.assertEqual(links, {'Town': town, 'Monitoring sites': monitoring, 'Spills': spills})
 
-class SortLinkParameterPreservationTests(PageTestCase):
-    """Sort links preserve existing query parameters (?q=, ?view=table, ?layers=)."""
+    def test_header_links_keep_the_other_parameters(self):
+        links = headers(self.html('/?view=table&layers=stream_gage&q=gage&sort=-monitoring'))
+        kept = {'view': ['table'], 'layers': ['stream_gage'], 'q': ['gage']}
+        self.assertEqual(query(links['Town'][0]), kept)  # back to the default: no sort at all
+        self.assertEqual(query(links['Monitoring sites'][0]), {**kept, 'sort': ['monitoring']})
+        self.assertEqual({urlsplit(href).path for href, _, _ in links.values()}, {'/'})
 
-    def html(self, path='/', who=None):
-        r = self.get(path, who)
-        self.assertEqual(r.status_code, 200)
-        return r.content.decode()
+    def test_the_filter_form_and_its_reset_link_keep_the_sort(self):
+        self.assertIn('<input type="hidden" name="sort" value="-monitoring">', self.html('/towns/?sort=-monitoring'))
+        self.assertIn('<a href="/towns/?sort=-monitoring">browse all 3 towns</a>',
+                      self.html('/towns/?sort=-monitoring&q=zzz'))
 
-    def test_sort_preserves_q(self):
-        """Sort link includes the current ?q= value."""
-        html = self.html('/?view=table&q=alfred')
-        m = re.search(r'<a[^>]*href="([^"]*sort=-monitoring[^"]*)"', html)
-        self.assertIsNotNone(m)
-        url = m.group(1)
-        self.assertIn('q=alfred', url)
-
-    def test_sort_preserves_view_table(self):
-        """Sort link retains ?view=table."""
-        html = self.html('/?view=table')
-        m = re.search(r'<a[^>]*href="([^"]*sort=-name[^"]*)"', html)
-        self.assertIsNotNone(m)
-        url = m.group(1)
-        self.assertIn('view=table', url)
-
-    def test_sort_preserves_layers(self):
-        """Sort link retains ?layers= when present."""
-        html = self.html('/?view=table&layers=spill')
-        m = re.search(r'<a[^>]*href="([^"]*sort=-name[^"]*)"', html)
-        self.assertIsNotNone(m)
-        url = m.group(1)
-        self.assertIn('layers=spill', url)
-
-
-class SortFallbackTests(PageTestCase):
-    """Invalid sort keys fall back to name ascending."""
-
-    def html(self, path='/', who=None):
-        r = self.get(path, who)
-        self.assertEqual(r.status_code, 200)
-        return r.content.decode()
-
-    def sort_caption(self, html):
-        m = re.search(r'<span[^>]*id="town-table-meta"[^>]*data-sorted="([^"]*)"', html)
-        return m.group(1) if m else ''
-
-    def test_invalid_sort_key_fallback(self):
-        """?sort=invalid falls back to name ascending."""
-        html = self.html('/?view=table&sort=invalid')
-        rows = table_rows(html)
-        names = [r[0] for r in rows]
-        self.assertEqual(names, ['Alfred', 'Almond', 'Wellsville'])
-
-    def test_invalid_sort_caption(self):
-        """Invalid sort key uses default caption."""
-        html = self.html('/?view=table&sort=invalid')
-        caption = self.sort_caption(html)
-        self.assertIn('sorted by name', caption)
-
-
-class SortWithFilterTests(PageTestCase):
-    """Sorted tables with active text filters behave correctly."""
-
-    def html(self, path='/', who=None):
-        r = self.get(path, who)
-        self.assertEqual(r.status_code, 200)
-        return r.content.decode()
-
-    def test_sort_with_active_filter(self):
-        """?q= filter + sort: visible rows follow sort order."""
-        html = self.html('/?view=table&q=almond')
-        rows = table_rows(html)
-        names = [r[0] for r in rows]
-        self.assertEqual(names, ['Almond'])
-
-    def test_sort_with_filter_reverse(self):
-        """?q= filter + reverse sort: only matching rows shown in reverse."""
-        html = self.html('/?view=table&q=al&sort=-name')
-        rows = table_rows(html)
-        names = [r[0] for r in rows]
-        self.assertEqual(names, ['Almond', 'Alfred'])
-
-    def test_hidden_rows_sorted_correctly(self):
-        """Rows filtered by text are still present in DOM and sorted."""
-        html = self.html('/?view=table&q=alf')
-        rows = table_rows(html)
-        names = [r[0] for r in rows]
-        self.assertNotIn('Wellsville', names)
+    def test_hidden_rows_are_sorted_too(self):
+        html = self.html('/towns/?q=wells&sort=-name')
+        self.assertEqual(self.names(html), ['Wellsville'])
+        self.assertIn('>1 of 3 towns match “wells” · sorted by name, Z to A<', html)
         body = re.search(r'<tbody>(.*?)</tbody>', html, re.S).group(1)
-        all_names = re.findall(r'<a href="/towns/[^"]+">([^<]+)</a>', body)
-        self.assertIn('Wellsville', all_names)
+        self.assertEqual(re.findall(r'<a href="/towns/\d+/">([^<]+)</a>', body), ['Wellsville', 'Almond', 'Alfred'])
+        self.assertEqual(body.count('<tr data-search='), 3)

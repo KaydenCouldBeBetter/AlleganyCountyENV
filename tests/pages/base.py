@@ -17,7 +17,6 @@ from tests.security.base import DB, SecurityTestCase
 
 @override_settings(ALLOWED_HOSTS=['testserver'], HOME_COUNTY_FIPS='99001')  # the home map shows the fixture county
 class PageTestCase(SecurityTestCase):
-    databases = {'default', DB}
     def setUp(self):
         self._orig = connections['default']
         connections['default'] = connections[DB]

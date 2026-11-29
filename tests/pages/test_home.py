@@ -142,7 +142,7 @@ class HomeTableTests(PageTestCase):
     def test_a_pressure_type_gets_a_layer_and_a_column_once_it_has_sites(self):
         self.add_site('spill', 'Test spill')
         table = self.html('/?view=table')
-        self.assertIn('Spills', table)
+        self.assertRegex(table, r'<th scope="col" class="ae-num"><a class="ae-sort"[^>]*>Spills<svg')
         self.assertEqual(table_rows(table)[1], ('Almond', '/towns/9900102000/', 1, [1]))
         map_html = self.html('/')
         self.assertIn('>Pressures<', map_html)
@@ -162,7 +162,7 @@ class HomeTableTests(PageTestCase):
         """D65: wells wait for their own on-demand layer; ~2,700 markers would weigh down every map page."""
         self.add_site('oil_gas_well', 'Test well')
         table = self.html('/?view=table')
-        self.assertIn('Oil and gas wells', table)
+        self.assertRegex(table, r'<th scope="col" class="ae-num"><a class="ae-sort"[^>]*>Oil and gas wells<svg')
         self.assertEqual(table_rows(table)[1], ('Almond', '/towns/9900102000/', 1, [1]))
         for path in ('/', '/towns/9900102000/'):
             with self.subTest(path=path):

@@ -42,34 +42,27 @@ def _without(request, key):
     return f'{request.path}?{params.urlencode()}' if params else request.path
 
 
-def _parse_sort(raw, valid_keys):
-    """Parse a ?sort= value into (key, direction).
-
-    `valid_keys` is the list of recognised column codes ('name', 'monitoring',
-    and any pressure layer codes present).  Returns ('name', 'asc') for any
-    missing, empty or unknown value.
-    """
-    if not raw:
-        return ('name', 'asc')
-    if raw.startswith('-'):
-        key = raw[1:]
-        direction = 'desc'
-    else:
-        key = raw
-        direction = 'asc'
-    if key not in valid_keys:
-        return ('name', 'asc')
-    return (key, direction)
+def _parse_sort(value, keys):
+    """?sort= as (column key, descending): 'spill' is ascending, '-spill' descending. Anything else (missing, empty,
+    unknown, or a column the table doesn't have) is the default, by name A to Z."""
+    key = value.removeprefix('-')
+    return (key, value.startswith('-')) if key in keys else ('name', False)
 
 
-def _sort_url(request, sort_key, sort_dir):
-    """A column header's sort link, keeping every other parameter."""
+def _sort_value(key, descending):
+    """The ?sort= value for a column and direction; '' for the default (name, A to Z), which stays out of URLs."""
+    if key == 'name' and not descending:
+        return ''
+    return f'-{key}' if descending else key
+
+
+def _sort_url(request, sort):
+    """This page's URL with another ?sort= value ('' for the default), keeping the rest."""
     params = request.GET.copy()
-    if sort_key == 'name' and sort_dir == 'asc':
-        params.pop('sort', None)
-    else:
-        params['sort'] = f'{"-" if sort_dir == "desc" else ""}{sort_key}'
-    return f'{request.path}?{params.urlencode()}'
+    params.pop('sort', None)
+    if sort:
+        params['sort'] = sort
+    return f'{request.path}?{params.urlencode()}' if params else request.path
 
 
 # D65: oil and gas wells (~2,700) get their own on-demand dot layer later. Until then they stay off the maps;
@@ -93,12 +86,14 @@ def _layers(props, requested):
             for code, label, legend, group in MAP_LAYERS if per_type[code]]
 
 
-def _town_table(county, props, layers, q, sort_raw, request):
+def _town_table(request, county, props, layers):
     """Context for includes/town_table.html (P-01 table view, P-02 Towns list).
 
     Every site type counts, whatever ?layers= says: the table is the map's full equivalent. ?q= keeps the towns
-    whose name, or one of whose monitoring sites' names, contains the query (web.search.towns_matching).
+    whose name, or one of whose monitoring sites' names, contains the query (web.search.towns_matching). ?sort=
+    orders every row, hidden ones too, so the live filter always has them all in order; ties are A to Z.
     """
+    q = request.GET.get('q', '')[:MAX_QUERY]
     per_town = Counter((p['town_fips'], p['type']) for p in props)
     site_names = {}
     for p in props:
@@ -108,21 +103,20 @@ def _town_table(county, props, layers, q, sort_raw, request):
     pressures = [l for l in layers if l['group'] == 'pressure']  # one column each, in panel order
     towns = list(county.children.filter(level='town').order_by('name'))
     keep = towns_matching(county, q)
-    # Build valid sort keys: 'name', 'monitoring', and each pressure layer code.
-    valid_keys = ['name', 'monitoring'] + [l['code'] for l in pressures]
-    sort_key, sort_dir = _parse_sort(sort_raw, valid_keys)
-
-    # Pre-compute aria-sort values per column.
-    def _aria_for(key):
-        if sort_key == key and sort_dir == 'desc':
-            return 'descending'
-        elif sort_key == key:
-            return 'ascending'
-        return ''
-    for l in pressures:
-        l['aria_sort'] = _aria_for(l['code'])
-        l['sort_url'] = _sort_url(request, l['code'],
-            'asc' if sort_key == l['code'] and sort_dir == 'desc' else 'desc')
+    columns = [{'key': 'name', 'label': 'Town'},
+               {'key': 'monitoring', 'label': 'Monitoring sites', 'number': True},
+               *({'key': l['code'], 'label': l['label'], 'number': True} for l in pressures)]
+    sort_key, descending = _parse_sort(request.GET.get('sort', ''), [c['key'] for c in columns])
+    sorted_by = 'name, Z to A' if descending else 'name'
+    for column in columns:
+        if column['key'] == sort_key:
+            column['aria_sort'] = 'descending' if descending else 'ascending'
+            next_descending = not descending
+            if column.get('number'):
+                sorted_by = f"{column['label'].lower()}, {'most' if descending else 'fewest'} first"
+        else:
+            next_descending = column.get('number', False)  # first click: most first, or A to Z for Town
+        column['sort_url'] = _sort_url(request, _sort_value(column['key'], next_descending))
 
     rows = [{
         'town': town,
@@ -133,58 +127,20 @@ def _town_table(county, props, layers, q, sort_raw, request):
         # sites' names, one per line so a query never matches across two names.
         'shown': keep is None or town.fips in keep,
         'search_text': '\n'.join([town.name, *site_names.get(town.fips, [])]),
-    } for town in towns]
-
-    # Apply sort: start from name order (stable), then sort by the chosen column.
-    if sort_key == 'name':
-        if sort_dir == 'desc':
-            rows = list(reversed(rows))
-    else:
-        # Count column: sort by it, ties broken by name A-Z (stable reverse gives Z-A within ties).
-        if sort_key in ('monitoring',):
-            rows = sorted(rows, key=lambda r: r[sort_key], reverse=(sort_dir == 'desc'))
-        else:
-            # Pressure layer code: index into the pressures list at the layer's position.
-            layer_idx = next(i for i, l in enumerate(pressures) if l['code'] == sort_key)
-            rows = sorted(rows, key=lambda r: r['pressures'][layer_idx], reverse=(sort_dir == 'desc'))
-
-    # Build sort label for the caption.
-    if sort_key == 'name':
-        if sort_dir == 'desc':
-            sort_caption = 'sorted by name, Z to A'
-        else:
-            sort_caption = 'sorted by name'
-    else:
-        # Find the label for this column.
-        if sort_key == 'monitoring':
-            col_label = 'monitoring sites'
-        else:
-            col_label = next((l['label'] for l in pressures if l['code'] == sort_key), sort_key)
-        if sort_dir == 'desc':
-            sort_caption = f'sorted by {col_label.lower()}, most first'
-        else:
-            sort_caption = f'sorted by {col_label.lower()}, fewest first'
-
-    # Compute header URLs: the sorted column flips direction, others start ascending.
-    name_sort_dir = 'desc' if sort_key == 'name' and sort_dir == 'asc' else 'asc'
-    monitoring_sort_dir = 'asc' if sort_key == 'monitoring' and sort_dir == 'desc' else 'desc'
-    name_aria = _aria_for('name')
-    monitoring_aria = _aria_for('monitoring')
-
+    } for town in towns]  # by name; list.sort() keeps that order between equal counts, also with reverse=True
+    if sort_key != 'name':
+        position = [c['key'] for c in columns[1:]].index(sort_key)
+        rows.sort(key=lambda row: [row['monitoring'], *row['pressures']][position], reverse=descending)
+    elif descending:
+        rows.reverse()
     return {
         'q': q.strip(),
         'town_total': len(towns),
         'town_shown': sum(r['shown'] for r in rows),
-        'pressure_layers': pressures,
+        'columns': columns,
+        'sorted_by': sorted_by,
         'monitoring_note': join_words(l['label'].lower() for l in monitoring),
-        'sort_key': sort_key,
-        'sort_dir': sort_dir,
-        'sort_caption': sort_caption,
         'town_rows': rows,
-        'name_sort_url': _sort_url(request, 'name', name_sort_dir),
-        'monitoring_sort_url': _sort_url(request, 'monitoring', monitoring_sort_dir),
-        'name_aria': name_aria,
-        'monitoring_aria': monitoring_aria,
     }
 
 
@@ -219,10 +175,9 @@ def home(request):
         fips = {f['properties']['fips'] for f in context['towns_geojson']['features']}
         context['focus_fips'] = town if town in fips else ''
     else:
-        context.update(_town_table(county, props, layers, request.GET.get('q', '')[:MAX_QUERY],
-                                   request.GET.get('sort', ''), request))
+        context.update(_town_table(request, county, props, layers))
         context['clear_url'] = _without(request, 'q')
-        context['spot_hidden'] = [(k, v) for k, v in request.GET.items() if k != 'q']  # keep view=table, layers
+        context['spot_hidden'] = [(k, v) for k, v in request.GET.items() if k != 'q']  # keep view=table, layers, sort
     return render(request, 'pages/home.html', context)
 
 
@@ -234,13 +189,13 @@ def search_results(request):
 
 
 def town_list(request):
-    """P-02 Towns list: the rich table of towns, filtered by ?q= (also the no-JS target of the home search)."""
+    """P-02 Towns list: the rich table of towns, filtered by ?q= and ordered by ?sort= (also the no-JS target of the
+    home search)."""
     county = _home_county()
     props = [f['properties'] for f in map_sites(county)['features']]
     context = {'county': county, 'clear_url': _without(request, 'q'),
                'spot_hidden': [(k, v) for k, v in request.GET.items() if k != 'q'],
-               **_town_table(county, props, _layers(props, None), request.GET.get('q', '')[:MAX_QUERY],
-                             request.GET.get('sort', ''), request)}
+               **_town_table(request, county, props, _layers(props, None))}
     return render(request, 'towns/list.html', context)
 
 
