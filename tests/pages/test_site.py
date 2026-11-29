@@ -287,6 +287,13 @@ class SitePageTests(PageTestCase):
         self.assertNotIn('Site and measure', latest)
         self.assertIn('Measure Latest value Compared with Status Date', latest)
 
+    def test_latest_results_has_no_links(self):
+        """The town page shares this table and links each site's name; here the page is the site, so the first column
+        is only the measure, and nothing in the table is a link."""
+        table = re.search(r'<caption[^>]*>Latest results at this site</caption>.*?</table>', self.page(), re.S).group(0)
+        self.assertIn('Dissolved oxygen', table)
+        self.assertNotIn('<a ', table)
+
     def test_latest_results_at_a_site_without_a_class_are_not_compared(self):
         """Almond gage has no water class, but dissolved oxygen has a standard (for C(T)): 'Not compared', not
         'No standard' (Kayden, Nov 25)."""
