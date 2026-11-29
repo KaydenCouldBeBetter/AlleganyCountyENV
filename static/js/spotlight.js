@@ -64,10 +64,10 @@
         tr.hidden = !keep;
         if (keep) shown += 1;
       }
-      meta.textContent = `${fq ? `${shown} of ${total} towns match “${q}”` : `${total} towns`} · sorted by name`;
+      meta.textContent = `${fq ? `${shown} of ${total} towns match "${q}"` : `${total} towns`} · ${meta.dataset.sorted || 'sorted by name'}`;
       if (none) { none.hidden = shown > 0; noneQuery.textContent = q; }
       window.history.replaceState(null, '', withQuery(window.location.href, q));
-      document.querySelectorAll('nav.ae-seg a').forEach((a) => { a.href = withQuery(a.href, q); });
+      document.querySelectorAll('nav.ae-seg a, a[data-keep-q]').forEach((a) => { a.href = withQuery(a.href, q); });
     }
     input.addEventListener('input', apply);
     form.addEventListener('submit', (e) => { e.preventDefault(); apply(); });  // already applied; no reload
