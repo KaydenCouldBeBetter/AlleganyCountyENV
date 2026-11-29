@@ -1,14 +1,18 @@
 """Public pages. Every query runs as envdb_web inside DatabaseIdentityMiddleware's transaction,
 so row-level security decides what each visitor sees (Public: validated readings only)."""
+import csv
 from collections import Counter
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.db import connection
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.utils.text import slugify
 
 from core.context_processors import ROLE_ORDER
-from core.models import Locality, Site
+from core.models import DataSource, Locality, Site
 
 from .display import MAP_LAYERS, format_number, join_words, site_display_name, status_display
 from .queries import map_sites, town_nearest, town_outlines, town_pressures, town_status
@@ -133,12 +137,15 @@ def _town_table(request, county, props, layers):
         rows.sort(key=lambda row: [row['monitoring'], *row['pressures']][position], reverse=descending)
     elif descending:
         rows.reverse()
+    # Download CSV gives the same towns in the same order: only the filter and a sort that isn't the default go along.
+    csv_params = {name: value for name, value in (('q', q.strip()), ('sort', _sort_value(sort_key, descending))) if value}
     return {
         'q': q.strip(),
         'town_total': len(towns),
         'town_shown': sum(r['shown'] for r in rows),
         'columns': columns,
         'sorted_by': sorted_by,
+        'csv_url': reverse('web:town_list_csv') + (f'?{urlencode(csv_params)}' if csv_params else ''),
         'monitoring_note': join_words(l['label'].lower() for l in monitoring),
         'town_rows': rows,
     }
@@ -197,6 +204,33 @@ def town_list(request):
                'spot_hidden': [(k, v) for k, v in request.GET.items() if k != 'q'],
                **_town_table(request, county, props, _layers(props, None))}
     return render(request, 'towns/list.html', context)
+
+
+def _csv_cell(value):
+    """Text that a spreadsheet would run as a formula gets a leading ' so it stays text. Numbers are left alone."""
+    if isinstance(value, str) and value.startswith(('=', '+', '-', '@', '\t', '\r')):
+        return f"'{value}"
+    return value
+
+
+def town_list_csv(request):
+    """P-02 "Download CSV": the town table as a file, with the same ?q= and ?sort= (nothing else is read). Only the
+    towns the filter keeps are in it. Public and not logged in ExportLog, which is for signed-in exports (US-11,
+    docs/screen-index.md). Every row carries the sources' attribution, as DataSource.attribution asks."""
+    county = _home_county()
+    props = [f['properties'] for f in map_sites(county)['features']]
+    table = _town_table(request, county, props, _layers(props, None))
+    attribution = ' | '.join(DataSource.objects.order_by('name').values_list('attribution', flat=True))
+    response = HttpResponse('\ufeff', content_type='text/csv; charset=utf-8', headers={  # the mark makes Excel read UTF-8
+        'Content-Disposition': f'attachment; filename="{slugify(county.name)}-towns.csv"'})
+    writer = csv.writer(response)
+    writer.writerow(['Town', 'FIPS', 'Land area (km²)', *(c['label'] for c in table['columns'][1:]), 'Attribution'])
+    for row in table['town_rows']:
+        if row['shown']:
+            town = row['town']
+            writer.writerow([_csv_cell(cell) for cell in (town.name, town.fips, town.land_area_km2, row['monitoring'],
+                                                          *row['pressures'], attribution)])
+    return response
 
 
 def _status_rows(rows):
