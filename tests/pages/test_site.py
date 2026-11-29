@@ -223,13 +223,6 @@ class SitePageTests(PageTestCase):
         streamflow = cur.fetchone()[0]
         for d in range(1, 41):
             readings(cls.flow_gage, streamflow, 41 - d, [d])
-        # A provisional daily flow for yesterday, an hour after the validated 40: the newest reading once
-        # ?provisional=1 is on (D46), so the gage's Latest daily flow box can show the provisional badge.
-        cur.execute("INSERT INTO core_observation (site_id, parameter_id, observed_at, value, data_source_id, "
-                    "entered_by_id, status, reject_reason) "
-                    "VALUES (%s, %s, ((now() AT TIME ZONE 'America/New_York')::date - 1 + time '13:00') "
-                    "AT TIME ZONE 'America/New_York', 45, %s, %s, 'provisional', '')",
-                    [cls.flow_gage, streamflow, cls.source, cls.kayden])
 
     def page(self, site=None, who=None):
         r = self.get(f'/sites/{site or self.alfred_site}/', who)
@@ -582,29 +575,47 @@ class SitePageTests(PageTestCase):
         on = text(page).split('Latest results', 1)[1].split('What does “exceeds” mean here?')[0]
         self.assertIn('Dissolved oxygen 9 mg/L', on)
 
-    def test_the_latest_results_table_badges_a_provisional_reading(self):
-        """D46: switched on, the site page's Latest results marks the newest (provisional) reading with the
-        Provisional badge the readings table uses; off (and for Public) it does not."""
-        on = text(self.get(f'/sites/{self.charted}/?provisional=1', 'jordan').content.decode())
-        on = on.split('Latest results', 1)[1].split('What does “exceeds” mean here?')[0]
-        self.assertIn('Dissolved oxygen 9 mg/L', on)
-        self.assertIn('Provisional', on)
-        self.assertNotIn('Provisional', self.latest(self.charted, 'jordan'))
+    def provisional_badges(self, page, panel_start):
+        """How many Provisional badges one panel has, from its raw HTML. The readings table lower on the page uses the
+        same badge, so counting across the whole page would prove nothing. Returns (count, panel HTML)."""
+        panel = page.split(panel_start, 1)[1].split('</section>', 1)[0]
+        return panel.count('class="ae-badge ae-badge--provisional"'), panel
 
-    def test_the_latest_daily_flow_box_badges_a_provisional_reading(self):
-        """D46: switched on, a gage's Latest daily flow box marks its newest (provisional) reading with the
-        Provisional badge; off it shows the validated reading without it."""
-        on = text(self.get(f'/sites/{self.flow_gage}/?provisional=1', 'jordan').content.decode())
-        box = on.split('Latest daily flow', 1)[1].split('Latest results', 1)[0]
-        self.assertIn('Provisional', box)
-        off = text(self.page(self.flow_gage)).split('Latest daily flow', 1)[1].split('Latest results', 1)[0]
-        self.assertNotIn('Provisional', off)
+    def test_latest_results_flag_a_provisional_reading(self):
+        """D46: provisional data is always flagged. Switched on, the newest reading (the provisional 9) has the badge
+        beside its verdict; off, and for Public whatever the URL says, there is none."""
+        for who, query, badges in (('jordan', '?provisional=1', 1), ('jordan', '', 0),
+                                   (None, '', 0), (None, '?provisional=1', 0)):
+            with self.subTest(who=who, query=query):
+                page = self.get(f'/sites/{self.charted}/{query}', who).content.decode()
+                self.assertEqual(self.provisional_badges(page, 'id="latest-title"')[0], badges)
+                if badges:
+                    self.assertIn('Dissolved oxygen 9 mg/L Min 6 mg/L Test citation 703.3 Meets standard Provisional',
+                                  text(page))
 
-    def test_the_town_page_never_shows_the_provisional_badge(self):
-        """D46: the town page never reads ?provisional=1 (town_detail), so its status table shows only validated
-        readings and never the Provisional badge — even for a signed-in Analyst who passed the parameter."""
-        page = self.get('/towns/9900101000/?provisional=1', 'jordan').content.decode()
-        self.assertNotIn('ae-badge--provisional', page)
+    def test_the_flow_box_flags_a_provisional_flow(self):
+        """D46, on a stream gage: switched on, Latest daily flow is yesterday's provisional 40, with the badge; off,
+        and for Public whatever the URL says, it is the validated 39 from the day before, without it."""
+        cur = connections[DB].cursor()
+        cur.execute('RESET ROLE')
+        cur.execute("UPDATE core_observation SET status = 'provisional' WHERE id = (SELECT id FROM core_observation "
+                    "WHERE site_id = %s ORDER BY observed_at DESC LIMIT 1)", [self.flow_gage])
+        self.assertEqual(cur.rowcount, 1)
+        for who, query, value, badges in (('jordan', '?provisional=1', 40, 1), ('jordan', '', 39, 0),
+                                          (None, '?provisional=1', 39, 0)):
+            with self.subTest(who=who, query=query):
+                page = self.get(f'/sites/{self.flow_gage}/{query}', who).content.decode()
+                found, panel = self.provisional_badges(page, 'aria-label="Latest daily flow"')
+                self.assertIn(f'<b>{value} ', panel)
+                self.assertEqual(found, badges)
+
+    def test_the_town_page_never_shows_provisional(self):
+        """The town page shares the status table but has no switch, so ?provisional=1 does nothing there."""
+        for who in (None, 'jordan'):
+            with self.subTest(who=who):
+                page = self.get('/towns/9900101000/?provisional=1', who).content.decode()
+                self.assertIn('Charted stream', page)  # the status table is there
+                self.assertNotIn('ae-badge--provisional', page)
 
     def test_the_setting_is_never_saved(self):
         self.get(f'/sites/{self.charted}/?provisional=1', 'jordan')

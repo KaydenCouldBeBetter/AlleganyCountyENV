@@ -33,7 +33,8 @@ The chart, the table and the measure and period controls are added in later step
   <div class="site-detail-grid">
     <div class="site-detail-main">
       {% if flow %}
-      {# P-05: the latest daily flow against this gage's typical range for the time of year; provisional when ?provisional=1 (D46). #}
+      {# P-05: the latest daily flow against this gage's typical range for the time of year. Validated, unless #}
+      {# ?provisional=1 brings in a newer provisional one, which is flagged (D46). #}
       <section class="ae-panel site-detail-panel" aria-label="Latest daily flow">
         <div class="site-flow">
           <div class="ae-stat"><span>Latest daily flow, {{ flow.row.date|date:"Y-m-d" }}</span><b>{{ flow.row.value }} <span class="site-flow-unit">{{ flow.row.unit }}</span></b></div>
