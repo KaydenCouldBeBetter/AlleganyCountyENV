@@ -59,7 +59,8 @@ All three tools share one layout (`analyze/base.html`): breadcrumb, title and on
 ### A-01 Analyze hub (`/analyze/`, `analyze/index.html`)
 - Three tool cards: Exceedances, Proximity and Trends, each with its one-line description and an "Open" button. The mockup's fourth card (Compare towns) is left out.
 - **"Last run" line** on each card, e.g. "Last run: Wellsville and Scio, 2016–2026 · 31 results", linking back to that result. Kept in the **session**, not the database (Q2): lost at sign-out.
-- **"Your recent exports (logged)":** the user's 5 latest `core_exportlog` rows (when, tool, the filters in words, rows). Row-level security already limits them to the user's own; the query does not filter by user itself, so a broken policy would show up in the tests. With none: "You haven't exported anything yet."
+- **"Your recent exports (logged)":** the user's 5 latest `core_exportlog` rows (when, in New York time; tool; the filters in words, from `filters.label`; rows). With none: "You haven't exported anything yet."
+  - **Changed while building (step 2):** the query filters on the user. Row-level security limits Analysts and Stewards to their own rows, but lets an Admin read everyone's (0009), so without the filter an Admin's "Your recent exports" would list other people's. The policy itself is already tested in `tests/security/test_owner_only.py`.
 
 ### A-02 Exceedances (`/analyze/exceedances/`, `analyze/exceedances.html`)
 - **Filters:**

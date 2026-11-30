@@ -1,11 +1,17 @@
 """Analyze (A-01 to A-04): who may use it, the shared layout and the header link (docs/session-9-analyst-plan.md)."""
+import json
 import re
 from urllib.parse import quote
 
+from django.contrib.auth import get_user_model
 from django.db import connections
+from django.test import Client, RequestFactory
+
+from tests.security.base import pass_second_step
+from web.analyze_views import LAST_RUN_KEY, remember_run
 
 from .base import DB, PageTestCase
-from .test_layout import nav_links
+from .test_layout import buttons, nav_links
 
 PAGES = {'/analyze/': 'Overview', '/analyze/exceedances/': 'Exceedances',
          '/analyze/proximity/': 'Proximity', '/analyze/trends/': 'Trends'}
@@ -100,3 +106,86 @@ class AnalyzeHeaderTests(PageTestCase):
                     self.assertEqual(current, ['Analyze'])
         html = self.get('/methods/', 'jordan').content.decode()
         self.assertEqual([t for t, c in nav_links(html, 'ae-nav') if c], ['Methods'])
+
+
+class AnalyzeHubTests(PageTestCase):
+    def get_with_session(self, path, who, data):
+        """GET `path` as `who` with `data` already in their session (the hub's "Last run" lives there, Q2)."""
+        cur = connections[DB].cursor()
+        cur.execute('RESET ROLE')
+        client = Client()
+        user = get_user_model().objects.using(DB).get(pk=self.users[who])
+        client.force_login(user)
+        pass_second_step(client, user)
+        session = client.session
+        session.update(data)
+        session.save()
+        cur.execute('SET LOCAL ROLE envdb_web')
+        return client.get(path)
+
+    def add_export(self, who, when, tool='exceedances', label='Alfred · 2016–2026 · validated only', rows=3):
+        cur = connections[DB].cursor()
+        cur.execute('RESET ROLE')
+        role = {'jordan': 'analyst', 'sam': 'steward', 'kayden': 'admin'}[who]
+        cur.execute("INSERT INTO core_exportlog (user_id, role, exported_at, tool, filters, row_count, file_sha256) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, repeat('0', 64))",
+                    [self.users[who], role, when, tool, json.dumps({'label': label}), rows])
+
+    def test_a_card_per_tool_with_its_button(self):
+        html = self.get('/analyze/', 'jordan').content.decode()
+        self.assertEqual(re.findall(r'<h2 id="tool-[a-z]+" class="site-tool-title">([^<]+)</h2>', html),
+                         ['Exceedances', 'Proximity', 'Trends'])
+        self.assertEqual(buttons(html), [('/analyze/exceedances/', 'Open exceedances'),
+                                         ('/analyze/proximity/', 'Open proximity'),
+                                         ('/analyze/trends/', 'Open trends')])
+        self.assertEqual(html.count('<p class="ae-caption">Not run yet</p>'), 3)
+        self.assertNotIn('Compare towns', html)  # A-05 is not built
+
+    def test_last_run_comes_from_the_session_and_links_back(self):
+        runs = {'exceedances': {'label': 'Wellsville and Scio, 2016–2026', 'count': 31,
+                                'query': 'town=9900101000&from=2016-01-01'},
+                'proximity': {'label': '5 km around Alfred gage', 'count': 1, 'query': 'site=1&km=5'},
+                'trends': {'label': 'Alfred gage', 'count': 0, 'query': ''}}
+        html = self.get_with_session('/analyze/', 'jordan', {LAST_RUN_KEY: runs}).content.decode()
+        self.assertIn('<a href="/analyze/exceedances/?town=9900101000&amp;from=2016-01-01">'
+                      'Last run: Wellsville and Scio, 2016–2026 · 31 results</a>', html)
+        self.assertIn('<a href="/analyze/proximity/?site=1&amp;km=5">Last run: 5 km around Alfred gage · 1 result</a>', html)
+        self.assertIn('<a href="/analyze/trends/">Last run: Alfred gage · no results</a>', html)
+        self.assertNotIn('Not run yet', html)
+
+    def test_remember_run_keeps_the_query_string(self):
+        request = RequestFactory().get('/analyze/exceedances/', {'town': ['1', '2'], 'provisional': '1'})
+        request.session = {}
+        remember_run(request, 'exceedances', 'Alfred and Almond, 2016–2026', 4)
+        remember_run(request, 'trends', 'Alfred gage', 2)
+        self.assertEqual(request.session[LAST_RUN_KEY]['exceedances'],
+                         {'label': 'Alfred and Almond, 2016–2026', 'count': 4, 'query': 'town=1&town=2&provisional=1'})
+        self.assertEqual(set(request.session[LAST_RUN_KEY]), {'exceedances', 'trends'})
+
+    def test_no_exports_yet(self):
+        html = self.get('/analyze/', 'jordan').content.decode()
+        self.assertIn('You haven’t exported anything yet.', html)
+        self.assertNotIn('<table', html)
+
+    def test_recent_exports_newest_five_in_eastern_time(self):
+        for day in range(1, 7):  # six exports; the oldest is left out
+            self.add_export('jordan', f'2026-10-0{day} 18:02+00', label=f'Export {day}', rows=day)
+        html = self.get('/analyze/', 'jordan').content.decode()
+        self.assertIn('<caption>Your recent exports (logged)</caption>', html)
+        self.assertEqual(re.findall(r'<td>Exceedances</td><td>(Export \d)</td>', html),
+                         ['Export 6', 'Export 5', 'Export 4', 'Export 3', 'Export 2'])
+        self.assertIn('<td class="ae-tnum">2026-10-06 14:02</td>', html)  # 18:02 UTC is 14:02 in New York (EDT)
+
+    def test_only_your_own_exports_even_for_an_admin(self):
+        # RLS lets an Admin read every export (0009); "Your recent exports" must still show only theirs.
+        self.add_export('jordan', '2026-10-01 12:00+00', label='Jordan’s export')
+        self.add_export('sam', '2026-10-02 12:00+00', tool='proximity', label='Sam’s export')
+        for who, expected in [('jordan', ['Jordan’s export']), ('sam', ['Sam’s export']), ('kayden', [])]:
+            with self.subTest(who=who):
+                html = self.get('/analyze/', who).content.decode()
+                self.assertEqual(re.findall(r'<td>(?:Exceedances|Proximity)</td><td>([^<]*)</td>', html), expected)
+
+    def test_export_labels_are_escaped(self):
+        self.add_export('jordan', '2026-10-01 12:00+00', label='<b>Alfred</b>')
+        html = self.get('/analyze/', 'jordan').content.decode()
+        self.assertIn('<td>&lt;b&gt;Alfred&lt;/b&gt;</td>', html)

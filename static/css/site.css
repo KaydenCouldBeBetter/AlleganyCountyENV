@@ -198,3 +198,11 @@ main:focus { outline: none; }
 .ae-mobile-nav .site-mobile-account { color: var(--on-brand-muted); font-size: 14px; line-height: 20px; padding-top: var(--space-3); }
 .ae-mobile-nav form { margin: 0; }
 .ae-mobile-nav .site-mobile-signout { width: 100%; min-height: 48px; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--brand-strong); color: var(--on-brand); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+
+/* Analyze hub (A-01): a card per tool, as in screens/analyst/A01-desktop.html */
+.site-tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--space-5); }
+.site-tool-card { display: grid; gap: var(--space-3); padding: var(--space-5); align-content: start; }
+.site-tool-head { display: flex; gap: var(--space-3); align-items: center; }
+.site-tool-ico { color: var(--accent); }
+.site-tool-title { font-size: 20px; }
+.site-tool-exports { display: grid; gap: var(--space-2); }
