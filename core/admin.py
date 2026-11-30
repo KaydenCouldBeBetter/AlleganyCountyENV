@@ -6,9 +6,10 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.db.models import OuterRef, Subquery
 from django.utils import timezone
+from django.utils.html import format_html
 
 from .audit_display import AUDITED_TABLES, diff_table_html, short, side_html
-from .models import AuditLog, ExportLog
+from .models import AuditLog, DataSource, ExportLog, ImportRun
 from .staff_access import RoleModelAdmin
 
 DISPLAY_TZ = ZoneInfo('America/New_York')  # the S-16 column reads "When (ET)"
@@ -176,3 +177,77 @@ class ExportLogAdmin(RoleModelAdmin):
     @admin.display(description='File checksum')
     def checksum(self, obj):
         return obj.file_sha256[:12]
+
+
+class SourceFilter(admin.SimpleListFilter):
+    title = 'source'
+    parameter_name = 'source'
+
+    def lookups(self, request, model_admin):
+        return [(str(pk), name) for pk, name in DataSource.objects.order_by('name').values_list('pk', 'name')]
+
+    def queryset(self, request, queryset):
+        return queryset.filter(data_source_id=int(self.value())) if (self.value() or '').isdigit() else queryset
+
+
+class RunDateFilter(DateFilter):
+    field = 'started_at'
+
+
+STATUS_BADGE = {'succeeded': 'validated', 'failed': 'exceeds', 'running': 'neutral'}
+
+
+@admin.register(ImportRun)
+class ImportRunAdmin(RoleModelAdmin):
+    """Read-only list of import runs (S-10, US-13). Which runs a Steward sees is decided by row-level security (their own
+    runs and runs in their towns); this class adds no filter of its own, so the page and the database cannot disagree."""
+    list_display = ('run', 'started', 'source', 'area', 'by', 'status_badge', 'rows_added', 'rows_updated', 'rows_rejected')
+    list_display_links = ('run',)
+    list_filter = ('status', SourceFilter, RunDateFilter)
+    list_per_page = 50
+    show_full_result_count = False
+    actions = None
+    fields = readonly_fields = ('run', 'started', 'finished', 'source', 'area', 'by', 'status_badge', 'rows_added',
+                                'rows_updated', 'rows_rejected', 'rows_skipped', 'file_size_bytes', 'file_sha256',
+                                'error_message')
+
+    view_roles = ('steward', 'admin')
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('data_source', 'locality', 'run_by').order_by('-started_at', '-id')
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {'title': 'Import runs', **(extra_context or {})})
+
+    @admin.display(description='Run', ordering='id')
+    def run(self, obj):
+        return f'#{obj.pk}'
+
+    @staticmethod
+    def _et(moment):
+        return moment.astimezone(DISPLAY_TZ).strftime('%Y-%m-%d %H:%M') if moment else '—'
+
+    @admin.display(description='Started (ET)', ordering='started_at')
+    def started(self, obj):
+        return self._et(obj.started_at)
+
+    @admin.display(description='Finished (ET)')
+    def finished(self, obj):
+        return self._et(obj.finished_at)
+
+    @admin.display(description='Source', ordering='data_source__name')
+    def source(self, obj):
+        return obj.data_source.name
+
+    @admin.display(description='Area')
+    def area(self, obj):
+        return obj.locality.name if obj.locality_id else 'All your towns'
+
+    @admin.display(description='By')
+    def by(self, obj):
+        return obj.run_by.username if obj.run_by_id else 'scheduled'
+
+    @admin.display(description='Status', ordering='status')
+    def status_badge(self, obj):
+        return format_html('<span class="ae-badge ae-badge--{}">{}</span>', STATUS_BADGE.get(obj.status, 'neutral'),
+                           obj.get_status_display())
