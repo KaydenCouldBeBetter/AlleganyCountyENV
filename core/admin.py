@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -6,8 +7,8 @@ from django.contrib.auth import get_user_model
 from django.db.models import OuterRef, Subquery
 from django.utils import timezone
 
-from .audit_display import AUDITED_TABLES, diff_table_html, side_html
-from .models import AuditLog
+from .audit_display import AUDITED_TABLES, diff_table_html, short, side_html
+from .models import AuditLog, ExportLog
 from .staff_access import RoleModelAdmin
 
 DISPLAY_TZ = ZoneInfo('America/New_York')  # the S-16 column reads "When (ET)"
@@ -58,6 +59,7 @@ class TableFilter(admin.SimpleListFilter):
 class DateFilter(admin.SimpleListFilter):
     title = 'date'
     parameter_name = 'when'
+    field = 'occurred_at'
 
     def lookups(self, request, model_admin):
         return [('today', 'Today'), ('week', 'Past 7 days')]
@@ -65,9 +67,9 @@ class DateFilter(admin.SimpleListFilter):
     def queryset(self, request, queryset):
         today = datetime.combine(timezone.now().astimezone(DISPLAY_TZ).date(), time.min, tzinfo=DISPLAY_TZ)
         if self.value() == 'today':
-            return queryset.filter(occurred_at__gte=today)
+            return queryset.filter(**{f'{self.field}__gte': today})
         if self.value() == 'week':
-            return queryset.filter(occurred_at__gte=today - timedelta(days=6))
+            return queryset.filter(**{f'{self.field}__gte': today - timedelta(days=6)})
         return queryset
 
 
@@ -127,3 +129,50 @@ class AuditLogAdmin(RoleModelAdmin):
     @admin.display(description='Changes')
     def changes(self, obj):
         return diff_table_html(obj.old_row, obj.new_row)
+
+
+class ExportDateFilter(DateFilter):
+    field = 'exported_at'
+
+
+@admin.register(ExportLog)
+class ExportLogAdmin(RoleModelAdmin):
+    """Read-only view of core_exportlog (S-17, US-11): who exported what, when. Admins only; row-level security lets an
+    Admin read every row and an Analyst or Steward only their own, and nobody changes or deletes one."""
+    list_display = ('when', 'who', 'role', 'tool', 'filters_text', 'row_count', 'checksum')
+    list_display_links = ('when',)
+    list_filter = ('tool', 'role', ExportDateFilter)
+    search_fields = ('user__username',)
+    list_per_page = 50
+    show_full_result_count = False
+    actions = None
+    fields = readonly_fields = ('when', 'who', 'role', 'tool', 'filters_text', 'filters_json', 'row_count', 'file_sha256')
+
+    view_roles = ('admin',)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user').order_by('-exported_at', '-id')
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {'title': 'Export log', **(extra_context or {})})
+
+    @admin.display(description='When (ET)', ordering='exported_at')
+    def when(self, obj):
+        return obj.exported_at.astimezone(DISPLAY_TZ).strftime('%Y-%m-%d %H:%M:%S')
+
+    @admin.display(description='User', ordering='user__username')
+    def who(self, obj):
+        return obj.user.username
+
+    @admin.display(description='Filters')
+    def filters_text(self, obj):
+        filters = obj.filters if isinstance(obj.filters, dict) else {}
+        return filters.get('label') or short(obj.filters)
+
+    @admin.display(description='Filters as recorded')
+    def filters_json(self, obj):
+        return json.dumps(obj.filters, indent=2, sort_keys=True)
+
+    @admin.display(description='File checksum')
+    def checksum(self, obj):
+        return obj.file_sha256[:12]
