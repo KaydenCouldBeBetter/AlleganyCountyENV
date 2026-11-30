@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}G-02 Sign in (screens/public-account/G02-desktop.html, G02-wrong.html). accounts.views.SignInView, form
+accounts.forms.SignInForm. One message for every failure, so the page never tells which accounts exist. The typed
+email is kept; the password never comes back. After a failure: tries left before the lock (tries_left, from axes).
+Locked (G02-locked.html, accounts.lockout.lockout_response, status 429): locked_until in ET and a disabled button,
+the same for every email, with a Reset password button: a reset clears the lock (accounts.views.ResetConfirmView).
+"Forgot your password?" under the form; "New here? Create an Analyst account" under the panel (accounts.css).
+"Haven't confirmed your email?" (review, Nov 28) opens a resend form for everyone, so it reveals nothing: it posts to
+accounts:verify_resend, which answers the same for any address. An unconfirmed account's sign-in only ever says "The
+email or password is wrong", so this is how such a person finds the way back.
+G-09 (G09-desktop.html, ?expired=1 from accounts.middleware.StaffIdleTimeoutMiddleware): an info banner, and the email
+filled in from the session. The banner only explains; anyone can add ?expired=1, and it changes nothing else.{% endcomment %}
+
+{% block title %}Sign in — Allegany Env Data{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/accounts.css' %}">{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <div class="site-auth">
+    <section class="ae-panel site-auth-panel" aria-labelledby="sign-in-title">
+      <div class="site-auth-head">
+        <h1 id="sign-in-title">Sign in</h1>
+        <p class="ae-muted">Analysts, Stewards and Admins all sign in here. Browsing the map doesn’t need an account.</p>
+      </div>
+      {% if locked_until %}
+      <div class="ae-banner ae-banner--error" role="alert">
+        <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg>
+        <div><strong>Sign-in is paused for this account until {{ locked_until }} ET.</strong> There were {{ failure_limit }} failed attempts in a row. Wait until then, or reset your password to get back in now.</div>
+      </div>
+      {% elif form.non_field_errors %}
+      <div class="ae-banner ae-banner--error" role="alert">
+        <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg>
+        <div><strong>{{ form.non_field_errors.0 }}</strong> Check both and try again.{% if tries_left %} You have {{ tries_left }} tr{{ tries_left|pluralize:"y,ies" }} left before sign-in pauses for 15 minutes.{% endif %}</div>
+      </div>
+      {% elif expired %}
+      <div class="ae-banner ae-banner--info" role="status">
+        <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+        <div><strong>You were signed out after 30 minutes without activity.</strong> This protects staff accounts. Sign in again{% if next %} and you’ll go back to the page you were on{% endif %}.</div>
+      </div>
+      {% endif %}
+      <form method="post" action="{% url 'accounts:login' %}" class="site-auth-form" novalidate>
+        {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <div class="ae-field">
+          <label class="ae-label" for="id_username">Email</label>
+          {% if form.username.errors %}<p class="ae-error-text" id="id_username-e"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>{{ form.username.errors.0 }}</p>{% endif %}
+          <input class="ae-input{% if form.username.errors %} is-invalid{% endif %}" id="id_username" name="username" type="email" autocomplete="username" maxlength="254" required value="{{ form.username.value|default_if_none:'' }}"{% if form.username.errors %} aria-invalid="true" aria-describedby="id_username-e"{% endif %}>
+        </div>
+        {% with pw_error=form.password.errors.0|default:'' %}
+        <div class="ae-field">
+          <label class="ae-label" for="id_password">Password</label>
+          {% if form.non_field_errors or pw_error %}<p class="ae-error-text" id="id_password-e"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>{% if pw_error %}{{ pw_error }}{% else %}Enter your password again.{% endif %}</p>{% endif %}
+          <div class="site-password">
+            <input class="ae-input{% if form.non_field_errors or pw_error %} is-invalid{% endif %}" id="id_password" name="password" type="password" autocomplete="current-password" required{% if form.non_field_errors or pw_error %} aria-invalid="true" aria-describedby="id_password-e"{% endif %}>
+            <button type="button" class="ae-btn ae-btn--link site-password-toggle" aria-controls="id_password" aria-pressed="false" aria-label="Show password" hidden>Show</button>
+          </div>
+        </div>
+        {% endwith %}
+        {% if locked_until %}
+        <button type="submit" class="ae-btn ae-btn--primary site-auth-submit" disabled>Sign in — available at {{ locked_until }}</button>
+        {% else %}
+        <button type="submit" class="ae-btn ae-btn--primary site-auth-submit">Sign in</button>
+        {% endif %}
+      </form>
+      <div class="acct-links">
+        <a href="{% url 'accounts:password_reset' %}">Forgot your password?</a>
+        {% if locked_until %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{% url 'accounts:password_reset' %}">Reset password</a>{% endif %}
+      </div>
+      <details class="acct-resend">
+        <summary>Haven’t confirmed your email?</summary>
+        <form method="post" action="{% url 'accounts:verify_resend' %}" class="site-auth-form">
+          {% csrf_token %}
+          <div class="ae-field">
+            <label class="ae-label" for="id_resend_email">Email you registered with</label>
+            <input class="ae-input" id="id_resend_email" name="email" type="email" autocomplete="email" maxlength="150" required value="{{ form.username.value|default_if_none:'' }}">
+          </div>
+          <div class="acct-actions"><button type="submit" class="ae-btn ae-btn--secondary">Send the link again</button></div>
+        </form>
+      </details>
+    </section>
+    <p class="acct-below">New here? <a href="{% url 'accounts:register' %}">Create an Analyst account</a></p>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/password.js' %}"></script>{% endblock %}

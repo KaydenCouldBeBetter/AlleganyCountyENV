@@ -9,5 +9,14 @@ PROTECTED = [
 # Django infrastructure that must work before identity is known (trap 4): deliberately without RLS.
 UNPROTECTED_DJANGO = ['django_session', 'django_content_type', 'auth_permission', 'auth_group', 'auth_user',
                       'django_admin_log', 'django_migrations']
+# Account data used signed out (registration, the verification link), so deliberately without RLS like auth_user
+# (migration 0026, A-2). The only core_* tables allowed without it; grants are tested in test_accounts.py.
+UNPROTECTED_ACCOUNT = ['core_account', 'core_accounttoken']
+# django-axes (migration 0027, NFR S4): failures are recorded during sign-in, before identity is known. Grants are
+# tested in tests/accounts/test_lockout.py.
+UNPROTECTED_AXES = ['axes_accessattempt', 'axes_accessattemptexpiration', 'axes_accesslog', 'axes_accessfailurelog']
+# django-otp (migration 0028, A-4): both steps of an Admin's sign-in run before identity is known. Grants are tested in
+# tests/accounts/test_two_step.py.
+UNPROTECTED_OTP = ['otp_totp_totpdevice', 'otp_static_staticdevice', 'otp_static_statictoken']
 REFERENCE = ['core_locality', 'core_datasource', 'core_unit', 'core_parameter', 'core_waterclass', 'core_standard',
              'core_sitetype', 'core_qualifier']

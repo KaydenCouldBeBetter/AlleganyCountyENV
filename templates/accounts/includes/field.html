@@ -1,0 +1,16 @@
+{% comment %}One labelled text-style field with its help and error, in the markup login.html uses. Arguments:
+  field (required)  the form's BoundField, for example form.email
+  label (required)  the visible label
+  type              input type, default text
+  autocomplete      the autocomplete token, for example email or name
+  inputmode         for example numeric
+  help              help text under the label
+  required          "1" shows the * mark
+  optional          "1" shows "(optional)"
+The typed value comes back after an error; a password field never does (use password_field.html).{% endcomment %}
+<div class="ae-field">
+  <label class="ae-label" for="{{ field.id_for_label }}">{{ label }}{% if optional %} <span class="ae-opt">(optional)</span>{% elif required %} <span class="ae-req" aria-hidden="true">*</span>{% endif %}</label>
+  {% if help %}<span class="ae-help" id="{{ field.id_for_label }}-h">{{ help }}</span>{% endif %}
+  {% if field.errors %}<p class="ae-error-text" id="{{ field.id_for_label }}-e"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>{{ field.errors.0 }}</p>{% endif %}
+  <input class="ae-input{% if field.errors %} is-invalid{% endif %}" id="{{ field.id_for_label }}" name="{{ field.html_name }}" type="{{ type|default:'text' }}"{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}{% if inputmode %} inputmode="{{ inputmode }}"{% endif %}{% if required %} required{% endif %} value="{{ field.value|default_if_none:'' }}"{% if help or field.errors %} aria-describedby="{% if help %}{{ field.id_for_label }}-h{% endif %}{% if help and field.errors %} {% endif %}{% if field.errors %}{{ field.id_for_label }}-e{% endif %}"{% endif %}{% if field.errors %} aria-invalid="true"{% endif %}>
+</div>

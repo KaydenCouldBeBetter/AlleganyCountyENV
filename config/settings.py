@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -42,7 +43,7 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
+    'config.apps.StaffAdminConfig',  # django.contrib.admin with the staff site of accounts/staff.py (A-5)
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -52,6 +53,11 @@ INSTALLED_APPS = [
     'django.contrib.postgres',
     'core',
     'web',
+    'accounts',
+    'axes',  # sign-in lockout (NFR S4); settings under "Accounts and sessions"
+    'django_otp',  # two-step sign-in for Admins (NFR S10, A-4): device models only; our own flow (accounts/twostep.py)
+    'django_otp.plugins.otp_totp',
+    'django_otp.plugins.otp_static',
 ]
 
 MIDDLEWARE = [
@@ -61,8 +67,11 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'core.middleware.DatabaseIdentityMiddleware',  # must follow authentication; see its docstring
+    'accounts.middleware.AdminSecondStepMiddleware',  # must follow identity: an Admin session needs both steps
+    'accounts.middleware.StaffIdleTimeoutMiddleware',  # must follow identity: staff signed out after 30 idle minutes
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'axes.middleware.AxesMiddleware',  # last, as axes requires: turns a locked sign-in into the lockout page
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -78,6 +87,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'core.context_processors.staff_role',
+                'accounts.context_processors.account_name',
                 'web.context_processors.footer_sources',
             ],
         },
@@ -152,12 +162,23 @@ if sys.argv[1:2] == ['test']:
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
 
+# NFR S1: Argon2 for every new or changed password (argon2-cffi). The others stay listed only so a password hashed
+# before the switch still verifies; Django re-hashes it with Argon2 at that user's next sign-in.
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+    'django.contrib.auth.hashers.ScryptPasswordHasher',
+]
+
+# NFR S1: at least 12 characters, plus Django's validators (the G-03 rules list shows these four).
 AUTH_PASSWORD_VALIDATORS = [
     {
         'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
     },
     {
         'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 12},
     },
     {
         'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
@@ -166,6 +187,63 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
+
+
+# Accounts and sessions (docs/session-8-accounts-plan.md)
+
+LOGIN_URL = '/accounts/login/'  # a path, not a URL name: the accounts URLs arrive in a later step
+LOGIN_REDIRECT_URL = '/'
+LOGOUT_REDIRECT_URL = '/'
+# G-06: a reset link works for 24 hours (Kayden, Nov 27; Django's default is 3 days) and only once: Django's token
+# includes the password hash, so setting a new password ends it, and a newer link does not end an older unused one.
+PASSWORD_RESET_TIMEOUT = 24 * 60 * 60
+
+# NFR S4 / A-3: lock an email after 5 failed sign-ins (django-axes 9.0.0; accounts/lockout.py explains how it counts).
+# The axes backend goes first so a locked email is refused before any password is checked.
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+AXES_FAILURE_LIMIT = 5                                    # axes defaults to 3
+AXES_COOLOFF_TIME = timedelta(minutes=15)
+AXES_LOCKOUT_PARAMETERS = ['username']                    # by email, never by IP: shared networks don't lock each other
+AXES_USERNAME_CALLABLE = 'accounts.lockout.username'      # the email trimmed and lower-cased: one count per account
+AXES_RESET_ON_SUCCESS = True                              # a good sign-in clears earlier failures
+AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False     # a fixed 15 minutes; guessing on doesn't extend the lock
+AXES_LOCKOUT_CALLABLE = 'accounts.lockout.lockout_response'  # the sign-in page's locked state, not a bare 429
+AXES_DISABLE_ACCESS_LOG = True       # no record of successful sign-ins. Failure rows (with IP and browser) stay only
+                                     # until their 15 minutes pass; AXES_ENABLE_ACCESS_FAILURE_LOG stays off (default)
+AXES_ENABLE_ADMIN = False            # no axes pages in the staff site (they would show IP addresses); revisit with S-screens
+# axes.W006 warns whenever 'ip_address' is not a lockout parameter. With ['username'] alone axes counts by email across
+# every address and browser, so rotating User-Agents or cookies cannot get around one account's lock (tested in
+# tests/accounts/test_lockout.py). What it does not stop is one guess each at many emails from one address; A-3
+# accepted that so a shared campus or library network cannot lock everyone out.
+SILENCED_SYSTEM_CHECKS = ['axes.W006']
+
+# NFR S10 / A-4: two-step sign-in for Admins, with django-otp's device models but our own flow (accounts/twostep.py):
+# django-otp's OTPMiddleware and login views are not used, because they sign in after the password alone.
+OTP_TOTP_ISSUER = 'Allegany Env Data'   # the name authenticator apps show
+OTP_ADMIN_HIDE_SENSITIVE_DATA = True    # django-otp's own admin pages must never show a key
+
+# Review 9: register, "Send the link again" and password reset share this many emails per IP address per hour
+# (accounts/limits.py). Behind Caddy (Phase 7) the real client address must reach Django for this to mean anything.
+ACCOUNTS_EMAILS_PER_IP_PER_HOUR = 10
+
+# A-6: Analysts stay signed in for 2 weeks (Django's default, stated on purpose). The 30-minute idle limit for
+# Stewards and Admins (NFR S3) is accounts.middleware.StaffIdleTimeoutMiddleware.
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
+
+# NFR S2: cookies are HttpOnly and SameSite=Lax. No script reads the CSRF cookie (forms carry the token), so it
+# is HttpOnly too. Secure cookies and HSTS need HTTPS, so they switch on with DJANGO_HTTPS=1 (Phase 7, behind
+# Caddy): over plain HTTP in development a Secure cookie is never sent back and nobody could sign in.
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_HTTPONLY = True
+CSRF_COOKIE_SAMESITE = 'Lax'
+HTTPS_ONLY = os.environ.get('DJANGO_HTTPS') == '1'
+SESSION_COOKIE_SECURE = HTTPS_ONLY
+CSRF_COOKIE_SECURE = HTTPS_ONLY
+SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365 if HTTPS_ONLY else 0
 
 
 # Internationalization

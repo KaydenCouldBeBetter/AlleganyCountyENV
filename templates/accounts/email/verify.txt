@@ -1,0 +1,14 @@
+{% autoescape off %}{% if full_name %}Hello {{ full_name }},{% else %}Hello,{% endif %}
+
+Thanks for registering with Allegany Env Data. Open this link to confirm your email address and finish setting up your account:
+
+{{ verify_url }}
+
+The link works for {{ valid_hours|default:24 }} hours. If you ask for another link, only the newest one works.
+
+If you didn't register, you can ignore this email. No account is active until the link is used.
+
+--
+Allegany Env Data, Allegany County, NY
+Public environmental data shown by town. Results are screening comparisons, not regulatory determinations.
+{% endautoescape %}

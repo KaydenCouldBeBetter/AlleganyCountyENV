@@ -12,7 +12,7 @@ from django.contrib.auth import get_user_model
 from django.db import connections
 from django.test import Client, override_settings
 
-from tests.security.base import DB, SecurityTestCase
+from tests.security.base import DB, SecurityTestCase, pass_second_step
 
 
 @override_settings(ALLOWED_HOSTS=['testserver'], HOME_COUNTY_FIPS='99001')  # the home map shows the fixture county
@@ -31,6 +31,8 @@ class PageTestCase(SecurityTestCase):
         cur.execute('RESET ROLE')  # force_login writes auth_user.last_login: do it as the fixture writer
         client = Client()
         if who:
-            client.force_login(get_user_model().objects.using(DB).get(pk=self.users[who]))
+            user = get_user_model().objects.using(DB).get(pk=self.users[who])
+            client.force_login(user)
+            pass_second_step(client, user)
         cur.execute('SET LOCAL ROLE envdb_web')
         return client.get(path)

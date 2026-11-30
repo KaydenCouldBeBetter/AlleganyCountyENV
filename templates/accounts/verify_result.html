@@ -1,0 +1,53 @@
+{% extends "accounts/auth_base.html" %}
+{% comment %}G-05 Email confirmed / link expired (screens/public-account/G05-desktop.html, G05-expired.html).
+Context: state is "confirmed", "expired" or "invalid". "invalid" is not in the mockups: a link that was never valid or
+was replaced by a newer one, where we cannot name the address, so it only offers sign in and register. email is the
+address the link was for (confirmed and expired only). Anyone already signed in sees "Back to the map" rather than
+"Sign in". The mockup's "Go to Analyze" is left out until the Analyst screens exist; pass analyze_url to show it.
+Contract: docs/session-8-page-templates.md.{% endcomment %}
+
+{% block title %}{% if state == "confirmed" %}Email confirmed{% elif state == "expired" %}This link has expired{% else %}This link doesn’t work{% endif %} — Allegany Env Data{% endblock %}
+{% block panel_label %} aria-labelledby="verify-result-title"{% endblock %}
+
+{% block panel %}
+{% if state == "confirmed" %}
+<div class="acct-status acct-status--success"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg></div>
+<div class="site-auth-head"><h1 id="verify-result-title">Email confirmed</h1></div>
+<p>Your Analyst account is ready. You can now include provisional data, run analyses and save comparisons.</p>
+<div class="acct-actions">
+  {% if user.is_authenticated %}
+    {% if analyze_url %}<a class="ae-btn ae-btn--primary" href="{{ analyze_url }}">Go to Analyze</a>{% endif %}
+    <a class="ae-btn {% if analyze_url %}ae-btn--secondary{% else %}ae-btn--primary{% endif %}" href="{% url 'web:home' %}">Back to the map</a>
+  {% else %}
+    <a class="ae-btn ae-btn--primary" href="{% url 'accounts:login' %}">Sign in</a>
+    <a class="ae-btn ae-btn--secondary" href="{% url 'web:home' %}">Back to the map</a>
+  {% endif %}
+</div>
+
+{% elif state == "expired" %}
+<div class="acct-status acct-status--danger"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></div>
+<div class="site-auth-head"><h1 id="verify-result-title">This link has expired</h1></div>
+<p>Confirmation links work for {{ valid_hours|default:24 }} hours, and only the newest one works.{% if email %} We can send a fresh link to <b>{{ email }}</b>.{% endif %}</p>
+<div class="acct-actions">
+  {% if email %}
+  <form method="post" action="{% url 'accounts:verify_resend' %}">
+    {% csrf_token %}
+    <input type="hidden" name="email" value="{{ email }}">
+    <button type="submit" class="ae-btn ae-btn--primary">Send a new link</button>
+  </form>
+  {% else %}
+  <a class="ae-btn ae-btn--primary" href="{% url 'accounts:register' %}">Create an account</a>
+  {% endif %}
+  <a class="ae-btn ae-btn--secondary" href="{% url 'web:home' %}">Back to the map</a>
+</div>
+
+{% else %}
+<div class="acct-status acct-status--danger"><svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg></div>
+<div class="site-auth-head"><h1 id="verify-result-title">This link doesn’t work</h1></div>
+<p>It may have been replaced by a newer email, or it was never a valid link. Sign in if you already confirmed your email, or create an account to get a new link.</p>
+<div class="acct-actions">
+  <a class="ae-btn ae-btn--primary" href="{% url 'accounts:login' %}">Sign in</a>
+  <a class="ae-btn ae-btn--secondary" href="{% url 'accounts:register' %}">Create an account</a>
+</div>
+{% endif %}
+{% endblock %}

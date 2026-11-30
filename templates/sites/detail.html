@@ -33,12 +33,14 @@ The chart, the table and the measure and period controls are added in later step
   <div class="site-detail-grid">
     <div class="site-detail-main">
       {% if flow %}
-      {# P-05: the latest validated daily flow against this gage's typical range for the time of year. #}
+      {# P-05: the latest daily flow against this gage's typical range for the time of year. Validated, unless #}
+      {# ?provisional=1 brings in a newer provisional one, which is flagged (D46). #}
       <section class="ae-panel site-detail-panel" aria-label="Latest daily flow">
         <div class="site-flow">
           <div class="ae-stat"><span>Latest daily flow, {{ flow.row.date|date:"Y-m-d" }}</span><b>{{ flow.row.value }} <span class="site-flow-unit">{{ flow.row.unit }}</span></b></div>
           <div class="site-flow-class">
             <span class="ae-badge ae-badge--nostd"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg>{{ flow.class_text }}</span>
+            {% if flow.row.status == 'provisional' %}<span class="ae-badge ae-badge--provisional"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Provisional</span>{% endif %}
             {% if flow.condition != 'no_baseline' %}<span class="ae-caption">Typical range then: {{ flow.p10 }}–{{ flow.p90 }} {{ flow.row.unit }} (p10–p90, {{ flow.first_year }}–{{ flow.last_year }})</span>{% endif %}
           </div>
         </div>

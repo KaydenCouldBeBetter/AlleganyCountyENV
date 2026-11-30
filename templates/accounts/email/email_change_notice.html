@@ -1,0 +1,18 @@
+{% extends 'accounts/email/_base.html' %}
+{% block title %}Email change requested{% endblock %}
+{% block preheader %}Nothing has changed yet. If this wasn't you, reset your password now.{% endblock %}
+{% block heading %}A change to your email address was requested{% endblock %}
+{% block content %}
+<p>{% if full_name %}Hello {{ full_name }},{% else %}Hello,{% endif %}</p>
+<p>Someone, using your password, asked to change the email address on your Allegany Env Data account to <strong>{{ new_email_masked }}</strong>.</p>
+<p>Nothing has changed yet. The address only changes if the link we sent to the new address is opened within {{ valid_hours|default:24 }} hours. If this was you, you don't need to do anything here.</p>
+<p><strong>If it wasn't you,</strong> someone may know your password. Reset it now; this also signs out your other devices.</p>
+{% endblock %}
+{% block button %}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr>
+  <td style="background:#18453b;border-radius:4px;"><a href="{{ reset_request_url }}" style="display:inline-block;padding:12px 24px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">Reset my password</a></td>
+</tr></table>
+{% endblock %}
+{% block footer_note %}
+<p style="margin:0 0 12px;font-size:13px;color:#4a5660;">You're getting this because it's the current address on the account.</p>
+{% endblock %}

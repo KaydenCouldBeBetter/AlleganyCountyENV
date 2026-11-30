@@ -342,6 +342,48 @@ class ObservationQualifier(models.Model):
 
 # --- People and their data --------------------------------------------------
 
+class Account(models.Model):
+    """What the account screens need beyond auth_user (G-03, G-08; A-2): one full name, an organization, and when the
+    email was verified (A-1: the account stays inactive until then). auth_user's first_name/last_name stay blank.
+
+    Outside row-level security, like auth_user: registration and the verification link run signed out, before the
+    database knows who is asking (docs/security.md). Audited (migration 0026), like auth_user."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='account')
+    full_name = models.CharField(max_length=150)
+    organization = models.CharField(max_length=200, blank=True)
+    email_verified_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=~Q(full_name=''), name='account_full_name_present')]
+
+
+class AccountToken(models.Model):
+    """A one-time link sent by email: verify a new account (G-04, G-05) or confirm a new address (A-7).
+
+    Only the SHA-256 of the token is stored; the link carries the token itself. One row per user and purpose: sending
+    a new link overwrites the row, so older links stop working, and sent_at restarts the 60-second resend cooldown and
+    the 24-hour expiry. Not audited: a short-lived secret, like django_session (migration 0026)."""
+    VERIFY = 'verify'
+    EMAIL_CHANGE = 'email_change'
+    PURPOSES = [(VERIFY, 'Verify a new account'), (EMAIL_CHANGE, 'Confirm a new email address')]
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='account_tokens')
+    purpose = models.CharField(max_length=20, choices=PURPOSES)
+    token_hash = models.CharField(max_length=64, unique=True)
+    new_email = models.EmailField(blank=True)  # the address being confirmed (email_change only)
+    sent_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['user', 'purpose'], name='accounttoken_one_per_purpose'),
+            models.CheckConstraint(condition=Q(purpose__in=['verify', 'email_change']), name='accounttoken_purpose_valid'),
+            models.CheckConstraint(
+                condition=Q(purpose='verify', new_email='') | (Q(purpose='email_change') & ~Q(new_email='')),
+                name='accounttoken_new_email_only_for_email_change'),
+            models.CheckConstraint(condition=Q(token_hash__regex=r'^[0-9a-f]{64}$'), name='accounttoken_hash_is_sha256_hex'),
+        ]
+
+
 class StewardAssignment(models.Model):
     """A county assignment covers its towns (resolved by app_localities())."""
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='steward_assignments')

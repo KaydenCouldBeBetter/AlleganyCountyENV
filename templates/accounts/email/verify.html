@@ -1,0 +1,20 @@
+{% extends 'accounts/email/_base.html' %}
+{% block title %}Confirm your email{% endblock %}
+{% block preheader %}Open this link within {{ valid_hours|default:24 }} hours to finish setting up your account.{% endblock %}
+{% block heading %}Confirm your email{% endblock %}
+{% block content %}
+<p>{% if full_name %}Hello {{ full_name }},{% else %}Hello,{% endif %}</p>
+<p>Thanks for registering with Allegany Env Data. Confirm your email address to finish setting up your account.</p>
+{% endblock %}
+{% block button %}
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr>
+  <td style="background:#18453b;border-radius:4px;"><a href="{{ verify_url }}" style="display:inline-block;padding:12px 24px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">Confirm my email</a></td>
+</tr></table>
+{% endblock %}
+{% block after_button %}
+<p class="muted">The link works for {{ valid_hours|default:24 }} hours. If you ask for another link, only the newest one works.</p>
+<p class="muted">Button not working? Copy this address into your browser:<br><a href="{{ verify_url }}" style="word-break:break-all;">{{ verify_url }}</a></p>
+{% endblock %}
+{% block footer_note %}
+<p style="margin:0 0 12px;font-size:13px;color:#4a5660;">If you didn't register, you can ignore this email. No account is active until the link is used.</p>
+{% endblock %}

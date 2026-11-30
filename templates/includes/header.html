@@ -1,8 +1,11 @@
 {% comment %}
 G-01 site header (design-system SiteHeader). Nav order is fixed on every page: Map, Towns, (Analyze), Methods (WCAG 3.2.3).
-The current item comes from the matched URL name, so views pass nothing. Not drawn until they exist:
-Analyze (Analyst+), Sign in / Register, the notification bell and the account menu.
-staff_role is display only (core.context_processors); the database decides access.
+The current item comes from the matched URL name, so views pass nothing.
+Signed out: Sign in (back to this page afterwards; not on the sign-in page itself) and Register (no ?next=, as
+registering doesn't sign anyone in; not on the register page itself). Signed in: the account menu, a <details>
+disclosure (works without JS) with My account and Sign out as a POST form. Not drawn until they exist: Analyze
+(Analyst+) and the notification bell.
+staff_role and account_name are display only (core and accounts context processors); the database decides access.
 {% endcomment %}
 {% with current=request.resolver_match.url_name %}
 <header class="ae-header">
@@ -17,6 +20,25 @@ staff_role is display only (core.context_processors); the database decides acces
       {% if staff_role == 'Steward' or staff_role == 'Admin' %}
       <a href="{% url 'admin:index' %}" class="ae-staff-link ae-hide-sm"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"></path></svg>Staff</a>
       {% endif %}
+      {% if user.is_authenticated %}
+      <details class="site-account ae-hide-sm">
+        <summary class="ae-account"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>{{ account_name }}{% if staff_role %}<span class="ae-role">{{ staff_role }}</span>{% endif %}<svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></summary>
+        <div class="ae-dropdown site-account-panel">
+          <div class="ae-dropdown-head"><strong>{{ account_name }}</strong><span class="ae-caption">{{ user.email }}</span></div>
+          <a class="ae-dropdown-item" href="{% url 'accounts:profile' %}">My account</a>
+          <div class="ae-dropdown-foot">
+            <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="ae-btn ae-btn--secondary ae-btn--sm">Sign out</button></form>
+          </div>
+        </div>
+      </details>
+      {% else %}
+      {% if current != 'login' %}
+      <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}" class="ae-hide-sm">Sign in</a>
+      {% endif %}
+      {% if current != 'register' %}
+      <a href="{% url 'accounts:register' %}" class="ae-btn ae-btn--onbrand ae-btn--sm ae-hide-sm">Register</a>
+      {% endif %}
+      {% endif %}
       <button type="button" class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
     </div>
   </div>
@@ -26,5 +48,17 @@ staff_role is display only (core.context_processors); the database decides acces
   <a href="{% url 'web:town_list' %}"{% if current == 'town_list' or current == 'town_detail' %} aria-current="page"{% endif %}>Towns</a>
   <a href="{% url 'web:methods' %}"{% if current == 'methods' %} aria-current="page"{% endif %}>Methods</a>
   {% if staff_role == 'Steward' or staff_role == 'Admin' %}<a href="{% url 'admin:index' %}">Staff</a>{% endif %}
+  {% if user.is_authenticated %}
+  <a href="{% url 'accounts:profile' %}">My account</a>
+  <p class="site-mobile-account">Signed in as {{ account_name }}{% if staff_role %} ({{ staff_role }}){% endif %}</p>
+  <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="site-mobile-signout">Sign out</button></form>
+  {% else %}
+  {% if current != 'login' %}
+  <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}">Sign in</a>
+  {% endif %}
+  {% if current != 'register' %}
+  <a href="{% url 'accounts:register' %}">Register</a>
+  {% endif %}
+  {% endif %}
 </nav>
 {% endwith %}

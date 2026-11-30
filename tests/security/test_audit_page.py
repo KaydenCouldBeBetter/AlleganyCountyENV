@@ -9,7 +9,7 @@ from django.contrib.auth import get_user_model
 from django.db import connections
 from django.test import Client, override_settings
 
-from .base import DB, SecurityTestCase
+from .base import DB, SecurityTestCase, pass_second_step
 
 URL = '/staff/core/auditlog/'
 
@@ -21,8 +21,8 @@ class AuditPageTests(SecurityTestCase):
         connections['default'] = connections[DB]
         cur = connections[DB].cursor()
         cur.execute('RESET ROLE')
-        # The staff site needs is_staff to enter at all; what a user may do is decided by groups and RLS.
-        cur.execute('UPDATE auth_user SET is_staff = true')
+        # No is_staff anywhere: the staff site admits by database role (accounts/staff.py), and what a user may do is
+        # decided by groups and RLS.
         cur.execute("DELETE FROM audit.audit_log WHERE false")  # no-op: documents that the log is never cleaned here
 
     def tearDown(self):
@@ -33,7 +33,10 @@ class AuditPageTests(SecurityTestCase):
     def get(self, who, path=URL, **params):
         c = Client()
         if who:
-            c.force_login(get_user_model().objects.using(DB).get(pk=self.users[who]))
+            connections[DB].cursor().execute('RESET ROLE')  # the fixture writer gives an Admin their second step
+            user = get_user_model().objects.using(DB).get(pk=self.users[who])
+            c.force_login(user)
+            pass_second_step(c, user)
         connections[DB].cursor().execute('SET LOCAL ROLE envdb_web')
         return c.get(path, params)
 
@@ -94,7 +97,9 @@ class AuditPageTests(SecurityTestCase):
         self.assertEqual(self.get('kayden', f'{URL}add/').status_code, 403)
         self.assertEqual(self.get('kayden', f'{URL}{pk}/delete/').status_code, 403)
         c = Client()
-        c.force_login(get_user_model().objects.using(DB).get(pk=self.kayden))
+        kayden = get_user_model().objects.using(DB).get(pk=self.kayden)
+        c.force_login(kayden)
+        pass_second_step(c, kayden)
         connections[DB].cursor().execute('SET LOCAL ROLE envdb_web')
         self.assertEqual(c.post(f'{URL}{pk}/change/', {'db_role': 'x'}).status_code, 403)
         self.assertEqual(self.get('kayden', f'{URL}{pk}/change/').status_code, 200)   # view-only detail page
@@ -188,6 +193,7 @@ class AuditPageTests(SecurityTestCase):
     def test_query_count_does_not_grow_with_rows(self):
         from django.test.utils import CaptureQueriesContext
         self.audit_ids_marker()
+        self.get('kayden')  # once first: the test helper gives the Admin fixture its authenticator on the first visit
         with CaptureQueriesContext(connections[DB]) as few:
             self.get('kayden')
         for i in range(12):

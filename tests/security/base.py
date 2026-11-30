@@ -117,3 +117,20 @@ class SecurityTestCase(TestCase):
 
     def tearDown(self):
         connections[DB].cursor().execute('RESET ROLE')
+
+
+def pass_second_step(client, user):
+    """For tests that sign a fixture in with force_login: an Admin also needs the second step (accounts.twostep), or
+    AdminSecondStepMiddleware signs the session out. Give the Admin a confirmed authenticator and record in the
+    session that it passed, as a real sign-in does. Does nothing for other roles. Run as the fixture writer (the
+    superuser connection, before SET LOCAL ROLE)."""
+    from django_otp.plugins.otp_totp.models import TOTPDevice
+
+    from accounts.twostep import PASSED
+    if not user.groups.filter(name='Admin').exists():
+        return
+    device = (TOTPDevice.objects.filter(user=user, confirmed=True).first()
+              or TOTPDevice.objects.create(user=user, name='Test authenticator', confirmed=True))
+    session = client.session
+    session[PASSED] = device.persistent_id
+    session.save()

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}Shared frame for the account pages that sit in one centred panel (G-03 to G-07 and the reset pages): the same
+column and panel login.html uses, plus static/css/accounts.css. A page fills `panel` (inside the panel) and, optionally,
+`below` (a line under it, like "Already have an account?"). The password Show/Hide script loads here, so any page with
+a .site-password-toggle button gets it. G-08 My account is wider and extends base.html directly.{% endcomment %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/accounts.css' %}">{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <div class="site-auth">
+    <section class="ae-panel site-auth-panel"{% block panel_label %}{% endblock %}>
+      {% block panel %}{% endblock %}
+    </section>
+    {% block below %}{% endblock %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/password.js' %}"></script>{% endblock %}

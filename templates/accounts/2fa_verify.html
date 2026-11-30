@@ -1,0 +1,32 @@
+{% extends "accounts/auth_base.html" %}
+{% comment %}G-07 sign-in code (screens/public-account/G07-verify.html, G07-verify-phone.html, G07-wrong.html), the
+second step for an Admin after the password. Context: form (one field, code), use_recovery (true shows a recovery
+code box instead of the 6-digit box; the link below switches). A wrong code is the field's error. The session is not
+signed in yet at this point: the database sees the visitor as Public until this form passes (A-4).
+Contract: docs/session-8-page-templates.md.{% endcomment %}
+
+{% block title %}Enter your sign-in code — Allegany Env Data{% endblock %}
+{% block panel_label %} aria-labelledby="verify-title"{% endblock %}
+
+{% block panel %}
+<div class="site-auth-head">
+  <h1 id="verify-title">{% if use_recovery %}Enter a recovery code{% else %}Enter your sign-in code{% endif %}</h1>
+  <p class="ae-muted">{% if use_recovery %}Enter one of the recovery codes you saved when you set up two-step sign-in. Each code works once.{% else %}Open your authenticator app and enter the 6-digit code for Allegany Env Data.{% endif %}</p>
+</div>
+<form method="post" class="site-auth-form" novalidate>
+  {% csrf_token %}
+  {% if use_recovery %}
+    {% include "accounts/includes/field.html" with field=form.code label="Recovery code" autocomplete="off" required="1" %}
+  {% else %}
+    {% include "accounts/includes/field.html" with field=form.code label="6-digit code" autocomplete="one-time-code" inputmode="numeric" required="1" %}
+  {% endif %}
+  <div class="acct-actions">
+    <button type="submit" class="ae-btn ae-btn--primary">Verify and sign in</button>
+    <a class="ae-btn ae-btn--secondary" href="{% url 'accounts:login' %}">Cancel</a>
+  </div>
+</form>
+<p class="ae-small">
+  {% if use_recovery %}<a href="{% url 'accounts:2fa_verify' %}">Use the 6-digit code instead</a>{% else %}<a href="{% url 'accounts:2fa_verify' %}?recovery=1">Use a recovery code instead</a>{% endif %}
+  · Lost your device? Another Admin can reset two-step sign-in for you.
+</p>
+{% endblock %}
