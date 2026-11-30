@@ -238,6 +238,19 @@ The chart, the table and the measure and period controls are added in later step
         <p class="ae-caption">Straight-line distances. Being near a pressure doesn’t mean a reading was affected by it.</p>
         <a class="ae-small" href="{% url 'web:home' %}?town={{ town.fips }}">See them on the map</a>
       </section>
+
+      {% if analyze_links %}
+      {# Analysts and above only (web.views._analyze_links): this site in the Analyze tools. #}
+      <section class="ae-panel site-detail-panel" aria-labelledby="analyze-title">
+        <h2 id="analyze-title" class="site-panel-title">Analyze this site</h2>
+        <ul class="site-near-list ae-small">
+          <li><a href="{{ analyze_links.proximity }}">Pressures near this site</a></li>
+          <li><a href="{{ analyze_links.exceedances }}">Exceedances in the Town of {{ town.name }}</a></li>
+          {% for name, url in analyze_links.trends %}<li><a href="{{ url }}">Trend of {{ name|lower }}</a></li>{% endfor %}
+        </ul>
+        {% if not analyze_links.trends %}<p class="ae-caption">No measure here has readings in 3 or more years, which a trend needs.</p>{% endif %}
+      </section>
+      {% endif %}
     </aside>
   </div>
 </div>

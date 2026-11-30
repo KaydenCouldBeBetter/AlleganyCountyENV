@@ -177,3 +177,27 @@ class TrendHelperTests(TrendFixture):
 
     def test_least_squares(self):
         self.assertEqual(least_squares([(2016, 1), (2017, 3), (2018, 5)]), (2.0, -4031.0))
+
+
+class AnalyzeThisSiteTests(TrendFixture):
+    """The site page's "Analyze this site" panel (web.views._analyze_links), for Analysts and above only."""
+    def test_links_for_an_analyst(self):
+        html = self.get(f'/sites/{self.wq}/', 'jordan').content.decode()
+        panel = html[html.index('id="analyze-title"'):]
+        panel = panel[:panel.index('</section>')]
+        self.assertIn(f'<a href="/analyze/proximity/?from=site&amp;site={self.wq}">Pressures near this site</a>', panel)
+        self.assertIn('<a href="/analyze/exceedances/?town=9900101000">Exceedances in the Town of Alfred</a>', panel)
+        self.assertIn(f'<a href="/analyze/trends/?series={self.wq}-{self.three}">Trend of xthree</a>', panel)
+        self.assertNotIn(f'series={self.wq}-{self.two}', panel)       # 2 years: not enough for a trend
+
+    def test_every_link_opens_its_tool_with_the_site_chosen(self):
+        html = self.get(f'/sites/{self.gage}/', 'jordan').content.decode()
+        for url in re.findall(r'<a href="(/analyze/[^"]+)">', html):
+            with self.subTest(url=url):
+                page = self.get(url.replace('&amp;', '&'), 'jordan').content.decode()
+                self.assertNotIn('things to fix', page)
+                self.assertNotIn('thing to fix', page)
+                self.assertNotIn('<h3>Choose a', page)
+
+    def test_no_panel_for_public(self):
+        self.assertNotIn('Analyze this site', self.get(f'/sites/{self.gage}/').content.decode())

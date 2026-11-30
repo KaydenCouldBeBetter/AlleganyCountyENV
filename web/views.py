@@ -6,10 +6,13 @@ from django.conf import settings
 from django.db import connection
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.utils.http import urlencode
 
 from core.context_processors import ROLE_ORDER
 from core.models import Locality, Site
 
+from .analyze import site_trend_measures
 from .display import MAP_LAYERS, format_number, join_words, site_display_name, status_display
 from .queries import map_sites, town_nearest, town_outlines, town_pressures, town_status
 from .search import search, towns_matching
@@ -232,6 +235,7 @@ def site_detail(request, pk):
     latest = _status_rows(town_status(site.locality_id, site.pk))
     header = site_header(site)
     selection = site_selection(site, header['measures'], request.GET)       # ?measure= &period= (D79)
+    analyze_links = _analyze_links(site, header['measures']) if may_toggle else None
     return render(request, 'sites/detail.html', {
         'site': site,
         'town': site.locality,
@@ -245,7 +249,23 @@ def site_detail(request, pk):
         'provisional': provisional,
         'any_live': any(r['live'] for r in latest),
         'any_newer': any(r['newer_hidden'] for r in latest),
+        'analyze_links': analyze_links,                                    # "Analyze this site" (Analysts and above)
     })
+
+
+def _analyze_links(site, measures):
+    """"Analyze this site" for Analysts and above: Proximity measured from the site, Exceedances in its town, and a
+    Trends link for each measure here with enough years for a trend (web.analyze.TREND_MIN_YEARS)."""
+    trendable = site_trend_measures(site.pk)
+
+    def link(name, **params):
+        return f'{reverse(name)}?{urlencode(params)}'
+    return {
+        'proximity': link('web:analyze_proximity', **{'from': 'site', 'site': site.pk}),
+        'exceedances': link('web:analyze_exceedances', town=site.locality.fips),
+        'trends': [(m['name'], link('web:analyze_trends', series='%s-%s' % (site.pk, m['id'])))
+                   for m in measures if m['id'] in trendable],
+    }
 
 
 def _pressure_detail(request, site):

@@ -207,6 +207,14 @@ def trend_pairs(county):
         return [dict(zip(TREND_PAIR_FIELDS, row)) for row in cursor.fetchall()]
 
 
+def site_trend_measures(site_id):
+    """Ids of the measures at one site with readings in TREND_MIN_YEARS years or more: the ones A-04 offers."""
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT parameter_id FROM analysis.annual_summary WHERE site_id = %s '
+                       'GROUP BY parameter_id HAVING count(*) >= %s', [site_id, TREND_MIN_YEARS])
+        return {row[0] for row in cursor.fetchall()}
+
+
 def trend_summary(site, parameter, a_from, a_to, b_from, b_to, by):
     """analysis.trend: both period means, their bucket counts, the % change and the slope per decade."""
     with connection.cursor() as cursor:
