@@ -92,3 +92,60 @@ def standard_measures():
     with connection.cursor() as cursor:
         cursor.execute(MEASURES_SQL)
         return [{'id': pk, 'name': name, 'unit': unit} for pk, name, unit in cursor.fetchall()]
+
+
+# --- A-03 Proximity ----------------------------------------------------------------------------------------------
+# Every pressure within the radius, nearest first, with what the table says about it (DEC's codes, labelled by the
+# page). analysis.pressures_near / pressures_near_town (0018) do the distances on geography and check the radius
+# (0.5 to 25 km, else SQLSTATE 22023). A site known only to its town (D67) is never near a site, and counts for its
+# own town only, at 0 m.
+PRESSURES_SQL = """
+SELECT n.site_id, n.site_type_code, s.name, s.source_site_id, s.data_source_id, s.location_precision,
+       ST_Y(s.location), ST_X(s.location), l.name, l.fips, n.distance_m,
+       w.api_well_number, w.well_type, w.well_status, sp.spill_number, sp.spill_date, sp.closed_date,
+       sp.material_spilled, r.dec_site_number, r.classification
+FROM analysis.{function}(%(origin)s, %(km)s::numeric, %(types)s::text[]) n
+JOIN public.core_site s ON s.id = n.site_id
+JOIN public.core_locality l ON l.id = n.locality_id
+LEFT JOIN public.core_welldetail w ON w.site_id = n.site_id
+LEFT JOIN public.core_spilldetail sp ON sp.site_id = n.site_id
+LEFT JOIN public.core_remediationdetail r ON r.site_id = n.site_id
+ORDER BY n.distance_m, n.site_id
+"""
+PRESSURE_FIELDS = ('site_id', 'type', 'name', 'source_site_id', 'data_source_id', 'precision', 'latitude',
+                   'longitude', 'town', 'fips', 'distance_m', 'api_number', 'well_type', 'well_status', 'spill_number',
+                   'spill_date', 'closed_date', 'material', 'dec_site_number', 'site_class')
+
+# The area searched, for the map: a circle around the site, or the town grown by the radius, both on geography so
+# the ring is the same distance as the search. Simplified a little (about 10 m), which no map at this scale shows.
+RING_SQL = """
+SELECT ST_AsGeoJSON(ST_SimplifyPreserveTopology(ST_Buffer({column}::geography, %(m)s)::geometry, 0.0001), 5)::json
+FROM public.{table} WHERE id = %(origin)s
+"""
+
+
+def pressures_near(origin_kind, origin_id, km, types):
+    """[{...PRESSURE_FIELDS}] within `km` of a monitoring site (origin_kind 'site') or a town's boundary ('town'),
+    nearest first. `types` is a list of pressure site-type codes. Raises the database's DataError (SQLSTATE 22023) for
+    a radius outside 0.5–25 km: the page checks first, this is the last line."""
+    function = 'pressures_near' if origin_kind == 'site' else 'pressures_near_town'
+    with connection.cursor() as cursor:
+        cursor.execute(PRESSURES_SQL.format(function=function), {'origin': origin_id, 'km': km, 'types': list(types)})
+        return [dict(zip(PRESSURE_FIELDS, row)) for row in cursor.fetchall()]
+
+
+def search_ring(origin_kind, origin_id, km):
+    """The searched area as a GeoJSON geometry (dict)."""
+    column, table = ('location', 'core_site') if origin_kind == 'site' else ('boundary', 'core_locality')
+    with connection.cursor() as cursor:
+        cursor.execute(RING_SQL.format(column=column, table=table), {'origin': origin_id, 'm': float(km) * 1000})
+        row = cursor.fetchone()
+        return row[0] if row else None
+
+
+def sources_retrieved(source_ids):
+    """{data source id: local date of its last succeeded import} (public.source_last_retrieved, 0025, D81)."""
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT data_source_id, last_retrieved FROM public.source_last_retrieved(%s::bigint[])',
+                       [sorted(source_ids)])
+        return dict(cursor.fetchall())

@@ -2,6 +2,7 @@
 //   map-towns   GeoJSON towns; properties name, fips, url
 //   map-sites   GeoJSON sites; properties id, name, type, kind, url (the site's page), town, town_fips
 //   map-layers  [{code, label, legend, group, count, on}] in panel order, only types that have sites
+//   map-ring    optional GeoJSON geometry: the area an A-03 Proximity search covered
 // Colors live in site.css (.site-town, .site-marker, Leaflet overrides); this file sets none.
 // Popups are built with DOM methods, never HTML strings: names come from outside data sources.
 (function () {
@@ -210,5 +211,13 @@
     map.fitBounds(townLayer.getBounds(), { padding: [8, 8] });
   } else {
     map.setView([42.25, -78.0], 10);
+  }
+  // map-ring (A-03 Proximity): the searched area, a circle around a site or a town grown by the radius, computed on
+  // geography by the database. Drawn under the markers, never clickable, and the map fits it instead of the town.
+  const ringData = document.getElementById('map-ring');
+  if (ringData) {
+    const ring = L.geoJSON(JSON.parse(ringData.textContent), { className: 'site-ring', interactive: false }).addTo(map);
+    ring.bringToBack();
+    map.fitBounds(ring.getBounds(), { padding: [16, 16] });
   }
 })();

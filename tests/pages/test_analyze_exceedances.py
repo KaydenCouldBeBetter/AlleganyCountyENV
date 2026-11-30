@@ -213,7 +213,7 @@ class ExceedancePageTests(ExceedanceFixture):
     def test_bad_filters_are_explained_and_hide_the_results(self):
         html = self.page('?town=0000&from=2025-01-01&to=2024-01-01&measure=999999').content.decode()
         self.assertIn('3 things to fix', html)
-        for anchor, text in [('pick-town', 'Towns: choose towns from the list'),
+        for anchor, text in [('pick-town-field', 'Towns: choose towns from the list'),
                              ('measure', 'Measure: choose a measure from the list'),
                              ('from', 'From: the start must be on or before the end')]:
             self.assertIn(f'<li><a href="#{anchor}">{text}</a></li>', html)

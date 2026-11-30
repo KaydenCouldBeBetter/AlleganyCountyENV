@@ -1,6 +1,136 @@
 {% extends "analyze/base.html" %}
-{% comment %}A-03 Proximity (screens/analyst/A03-*.html). Data: web.analyze_views.proximity.{% endcomment %}
+{% load static %}
+{% comment %}A-03 Proximity (screens/analyst/A03-*.html: desktop, invalid). Data: web.analyze_views.proximity
+(analysis.pressures_near / pressures_near_town via web.analyze; the ring from web.analyze.search_ring). A GET form.
+Only the picker for the chosen "Measure from" is shown (CSS :has; without it both show and the radio decides).
+The map is static/js/county-map.js with the searched area as map-ring; the table is always in the page (A2).{% endcomment %}
 {% block analyze_title %}Proximity{% endblock %}
 {% block analyze_crumb %}Proximity{% endblock %}
 {% block analyze_heading %}Proximity{% endblock %}
 {% block analyze_description %}List the pressures within a distance of a monitoring site or a town. Nearness is not evidence of an effect.{% endblock %}
+{% block extra_head %}{% if map %}<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">{% endif %}{% endblock %}
+
+{% block analyze_content %}
+{% if errors %}
+<div class="ae-error-summary" role="alert" tabindex="-1">
+  <h2><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>{{ errors|length }} thing{{ errors|length|pluralize }} to fix</h2>
+  <ul>{% for anchor, label, message in errors %}<li><a href="#{{ anchor }}">{{ label }}: {{ message }}</a></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form class="ae-filterbar site-tool-form site-proximity-form" method="get" action="{% url 'web:analyze_proximity' %}">
+  <fieldset class="ae-fieldset site-from">
+    <legend>Measure from</legend>
+    <label class="ae-check"><input class="ae-radio" type="radio" name="from" value="site" id="from-site"{% if filters.kind == 'site' %} checked{% endif %}>A monitoring site</label>
+    <label class="ae-check"><input class="ae-radio" type="radio" name="from" value="town" id="from-town"{% if filters.kind == 'town' %} checked{% endif %}>A town (its boundary)</label>
+  </fieldset>
+  <div class="site-origin site-origin-site">{% include "includes/spotlight_pick.html" with pick=site_pick %}</div>
+  <div class="site-origin site-origin-town">{% include "includes/spotlight_pick.html" with pick=town_pick %}</div>
+  <div class="ae-field site-km-field">
+    <label class="ae-label" for="km">Radius</label>
+    <span class="ae-help" id="km-help">From {{ min_km }} to {{ max_km|floatformat:"0" }} km. Straight-line distance.</span>
+    <div class="site-km-input">
+      <input class="ae-input{% for anchor, _l, _m in errors %}{% if anchor == 'km' %} is-invalid{% endif %}{% endfor %}" id="km" name="km" type="number" inputmode="decimal" step="0.1" min="{{ min_km }}" max="{{ max_km }}" value="{{ km_value }}" aria-describedby="km-help">
+      <span aria-hidden="true">km</span>
+    </div>
+  </div>
+  <fieldset class="ae-fieldset site-types">
+    <legend>Pressures to include</legend>
+    {% for code, label, _short in pressure_types %}
+    <label class="ae-check"><input class="ae-checkbox" type="checkbox" name="type" value="{{ code }}" id="type-{{ code }}"{% if code in filters.types %} checked{% endif %}>{{ label }}</label>
+    {% endfor %}
+  </fieldset>
+  <div class="site-tool-actions">
+    <button type="submit" class="ae-btn ae-btn--primary">Find pressures</button>
+    {% if request.GET %}<a class="ae-btn ae-btn--link" href="{{ request.path }}">Reset</a>{% endif %}
+  </div>
+</form>
+
+{% if errors %}
+<div class="ae-empty">
+  <h3>Fix the {% if errors|length == 1 %}{{ errors.0.1|lower }}{% else %}filters{% endif %} to see results</h3>
+  <p>The last results stay hidden until the search can run. Distances up to {{ max_km|floatformat:"0" }} km keep the search inside and around the county.</p>
+</div>
+{% elif not filters.origin %}
+<div class="ae-empty">
+  <svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>
+  <h3>Choose a monitoring site or a town</h3>
+  <p>Then press Find pressures to list the oil and gas wells, spills and cleanup sites within the radius, nearest first.</p>
+</div>
+{% else %}
+<div class="site-stats">
+  <div class="ae-stat"><b>{{ found }}</b><span>pressure{{ found|pluralize }} within {{ filters.km|floatformat:"-1" }} km</span></div>
+  {% for label, n in counts %}<div class="ae-stat"><b>{{ n }}</b><span>{{ label|lower }}</span></div>{% endfor %}
+</div>
+
+{% if found %}
+<div class="ae-table-meta">
+  <nav class="ae-seg" aria-label="Show results as">
+    <a href="{{ map_url }}"{% if not table_only %} aria-current="page"{% endif %}>Map and table</a>
+    <a href="{{ table_url }}"{% if table_only %} aria-current="page"{% endif %}>Table only</a>
+  </nav>
+  <a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ export.url }}" data-export-open><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Export CSV</a>
+</div>
+{% include "analyze/_export_dialog.html" %}
+
+{% if map %}
+<section class="site-proximity-map" aria-label="Map">
+  <div id="county-map" class="ae-map site-map" data-focus="{{ focus }}"
+       aria-label="Map of the {{ filters.km|floatformat:'-1' }} km around {% if filters.kind == 'site' %}{{ filters.origin.name }}{% else %}the Town of {{ filters.origin.name }}{% endif %}{% if too_many %}; too many pressures to draw, see the table{% endif %}.">
+    <noscript><p class="site-map-noscript">The map needs JavaScript. The table below lists every pressure.</p></noscript>
+  </div>
+  <p class="ae-caption">{% if too_many %}Too many pressures to draw on the map; the table lists all {{ found }}. {% endif %}The dashed line is the edge of the search. Spills known only to their town are listed but not drawn.</p>
+</section>
+{% endif %}
+
+<div class="ae-table-wrap">
+  <table class="ae-table ae-table--rich site-results">
+    <caption class="ae-visually-hidden">Pressures within {{ filters.km|floatformat:"-1" }} km, nearest first</caption>
+    <thead>
+      <tr><th scope="col">Pressure</th><th scope="col">Town</th><th scope="col" class="ae-num">Distance</th></tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>
+          <div class="ae-cell-main">
+            <span class="ae-spot-ico">{% include "includes/map_marker.html" with type=row.type %}</span>
+            <span class="ae-spot-text"><a href="{% url 'web:site_detail' row.site_id %}">{{ row.name }}</a><span class="ae-caption">{{ row.details }}</span></span>
+          </div>
+        </td>
+        <td>{{ row.town }}</td>
+        <td class="ae-num">{% if row.town_only %}<span class="ae-small">In the town</span><br><span class="ae-caption">Location known only to the town</span>{% else %}{{ row.distance }} <span class="ae-unit">km</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pager.pages %}
+<nav class="ae-pager" aria-label="Pages of results">
+  {% if pager.previous %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ pager.previous }}"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg> Nearer</a>{% endif %}
+  <ul>
+    {% for p in pager.pages %}
+    <li>{% if p.gap %}<span class="ae-page is-gap">…</span>{% else %}<a class="ae-page" href="{{ p.url }}"{% if p.current %} aria-current="page"{% endif %}>{{ p.number }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if pager.next %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ pager.next }}">Farther <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>{% endif %}
+  <span class="ae-pager-count">Showing {{ pager.first|add:1 }}–{{ pager.last }} of {{ found }}</span>
+</nav>
+{% endif %}
+{% else %}
+<div class="ae-empty">
+  <h3>No pressures within {{ filters.km|floatformat:"-1" }} km</h3>
+  <p>None of the chosen kinds of pressure are within {{ filters.km|floatformat:"-1" }} km{% if filters.kind == 'town' %} of the Town of {{ filters.origin.name }}{% endif %}. Try a larger radius or include more kinds.</p>
+</div>
+{% endif %}
+
+<p class="ae-caption">Distances use PostGIS geography (straight-line, metres on the earth’s surface), shown to 0.1 km{% if filters.kind == 'town' %}, from the town’s boundary (inside the town: 0){% endif %}. {% if sources %}Sources: {{ sources|join:", " }}. {% endif %}<a href="{% url 'web:methods' %}#pressures">How proximity is measured</a></p>
+{% endif %}
+
+{% if map %}{% include "includes/map_data.html" %}{{ ring|json_script:"map-ring" }}{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/spotlight-pick.js' %}"></script>
+<script src="{% static 'js/analyze-export.js' %}"></script>
+{% if map %}<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/county-map.js' %}"></script>{% endif %}{% endblock %}

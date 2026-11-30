@@ -233,3 +233,18 @@ main:focus { outline: none; }
 .site-modal-title { font-size: 20px; line-height: 28px; }
 .site-export-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
 .site-export-page { display: grid; padding: var(--space-5) 0 0; max-width: 640px; }
+
+/* A-03 Proximity */
+.site-proximity-form { align-items: flex-start; }
+.site-proximity-form .site-origin { flex: 2 1 320px; min-width: 0; }
+.site-proximity-form .site-from, .site-proximity-form .site-types { flex: 0 1 auto; }
+/* Only the picker for the chosen "Measure from"; without :has both show and the radio decides (the server ignores the other). */
+.site-proximity-form:has(#from-town:checked) .site-origin-site,
+.site-proximity-form:has(#from-site:checked) .site-origin-town { display: none; }
+.site-km-field { flex: 0 1 200px; }
+.site-km-input { display: flex; align-items: center; gap: var(--space-2); }
+.site-km-input .ae-input { max-width: 120px; }
+.site-proximity-map .site-map { height: 520px; }
+.site-proximity-map { display: grid; gap: var(--space-2); }
+.site-ring { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; fill: var(--accent); fill-opacity: 0.06; }
+@media (max-width: 600px) { .site-proximity-map .site-map { height: 380px; } }

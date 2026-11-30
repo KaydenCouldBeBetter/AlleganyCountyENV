@@ -4,22 +4,27 @@ Every view is wrapped in analyst_required. Like the public pages, every query ru
 DatabaseIdentityMiddleware's transaction, so row-level security decides what each user sees.
 """
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from functools import wraps
 
 from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
+from django.db import DataError, transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from core.models import DataSource, ExportLog, Locality
+from core.importers.dec_remediation import SITE_CLASSES
+from core.importers.dec_wells import WELL_STATUSES, WELL_TYPES
+from core.models import DataSource, ExportLog, Locality, Site
 
 from . import analyze, export as csv_export
 from .display import STATUS_BADGES, censored_value, format_number, join_words, site_display_name
-from .sites import EASTERN, pager
-from .views import include_provisional, may_analyze
+from .queries import map_sites, town_outlines
+from .sites import EASTERN, LABELS, dec_label, pager
+from .views import _layers, include_provisional, may_analyze
 
 # The tabs, in the mockup's order (A-01). Compare towns (A-05) joins them when it is built.
 TOOLS = [
@@ -48,9 +53,24 @@ SCREENING = ('Screening comparisons with New York’s water quality standards (6
              'class; not findings of a violation.')
 # A-07: the columns of each export. Provenance comes last on every tool.
 PROVENANCE_COLUMNS = ['source', 'source_record_id', 'import_run', 'retrieved']
+READING_PROVENANCE = ('source, source record ID, import run and the date it was retrieved, for every reading (a daily '
+                      'or annual mean has no single record)')
+SITE_PROVENANCE = 'source, the site’s ID at the source, and the date the source was last retrieved'
+
 EXCEEDANCE_COLUMNS = ['date', 'site', 'site_id_at_source', 'town', 'town_fips', 'measure', 'measure_code', 'statistic',
                       'readings_in_mean', 'value_flag', 'value', 'unit', 'comparator', 'limit', 'water_class',
-                      'citation', 'difference', 'ratio', 'data_status', *PROVENANCE_COLUMNS]
+                      'citation', 'difference', 'ratio', 'data_status']
+# Pressure sites have no import run of their own: their provenance is the source, its id there, and the source's
+# last retrieval (0025).
+PROXIMITY_COLUMNS = ['pressure', 'pressure_type', 'details', 'town', 'town_fips', 'distance_km', 'latitude',
+                     'longitude', 'location_precision']
+PROXIMITY_PROVENANCE = ['source', 'source_record_id', 'retrieved']
+
+# A-03 Proximity
+PRESSURE_TYPES = [('oil_gas_well', 'Oil and gas wells', 'wells'), ('spill', 'Spills', 'spills'),
+                  ('remediation_site', 'Cleanup sites', 'cleanup sites')]
+MIN_KM, MAX_KM, DEFAULT_KM = Decimal('0.5'), Decimal('25'), Decimal('5')
+MAX_MARKERS = 500   # beyond this the map says so and the table carries the list (D65: ~2,700 wells is too many)
 MINUS = '\u2212'
 
 
@@ -134,6 +154,14 @@ def _without(request, *keys):
     return f'{request.path}?{params.urlencode()}' if params else request.path
 
 
+def _with(request, key, value):
+    """This page's URL with one parameter set (and without ?page=)."""
+    params = request.GET.copy()
+    params.pop('page', None)
+    params[key] = value
+    return f'{request.path}?{params.urlencode()}'
+
+
 def _date(params, key, default, label, anchor, errors):
     text = params.get(key, '').strip()
     if not text:
@@ -199,10 +227,10 @@ def exceedance_filters(params, county):
     towns = {t.fips: t for t in Locality.objects.filter(level='town', parent=county).order_by('name')}
     asked = list(dict.fromkeys(params.getlist('town')))             # in order, each once
     if any(fips not in towns for fips in asked):
-        errors.append(('pick-town', 'Towns', 'choose towns from the list'))
+        errors.append(('pick-town-field', 'Towns', 'choose towns from the list'))
     chosen = [towns[f] for f in asked if f in towns]
     if len(chosen) > MAX_TOWNS:
-        errors.append(('pick-town', 'Towns', f'choose up to {MAX_TOWNS} towns (you chose {len(chosen)})'))
+        errors.append(('pick-town-field', 'Towns', f'choose up to {MAX_TOWNS} towns (you chose {len(chosen)})'))
     measures = analyze.standard_measures()
     measure, text = None, params.get('measure', '')
     if text:
@@ -283,7 +311,7 @@ def exceedances(request):
             'export': {'url': export_url(request, 'exceedances'), 'count': summary['exceedances'],
                        'action': reverse('web:analyze_export', args=['exceedances']),
                        'noun': 'exceedance', 'label': exceedance_label(filters), 'provisional': provisional,
-                       'columns': ', '.join(EXCEEDANCE_COLUMNS[:-len(PROVENANCE_COLUMNS)]),
+                       'columns': ', '.join(EXCEEDANCE_COLUMNS), 'provenance_text': READING_PROVENANCE,
                        'hidden': export_hidden(request.GET)},
             'summary': summary, 'pager': pages, 'sources': [s.name for s in sources],
             'rows': [exceedance_display(r, filters['today']) for r in rows],
@@ -292,10 +320,162 @@ def exceedances(request):
     return _render(request, 'analyze/exceedances.html', 'web:analyze_exceedances', context)
 
 
+def _km_text(km):
+    return format_number(km)
+
+
+def proximity_filters(params, county):
+    """The A-03 filters from `params`, checked: where to measure from (a monitoring site or a town), the radius and
+    the pressure types. Returns (filters, errors). filters['origin'] is None until a site or town is chosen."""
+    errors = []
+    kind = params.get('from') if params.get('from') in ('site', 'town') else 'site'
+    sites = list(Site.objects.filter(locality__parent=county, site_type__kind='monitoring', location_precision='exact')
+                 .select_related('locality', 'site_type').order_by('locality__name', 'name', 'id'))
+    towns = list(Locality.objects.filter(level='town', parent=county).order_by('name'))
+    origin = None
+    if kind == 'site' and params.get('site'):
+        origin = next((x for x in sites if str(x.pk) == params['site']), None)
+        if origin is None:
+            errors.append(('pick-site-field', 'Monitoring site', 'choose a site from the list'))
+    elif kind == 'town' and params.get('town'):
+        origin = next((t for t in towns if t.fips == params['town']), None)
+        if origin is None:
+            errors.append(('pick-origin-town-field', 'Town', 'choose a town from the list'))
+    km, text = DEFAULT_KM, params.get('km', '').strip()
+    if text:
+        try:
+            km = Decimal(text)
+            if not km.is_finite():
+                raise InvalidOperation
+        except InvalidOperation:
+            errors.append(('km', 'Radius', 'enter a distance in km, such as 5'))
+            km = None
+        else:
+            if not MIN_KM <= km <= MAX_KM:
+                errors.append(('km', 'Radius', f'{_km_text(km)} km is outside the allowed range. Enter a distance '
+                                                f'from {_km_text(MIN_KM)} to {_km_text(MAX_KM)} km.'))
+    codes = [code for code, _label, _short in PRESSURE_TYPES]
+    if 'km' in params:   # the form was sent: the boxes say which types; on a first visit, all of them
+        types = [code for code in codes if code in params.getlist('type')]
+        if not types:
+            errors.append(('type-oil_gas_well', 'Pressures to include', 'choose at least one kind of pressure'))
+    else:
+        types = codes
+    if origin is None:
+        place = ''
+    elif kind == 'site':
+        place = site_display_name(origin.name)
+    else:
+        place = f'the Town of {origin.name}'
+    short = {code: words for code, _label, words in PRESSURE_TYPES}
+    type_text = 'all pressures' if len(types) == len(codes) else join_words([short[c] for c in types])
+    return {
+        'kind': kind, 'origin': origin, 'sites': sites, 'towns': towns, 'km': km, 'types': types,
+        'label': f'{_km_text(km)} km around {place} · {type_text}' if origin is not None and km else '',
+    }, errors
+
+
+def site_pick(filters):
+    """A-03's monitoring-site picker: one choice, grouped by town."""
+    groups, chosen = {}, filters['origin'] if filters['kind'] == 'site' else None
+    for x in filters['sites']:
+        groups.setdefault(x.locality.name, []).append({
+            'value': x.pk, 'label': site_display_name(x.name), 'selected': chosen is not None and x.pk == chosen.pk,
+            'caption': f'{LABELS.get(x.site_type_id, x.site_type.name)} · Town of {x.locality.name}'})
+    return {'id': 'pick-site', 'name': 'site', 'label': 'Monitoring site', 'multiple': False, 'max': 1,
+            'noun': 'site', 'nouns': 'sites', 'empty_label': 'Choose a monitoring site', 'help': '',
+            'js_help': 'Type a site name, then press Enter.', 'groups': list(groups.items())}
+
+
+def origin_town_pick(filters):
+    """A-03's town picker: one choice."""
+    chosen = filters['origin'] if filters['kind'] == 'town' else None
+    return {'id': 'pick-origin-town', 'name': 'town', 'label': 'Town', 'multiple': False, 'max': 1,
+            'noun': 'town', 'nouns': 'towns', 'empty_label': 'Choose a town', 'help': '',
+            'js_help': 'Type a town name, then press Enter. Distances are from the town’s boundary (inside it: 0 km).',
+            'groups': [('', [{'value': t.fips, 'label': t.name, 'caption': 'Town',
+                              'selected': chosen is not None and t.pk == chosen.pk} for t in filters['towns']])]}
+
+
+def pressure_display(row):
+    """Wording for one web.analyze.pressures_near row: name, its type and status in DEC's words, and the distance."""
+    kind = row['type']
+    if kind == 'oil_gas_well' and row['api_number']:
+        name = f'Well {row["api_number"]}'
+        details = f'{dec_label(row["well_type"], WELL_TYPES)} · {dec_label(row["well_status"], WELL_STATUSES).lower()}'
+    elif kind == 'spill' and row['spill_number']:
+        name = f'Spill {row["spill_number"]}'
+        closed = f'closed {row["closed_date"].year}' if row['closed_date'] else 'not closed by DEC'
+        details = f'{row["material"] or "Material not reported"} · {closed}'
+    elif kind == 'remediation_site' and row['dec_site_number']:
+        name = site_display_name(row['name'])
+        details = f'Cleanup site · {dec_label(row["site_class"], SITE_CLASSES)}'
+    else:   # a pressure site without its detail row (e.g. added by hand)
+        name, details = site_display_name(row['name']), 'Details not on record'
+    town_only = row['precision'] == 'town'
+    return {
+        'site_id': row['site_id'], 'type': kind, 'type_label': LABELS.get(kind, kind), 'name': name,
+        'details': details, 'town': row['town'], 'town_only': town_only,
+        'distance': 'In the town' if town_only else f'{row["distance_m"] / 1000:.1f}',
+    }
+
+
+def _find_pressures(filters):
+    """The pressures, or a form error when the database refuses the radius (its own check, 22023): the page's check
+    should have caught it first, but the database is the last word and the page must not fail."""
+    try:
+        with transaction.atomic():   # a savepoint, so the refusal does not end the request's transaction
+            return analyze.pressures_near(filters['kind'], filters['origin'].pk, filters['km'], filters['types']), None
+    except DataError as error:
+        if getattr(error.__cause__, 'sqlstate', None) != '22023':
+            raise
+        return None, ('km', 'Radius', f'enter a distance from {_km_text(MIN_KM)} to {_km_text(MAX_KM)} km')
+
+
 @analyst_required
 def proximity(request):
-    """A-03 Proximity."""
-    return _render(request, 'analyze/proximity.html', 'web:analyze_proximity')
+    """A-03 Proximity: pressures within a distance of a monitoring site or a town (US-09), nearest first, as a table
+    and a map. Distances are PostGIS geography distances (analysis.pressures_near / pressures_near_town)."""
+    county = _home_county()
+    filters, errors = proximity_filters(request.GET, county)
+    table_only = request.GET.get('view') == 'table'
+    context = {'filters': filters, 'errors': errors, 'site_pick': site_pick(filters),
+               'town_pick': origin_town_pick(filters), 'pressure_types': PRESSURE_TYPES, 'table_only': table_only,
+               'km_value': request.GET.get('km', _km_text(DEFAULT_KM)), 'min_km': MIN_KM, 'max_km': MAX_KM,
+               'map_url': _without(request, 'view'), 'table_url': _with(request, 'view', 'table')}
+    if errors or filters['origin'] is None:
+        return _render(request, 'analyze/proximity.html', 'web:analyze_proximity', context)
+    found, error = _find_pressures(filters)
+    if error:
+        context['errors'] = [error]
+        return _render(request, 'analyze/proximity.html', 'web:analyze_proximity', context)
+    counts = {code: 0 for code in filters['types']}
+    for row in found:
+        counts[row['type']] += 1
+    pages = pager(request.GET, len(found), PAGE_SIZE)
+    remember_run(request, 'proximity', filters['label'], len(found))
+    context.update({
+        'found': len(found), 'counts': [(label, counts[code]) for code, label, _ in PRESSURE_TYPES if code in counts],
+        'rows': [pressure_display(r) for r in found[pages['first']:pages['last']]], 'pager': pages,
+        'sources': [x.name for x in DataSource.objects.filter(pk__in={r['data_source_id'] for r in found})
+                    .order_by('name')],
+        'export': {'url': export_url(request, 'proximity'), 'action': reverse('web:analyze_export', args=['proximity']),
+                   'count': len(found), 'noun': 'pressure', 'label': filters['label'], 'provisional': False,
+                   'columns': ', '.join(PROXIMITY_COLUMNS), 'provenance_text': SITE_PROVENANCE,
+                   'hidden': export_hidden(request.GET)},
+    })
+    if not table_only and found:
+        exact = [r['site_id'] for r in found if r['precision'] == 'exact']
+        context['too_many'] = len(exact) > MAX_MARKERS
+        ids = ([] if context['too_many'] else exact) + ([filters['origin'].pk] if filters['kind'] == 'site' else [])
+        sites = map_sites(county, ids=ids)
+        context.update({
+            'map': True, 'towns_geojson': town_outlines(county), 'sites_geojson': sites,
+            'layers_json': _layers([f['properties'] for f in sites['features']], None),
+            'ring': analyze.search_ring(filters['kind'], filters['origin'].pk, filters['km']),
+            'focus': filters['origin'].locality.fips if filters['kind'] == 'site' else filters['origin'].fips,
+        })
+    return _render(request, 'analyze/proximity.html', 'web:analyze_proximity', context)
 
 
 @analyst_required
@@ -358,10 +538,51 @@ def exceedance_export(request, params):
 
     return {'tool': 'exceedances', 'title': 'Exceedances', 'noun': 'exceedance', 'url_name': 'web:analyze_exceedances',
             'label': exceedance_label(filters), 'provisional': provisional,
-            'count': analyze.exceedance_summary(*args)['exceedances'], 'columns': EXCEEDANCE_COLUMNS, 'rows': rows}
+            'count': analyze.exceedance_summary(*args)['exceedances'], 'columns': EXCEEDANCE_COLUMNS + PROVENANCE_COLUMNS,
+            'data_columns': EXCEEDANCE_COLUMNS, 'provenance_text': READING_PROVENANCE, 'rows': rows}
 
 
-EXPORTS = {'exceedances': exceedance_export}
+def proximity_export(request, params):
+    """A-03's export: every pressure found (not only the page shown). None if the filters are not valid or no site
+    or town is chosen yet."""
+    county = _home_county()
+    include_provisional(request, params)   # no readings here, but keep the setting explicit, as on every page
+    filters, errors = proximity_filters(params, county)
+    if errors or filters['origin'] is None:
+        return None
+    found, error = _find_pressures(filters)
+    if error:
+        return None
+
+    def rows():
+        sources = {x.pk: x for x in DataSource.objects.filter(pk__in={r['data_source_id'] for r in found})}
+        retrieved = analyze.sources_retrieved(sources)
+        out = []
+        for r in found:
+            shown = pressure_display(r)
+            town_only = r['precision'] == 'town'
+            out.append([
+                shown['name'], shown['type_label'], shown['details'], r['town'], r['fips'],
+                None if town_only else Decimal(r['distance_m'] / 1000).quantize(Decimal('0.001')),
+                None if town_only else Decimal(r['latitude']).quantize(Decimal('0.00001')),
+                None if town_only else Decimal(r['longitude']).quantize(Decimal('0.00001')),
+                'known only to the town' if town_only else 'exact',
+                sources[r['data_source_id']].name, r['source_site_id'], retrieved.get(r['data_source_id']),
+            ])
+        header = _export_header('proximity', filters['label'], False, datetime.now(EASTERN),
+                                sorted(sources.values(), key=lambda x: x.name))
+        header.append('Distances: PostGIS geography (straight line on the earth’s surface), from the site, or from the '
+                      'town’s boundary (inside it: 0). A spill known only to its town counts for that town alone, at 0, '
+                      'with no distance or coordinates. Nearness is not evidence of an effect.')
+        return header, out
+
+    return {'tool': 'proximity', 'title': 'Proximity', 'noun': 'pressure', 'url_name': 'web:analyze_proximity',
+            'label': filters['label'], 'provisional': False, 'count': len(found),
+            'columns': PROXIMITY_COLUMNS + PROXIMITY_PROVENANCE, 'data_columns': PROXIMITY_COLUMNS,
+            'provenance_text': SITE_PROVENANCE, 'rows': rows}
+
+
+EXPORTS = {'exceedances': exceedance_export, 'proximity': proximity_export}
 
 
 @require_http_methods(['GET', 'POST'])
@@ -383,7 +604,7 @@ def export(request, tool):
         return _render(request, 'analyze/export_confirm.html', spec['url_name'], {
             'export': {'action': request.path, 'count': spec['count'], 'noun': spec['noun'], 'label': spec['label'],
                        'provisional': spec['provisional'], 'hidden': export_hidden(params),
-                       'columns': ', '.join(spec['columns'][:-len(PROVENANCE_COLUMNS)]),
+                       'columns': ', '.join(spec['data_columns']), 'provenance_text': spec['provenance_text'],
                        'back': f'{back}?{params.urlencode()}' if params else back},
             'title': spec['title']})
     header, rows = spec['rows']()
