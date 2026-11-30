@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from .audit_display import AUDITED_TABLES, diff_table_html, side_html
 from .models import AuditLog
+from .staff_access import RoleModelAdmin
 
 DISPLAY_TZ = ZoneInfo('America/New_York')  # the S-16 column reads "When (ET)"
 SYSTEM = 'system'
@@ -71,7 +72,7 @@ class DateFilter(admin.SimpleListFilter):
 
 
 @admin.register(AuditLog)
-class AuditLogAdmin(admin.ModelAdmin):
+class AuditLogAdmin(RoleModelAdmin):
     """Read-only view of audit.audit_log (S-16, US-22). Admins only; the database enforces the same (RLS, no write grants)."""
     list_display = ('when', 'who', 'action_code', 'table_code', 'row_code', 'before', 'after')
     list_display_links = ('when',)
@@ -82,21 +83,7 @@ class AuditLogAdmin(admin.ModelAdmin):
     actions = None
     fields = readonly_fields = ('when', 'who', 'db_role', 'action_code', 'table_code', 'row_code', 'changes')
 
-    # --- access: role comes from groups, the same source as app_role() in the database -----------------
-    def has_view_permission(self, request, obj=None):
-        user = request.user
-        return user.is_active and user.groups.filter(name='Admin').exists()
-
-    has_module_permission = has_view_permission
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
+    view_roles = ('admin',)
 
     # --- data ------------------------------------------------------------------------------------------
     def get_queryset(self, request):
