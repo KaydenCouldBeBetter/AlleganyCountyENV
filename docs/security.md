@@ -44,6 +44,7 @@ Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) 
 | `app_user_id()`, `app_role()`, `app_localities()` | SECURITY DEFINER, owner `envdb_definer`, `search_path = pg_catalog, public, pg_temp`, EXECUTE only for roles that evaluate policies. Called as `(SELECT …)` so PostgreSQL evaluates them once per query (D40). |
 | `series_last_reported(site_ids)` | SECURITY DEFINER, owner `envdb_definer`, pinned `search_path`; EXECUTE for `envdb_web` and `envdb_readonly` only. Returns (site, parameter, last date) for the P-03 "Live" badge (D62): the only thing Public learns about provisional readings is that one exists on a date. The definer reads observations through its own policy `definer_last_reported` (status <> 'rejected'), and needs nothing on `core_site` because the caller passes the site ids. Migration 0015; tested in `tests/security/test_series_last_reported.py`. |
 | `source_last_retrieved(source_ids)` | SECURITY DEFINER, owner `envdb_definer`, pinned `search_path`; EXECUTE for `envdb_web` and `envdb_readonly` only. Returns (data source, local date of its latest **succeeded** import run) for "retrieved <date>" on the site pages (D81, 0025); import runs themselves stay staff-only. The definer reads import runs through its own policy `definer_last_retrieved` (succeeded only) and a **column** grant on `data_source_id`, `status` and `finished_at` alone, so not even a mistake in the function could expose an error message, a row count or who ran an import (tested in `tests/security/test_source_last_retrieved.py`). |
+| `import_run_dates(run_ids)` | SECURITY DEFINER, owner `envdb_definer`, pinned `search_path`; EXECUTE for `envdb_web` only (0029, D98). Returns (import run, local date it finished) for **succeeded** runs only, for the `retrieved` column of an Analyst's CSV export (A-07). It reuses 0025's policy `definer_last_retrieved` and adds a column grant on `id` alone; run ids are already on each reading. Tested in `tests/security/test_import_run_dates.py`. |
 | `app_user_is_admin(user_id)` | SECURITY DEFINER, owner `envdb_definer`, pinned `search_path`; EXECUTE for `envdb_web` only (0028). After an Admin's password the visitor is still Public and cannot read memberships, so the sign-in page asks this one yes/no (active and in the Admin group) to know a second step is due (section 11). |
 | `site_set_locality` | BEFORE INSERT/UPDATE on site: sets `locality_id` from `ST_Covers` on the town polygons; refuses a point outside every town (23514). The Steward's RLS check then sees the trigger's value. |
 | `observation_check_range` | Refuses a value outside the parameter's plausible range (23514). |
@@ -163,4 +164,18 @@ Stewards sign in with a password only (A-4).
 - **`/staff/login/` never signs anyone in** (review finding 1): every request, POST included, is redirected without reading a password, so the stock admin login (which would call `login()` after a password alone) is closed. Tested with an Admin's correct password and `is_staff` set.
 - **Idle sign-out (NFR S3):** `StaffIdleTimeoutMiddleware` keeps the time of a Steward's or Admin's last request in the session; after 30 minutes the next request signs them out and goes to `/accounts/login/?expired=1&next=…`, with the email waiting in the new session (never in the URL). Both account middlewares must follow the identity middleware, because they ask `app_role()`; a test pins that order.
 - What each role may do inside the staff site (Django model permissions) comes with the staff screens.
+
+## 13. Analyze and CSV exports (session 9, D94–D98)
+- **Who gets in:** `web.analyze_views.analyst_required`: signed out, to the sign-in page with `next` (the filters kept);
+  signed in without a role, 403. It uses `web.views.may_analyze`, the same rule as the provisional switch, so the two
+  can't drift apart (permission matrix rows 3, 5 and 6). It is convenience: every query still runs under the user's
+  row-level security, and rejected readings never appear (`usable_observation`).
+- **Exports (US-11, A-07):** a POST with a CSRF token; a GET only shows what the file will hold. The file is built in
+  the request, as the user, then the `core_exportlog` row (user, role from `app_role()`, tool, filters, row count, the
+  file's SHA-256) is inserted, and only then is the file returned; all in the identity middleware's transaction. The
+  policy `own_insert` (0009) accepts only the user's own row with their real role, so a refused row means no file
+  (tested by forcing a wrong role). Users read their own log rows; Admins read all (S-17 will show them).
+- **CSV injection:** any text cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`
+  (`web.export.cell`). Numbers and dates are written by the app and are left alone, so `-0.4` stays a number.
+- **The hub's "Last run"** lives in the session (Q2): gone at sign-out, nothing stored in the database.
 

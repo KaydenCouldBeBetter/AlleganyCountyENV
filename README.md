@@ -14,16 +14,17 @@ web app for environmental data in Allegany County, NY. Compares pressures (oil a
 PostgreSQL 18 + PostGIS (row-level security, triggers and audit log in SQL) · Django 6.1 (server-rendered) · Leaflet maps and Chart.js charts (both vendored in `static/vendor/`) · Docker Compose for the database. All open source.
 
 ## Status
-Phase 5 (implementation) is in progress. Built and tested (636 tests):
+Phase 5 (implementation) is in progress. Built and tested (961 tests):
 - the database, security layer and audit log;
 - reference data, including New York's water classes and numeric water-quality standards;
 - town boundaries;
 - the analysis views;
 - the public pages (home map, towns, town summary, a page for every site with its latest results, readings and chart, search, Methods) and the staff site;
 - importers for USGS daily values, DEC oil and gas wells, DEC cleanup sites, DEC spills and Water Quality Portal samples;
-- accounts: register with email confirmation, sign in with a lockout, password reset, two-step sign-in for Admins, staff access by role with a 30-minute idle sign-out, and My account (signed-in Analysts can include provisional data on the site pages).
+- accounts: register with email confirmation, sign in with a lockout, password reset, two-step sign-in for Admins, staff access by role with a 30-minute idle sign-out, and My account (signed-in Analysts can include provisional data on the site pages);
+- Analyze, for signed-in Analysts, Stewards and Admins at `/analyze/`: exceedances, proximity and trends, each with a logged CSV export.
 
-Not built yet: climate data, the Analyst screens, the other staff screens. Air data is left out by decision (D78). See `docs/session-8-progress.md` (latest), the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
+Not built yet: climate data, compare towns and saved comparisons, the watchlist and notifications, the other staff screens. Air data is left out by decision (D78). See `docs/session-9-progress.md` (latest), the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
 
 ## Set up from a clean checkout
 Needs Docker with Compose, Python 3, and the GDAL, GEOS and PROJ system libraries (required by `django.contrib.gis`).
@@ -73,7 +74,7 @@ Tests run in a separate database (`envdb_test`) and never touch real data. If th
 | Path | What |
 |---|---|
 | `core/` | Django app: 22 models, hand-written SQL migrations (`core/sql/`), identity middleware, `add_locality` and the `import_*` commands, importers (`core/importers/`) |
-| `web/` | Public pages: home map, towns, town summary, site pages, search, Methods |
+| `web/` | Public pages (home map, towns, town summary, site pages, search, Methods) and Analyze (`analyze*.py`, `export.py`) |
 | `config/` | Django settings, URLs, test runner |
 | `db/` | Docker init scripts (`db/init`), bootstrap scripts for existing volumes (`db/bootstrap`), role checks (`db/tests`) |
 | `tests/` | Role, RLS, trigger and audit tests (`security/`), analysis tests (`analysis/`), page tests (`pages/`); importer tests live in `core/tests/` |

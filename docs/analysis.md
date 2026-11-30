@@ -45,7 +45,8 @@ Ids are `bigint`. "Status" is the reading's data status: `validated` or `provisi
 | `flow_condition` | view | (gage, local day): flow and its class | P-05, A-04 |
 | `town_latest_status` | view | (site, parameter): latest reading and its verdict | P-03, P-04/P-05 "Latest results", P-06 nearest sites' status |
 | `public.series_last_reported(site_ids)` | function, SECURITY DEFINER (in `public`, not `analysis`: every `analysis` object runs as the caller) | (site, parameter): date the series last reported, any status but rejected (D62) | P-03, P-04/P-05 "Live" badge |
-| `public.source_last_retrieved(source_ids)` | function, SECURITY DEFINER (0025) | source: date of its latest succeeded import run, nothing else (D81) | P-04/P-05, P-06 "retrieved" date |
+| `public.source_last_retrieved(source_ids)` | function, SECURITY DEFINER (0025) | source: date of its latest succeeded import run, nothing else (D81) | P-04/P-05, P-06 "retrieved" date; A-03 and A-04 exports |
+| `public.import_run_dates(run_ids)` | function, SECURITY DEFINER (0029) | succeeded import run: the local date it finished, nothing else (D98) | A-07: the `retrieved` column of the exceedance export |
 | `include_provisional()`, `local_date(ts)`, `day_of_year(d)`, `check_radius(km)` | helpers | | |
 
 ### Readings against standards (`obs_vs_standard`, `exceedance`)
@@ -112,6 +113,25 @@ table and the chart all use the same readings.
 - **Pressure pages (P-06):** `nearest_monitoring_sites(site, 3)`, then `town_latest_status` for those sites only. A
   site known only to its town is not queried at all (D67).
 - **Monitoring pages:** "Pressures within 2 km" counts from `pressures_near(site, 2, NULL)`.
+
+### The Analyze pages (`web/analyze.py`, session 9)
+The Analyze pages add no view either. Their SQL is in `web/analyze.py`, read as the caller in the request's transaction,
+with the provisional switch set first (D46), exactly as on the site pages. Each CSV export re-runs the same query
+(`web/analyze_views.py`, `EXPORTS`), so the file and the page can't disagree.
+- **A-02 Exceedances:** one filter (`EXCEEDANCE_FILTER`: towns, measure, and a comparison period that overlaps the dates)
+  shared by the rows (`analysis.exceedance`), the tiles (`obs_vs_standard`) and the export. "Readings checked" is the
+  distinct count above, so a pH reading checked against both ends of its range counts once. A row's "Range" comes from
+  the other comparator's standard in force on the same day (pH 6.5–8.5). On the Mac's `envdb` (Nov 30) the whole county
+  gives 18 exceedances out of 428 readings checked, in about 40 ms.
+- **A-03 Proximity:** `pressures_near` or `pressures_near_town`, joined to the DEC detail tables for the labels. The page
+  checks the radius first; the functions' own check (22023) is the last word and becomes a form error inside a
+  savepoint. The map's ring is `ST_Buffer` on geography (a circle around the site, or the town grown by the radius),
+  so it is the same distance as the search. A 25 km search around the Town of Wellsville finds 2,909 pressures in
+  about 160 ms; above 500 the map draws none and the table carries the list.
+- **A-04 Trends:** the pairs offered are those with readings in 3 or more years of `annual_summary` (17 on the Mac).
+  The tiles are `trend(...)`; the chart is the same monthly or yearly means (`SERIES_SQL`, grouped as `trend` groups
+  them) with the least-squares line through them, whose slope × 10 equals the tile (tested). For streamflow, the
+  share of days in each class per period comes from `flow_condition`.
 
 ## 3. Who can use it
 | Role | Access | Sees |

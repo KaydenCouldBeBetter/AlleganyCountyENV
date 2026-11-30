@@ -1,6 +1,6 @@
 # Session 9 plan: Analyst screens (A-01 to A-04, A-07)
 
-**Branch:** `feature/analyst`, from `main` at `7157810` (PR #11 merged) · **Written:** Nov 30, 2026 (Mac) · **Status:** plan; questions answered Nov 30, steps not started.
+**Branch:** `feature/analyst`, from `main` at `7157810` (PR #11 merged) · **Written:** Nov 30, 2026 (Mac) · **Status:** built Nov 30 on `feature/analyst` (steps 0–10, 961 tests); results in `docs/session-9-progress.md`. Changes made while building are marked "Changed while building" below and recorded as D94–D98.
 
 Goal (US-07, US-08, US-09, US-11, UC-2, P1, A2): signed-in Analysts, Stewards and Admins get an **Analyze** section. It holds the three Must analyses (exceedances, proximity, trends), each with a CSV export that is logged. This is the "location-based analysis of environmental impact" part of the assignment, built on the analysis layer from session 5 (`docs/analysis.md`) and the accounts from session 8.
 
