@@ -1,16 +1,18 @@
 import json
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from django import forms
 from django.contrib import admin
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.contrib.auth import get_user_model
-from django.db.models import Count, OuterRef, Subquery
+from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils import timezone
 from django.utils.html import format_html
 
 from .audit_display import AUDITED_TABLES, diff_table_html, short, side_html
-from .models import (AuditLog, DataSource, ExportLog, ImportRun, Locality, Parameter, Qualifier, SiteType, Unit,
-                     WaterClass)
+from .models import (AuditLog, DataSource, ExportLog, ImportRun, Locality, Parameter, Qualifier, SiteType, Standard,
+                     Unit, WaterClass)
 from .staff_access import RoleModelAdmin
 
 DISPLAY_TZ = ZoneInfo('America/New_York')  # the S-16 column reads "When (ET)"
@@ -337,3 +339,68 @@ class ParameterAdmin(ReferenceAdmin):
 class DataSourceAdmin(ReferenceAdmin):
     list_display = ('name', 'home_url', 'terms_url')
     search_fields = ('name', 'attribution')
+
+
+def describe_standard(standard):
+    """"pH, class C, max, single sample, 2008-06-12 to open-ended": enough to find the standard in the list."""
+    end = standard.effective_to.isoformat() if standard.effective_to else 'open-ended'
+    where = f'class {standard.water_class.code}' if standard.water_class_id else 'all classes'
+    return (f'{standard.parameter.name}, {where}, {standard.comparator}, {standard.get_averaging_period_display().lower()}, '
+            f'{standard.effective_from.isoformat()} to {end}')
+
+
+class StandardForm(forms.ModelForm):
+    """Refuses overlapping effective dates in plain words, naming the other standard. The database's exclusion
+    constraint (`standard_no_overlap`) stays the backstop; its own message would only say a constraint was violated."""
+
+    class Meta:
+        model = Standard
+        fields = '__all__'
+
+    def clean(self):
+        data = super().clean()
+        if self.errors or not data.get('effective_from'):
+            return data
+        others = Standard.objects.select_related('parameter', 'water_class').filter(
+            parameter=data['parameter'], water_class=data.get('water_class'), comparator=data['comparator'],
+            averaging_period=data['averaging_period'], effective_from__lte=data['effective_to'] or date.max)
+        others = others.filter(Q(effective_to__isnull=True) | Q(effective_to__gte=data['effective_from']))
+        if self.instance.pk:
+            others = others.exclude(pk=self.instance.pk)
+        other = others.first()
+        if other:
+            raise ValidationError(f'These dates overlap another standard: {describe_standard(other)}. '
+                                  'Change the dates here, or end that standard first.', code='overlap')
+        return data
+
+    def validate_constraints(self):
+        if not self.has_error(NON_FIELD_ERRORS, code='overlap'):   # already said, in better words
+            super().validate_constraints()
+
+
+@admin.register(Standard)
+class StandardAdmin(ReferenceAdmin):
+    """Water-quality standards (S-13, US-20): the limit, how it is compared, the class it applies to, its citation and
+    the dates it is in force. Rows are never deleted: a standard that stops applying gets an end date, so past results
+    still say which limit they were measured against."""
+    form = StandardForm
+    list_display = ('parameter_name', 'water_class_text', 'limit_text', 'compare_statistic', 'averaging_period', 'citation',
+                    'effective_from', 'effective_to')
+    list_display_links = ('parameter_name',)
+    list_filter = ('parameter', 'water_class', 'comparator')
+    list_select_related = ('parameter__canonical_unit', 'water_class')
+    search_fields = ('parameter__name', 'parameter__code', 'citation')
+    ordering = ('parameter__name', 'water_class__code', 'effective_from')
+
+    @admin.display(description='Parameter', ordering='parameter__name')
+    def parameter_name(self, obj):
+        return obj.parameter.name
+
+    @admin.display(description='Class', ordering='water_class__code')
+    def water_class_text(self, obj):
+        return obj.water_class.code if obj.water_class_id else 'All classes'
+
+    @admin.display(description='Limit')
+    def limit_text(self, obj):
+        word = {'max': 'Max', 'min': 'Min'}[obj.comparator]
+        return f'{word} {obj.limit_value.normalize():f} {obj.parameter.canonical_unit.symbol}'
