@@ -1,16 +1,22 @@
 """Public pages. Every query runs as envdb_web inside DatabaseIdentityMiddleware's transaction,
 so row-level security decides what each visitor sees (Public: validated readings only)."""
+import csv
 from collections import Counter
 
 from django.conf import settings
 from django.db import connection
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
+from django.utils.http import urlencode
+from django.utils.text import slugify
 
 from core.context_processors import ROLE_ORDER
-from core.models import Locality, Site
+from core.models import DataSource, Locality, Site
 
+from .analyze import site_trend_measures
 from .display import MAP_LAYERS, format_number, join_words, site_display_name, status_display
+from .export import cell as csv_cell
 from .queries import map_sites, town_nearest, town_outlines, town_pressures, town_status
 from .search import search, towns_matching
 from .sites import LABELS as SITE_LABELS
@@ -42,6 +48,29 @@ def _without(request, key):
     return f'{request.path}?{params.urlencode()}' if params else request.path
 
 
+def _parse_sort(value, keys):
+    """?sort= as (column key, descending): 'spill' is ascending, '-spill' descending. Anything else (missing, empty,
+    unknown, or a column the table doesn't have) is the default, by name A to Z."""
+    key = value.removeprefix('-')
+    return (key, value.startswith('-')) if key in keys else ('name', False)
+
+
+def _sort_value(key, descending):
+    """The ?sort= value for a column and direction; '' for the default (name, A to Z), which stays out of URLs."""
+    if key == 'name' and not descending:
+        return ''
+    return f'-{key}' if descending else key
+
+
+def _sort_url(request, sort):
+    """This page's URL with another ?sort= value ('' for the default), keeping the rest."""
+    params = request.GET.copy()
+    params.pop('sort', None)
+    if sort:
+        params['sort'] = sort
+    return f'{request.path}?{params.urlencode()}' if params else request.path
+
+
 # D65: oil and gas wells (~2,700) get their own on-demand dot layer later. Until then they stay off the maps;
 # the town tables and the pressures panel still count them.
 OFF_MAP_TYPES = {'oil_gas_well'}
@@ -63,12 +92,14 @@ def _layers(props, requested):
             for code, label, legend, group in MAP_LAYERS if per_type[code]]
 
 
-def _town_table(county, props, layers, q):
+def _town_table(request, county, props, layers):
     """Context for includes/town_table.html (P-01 table view, P-02 Towns list).
 
     Every site type counts, whatever ?layers= says: the table is the map's full equivalent. ?q= keeps the towns
-    whose name, or one of whose monitoring sites' names, contains the query (web.search.towns_matching).
+    whose name, or one of whose monitoring sites' names, contains the query (web.search.towns_matching). ?sort=
+    orders every row, hidden ones too, so the live filter always has them all in order; ties are A to Z.
     """
+    q = request.GET.get('q', '')[:MAX_QUERY]
     per_town = Counter((p['town_fips'], p['type']) for p in props)
     site_names = {}
     for p in props:
@@ -78,6 +109,21 @@ def _town_table(county, props, layers, q):
     pressures = [l for l in layers if l['group'] == 'pressure']  # one column each, in panel order
     towns = list(county.children.filter(level='town').order_by('name'))
     keep = towns_matching(county, q)
+    columns = [{'key': 'name', 'label': 'Town'},
+               {'key': 'monitoring', 'label': 'Monitoring sites', 'number': True},
+               *({'key': l['code'], 'label': l['label'], 'number': True} for l in pressures)]
+    sort_key, descending = _parse_sort(request.GET.get('sort', ''), [c['key'] for c in columns])
+    sorted_by = 'name, Z to A' if descending else 'name'
+    for column in columns:
+        if column['key'] == sort_key:
+            column['aria_sort'] = 'descending' if descending else 'ascending'
+            next_descending = not descending
+            if column.get('number'):
+                sorted_by = f"{column['label'].lower()}, {'most' if descending else 'fewest'} first"
+        else:
+            next_descending = column.get('number', False)  # first click: most first, or A to Z for Town
+        column['sort_url'] = _sort_url(request, _sort_value(column['key'], next_descending))
+
     rows = [{
         'town': town,
         'monitoring': sum(per_town[(town.fips, l['code'])] for l in monitoring),
@@ -87,12 +133,21 @@ def _town_table(county, props, layers, q):
         # sites' names, one per line so a query never matches across two names.
         'shown': keep is None or town.fips in keep,
         'search_text': '\n'.join([town.name, *site_names.get(town.fips, [])]),
-    } for town in towns]
+    } for town in towns]  # by name; list.sort() keeps that order between equal counts, also with reverse=True
+    if sort_key != 'name':
+        position = [c['key'] for c in columns[1:]].index(sort_key)
+        rows.sort(key=lambda row: [row['monitoring'], *row['pressures']][position], reverse=descending)
+    elif descending:
+        rows.reverse()
+    # Download CSV gives the same towns in the same order: only the filter and a sort that isn't the default go along.
+    csv_params = {name: value for name, value in (('q', q.strip()), ('sort', _sort_value(sort_key, descending))) if value}
     return {
         'q': q.strip(),
         'town_total': len(towns),
         'town_shown': sum(r['shown'] for r in rows),
-        'pressure_layers': pressures,
+        'columns': columns,
+        'sorted_by': sorted_by,
+        'csv_url': reverse('web:town_list_csv') + (f'?{urlencode(csv_params)}' if csv_params else ''),
         'monitoring_note': join_words(l['label'].lower() for l in monitoring),
         'town_rows': rows,
     }
@@ -129,9 +184,9 @@ def home(request):
         fips = {f['properties']['fips'] for f in context['towns_geojson']['features']}
         context['focus_fips'] = town if town in fips else ''
     else:
-        context.update(_town_table(county, props, layers, request.GET.get('q', '')[:MAX_QUERY]))
+        context.update(_town_table(request, county, props, layers))
         context['clear_url'] = _without(request, 'q')
-        context['spot_hidden'] = [(k, v) for k, v in request.GET.items() if k != 'q']  # keep view=table, layers
+        context['spot_hidden'] = [(k, v) for k, v in request.GET.items() if k != 'q']  # keep view=table, layers, sort
     return render(request, 'pages/home.html', context)
 
 
@@ -143,13 +198,34 @@ def search_results(request):
 
 
 def town_list(request):
-    """P-02 Towns list: the rich table of towns, filtered by ?q= (also the no-JS target of the home search)."""
+    """P-02 Towns list: the rich table of towns, filtered by ?q= and ordered by ?sort= (also the no-JS target of the
+    home search)."""
     county = _home_county()
     props = [f['properties'] for f in map_sites(county)['features']]
     context = {'county': county, 'clear_url': _without(request, 'q'),
                'spot_hidden': [(k, v) for k, v in request.GET.items() if k != 'q'],
-               **_town_table(county, props, _layers(props, None), request.GET.get('q', '')[:MAX_QUERY])}
+               **_town_table(request, county, props, _layers(props, None))}
     return render(request, 'towns/list.html', context)
+
+
+def town_list_csv(request):
+    """P-02 "Download CSV": the town table as a file, with the same ?q= and ?sort= (nothing else is read). Only the
+    towns the filter keeps are in it. Public and not logged in ExportLog, which is for signed-in exports (US-11,
+    docs/screen-index.md). Every row carries the sources' attribution, as DataSource.attribution asks."""
+    county = _home_county()
+    props = [f['properties'] for f in map_sites(county)['features']]
+    table = _town_table(request, county, props, _layers(props, None))
+    attribution = ' | '.join(DataSource.objects.order_by('name').values_list('attribution', flat=True))
+    response = HttpResponse('\ufeff', content_type='text/csv; charset=utf-8', headers={  # the mark makes Excel read UTF-8
+        'Content-Disposition': f'attachment; filename="{slugify(county.name)}-towns.csv"'})
+    writer = csv.writer(response)
+    writer.writerow(['Town', 'FIPS', 'Land area (km²)', *(c['label'] for c in table['columns'][1:]), 'Attribution'])
+    for row in table['town_rows']:
+        if row['shown']:
+            town = row['town']
+            writer.writerow([csv_cell(value) for value in (town.name, town.fips, town.land_area_km2, row['monitoring'],
+                                                          *row['pressures'], attribution)])
+    return response
 
 
 def _status_rows(rows):
@@ -195,20 +271,22 @@ def town_detail(request, fips):
     })
 
 
-def _may_include_provisional(user):
-    """Analysts, Stewards and Admins may ask for provisional readings (US-10, D46); Public may not. An inactive user
-    counts as Public, as app_role() does. Convenience only: RLS still hides provisional rows from Public (D14)."""
+def may_analyze(user):
+    """Analysts, Stewards and Admins may use Analyze and ask for provisional readings (US-10, D46; permission matrix
+    rows 3, 5 and 6); Public may not. An inactive user counts as Public, as app_role() does. One rule for both, so
+    they cannot drift apart. Convenience only: RLS still hides provisional rows from Public (D14)."""
     return (user.is_authenticated and user.is_active
             and user.groups.filter(name__in=ROLE_ORDER).exists())
 
 
-def include_provisional(request):
+def include_provisional(request, params=None):
     """D46/D52: provisional readings are used only when the URL says ?provisional=1 and the user may ask for them.
     Never saved: the next visit without the parameter is off. Sets the transaction-local app.include_provisional,
     which analysis.usable_observation reads, so every query on the page agrees. Always set, 'on' or empty, like
-    app.user_id in the identity middleware: never rely on it being unset. Returns (may_ask, on)."""
-    may_ask = _may_include_provisional(request.user)
-    on = may_ask and request.GET.get('provisional') == '1'
+    app.user_id in the identity middleware: never rely on it being unset. `params` is where to look (default the
+    URL; a CSV export's POST carries the same filters). Returns (may_ask, on)."""
+    may_ask = may_analyze(request.user)
+    on = may_ask and (request.GET if params is None else params).get('provisional') == '1'
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config('app.include_provisional', %s, true)", ['on' if on else ''])
     return may_ask, on
@@ -230,6 +308,7 @@ def site_detail(request, pk):
     latest = _status_rows(town_status(site.locality_id, site.pk))
     header = site_header(site)
     selection = site_selection(site, header['measures'], request.GET)       # ?measure= &period= (D79)
+    analyze_links = _analyze_links(site, header['measures']) if may_toggle else None
     return render(request, 'sites/detail.html', {
         'site': site,
         'town': site.locality,
@@ -243,7 +322,23 @@ def site_detail(request, pk):
         'provisional': provisional,
         'any_live': any(r['live'] for r in latest),
         'any_newer': any(r['newer_hidden'] for r in latest),
+        'analyze_links': analyze_links,                                    # "Analyze this site" (Analysts and above)
     })
+
+
+def _analyze_links(site, measures):
+    """"Analyze this site" for Analysts and above: Proximity measured from the site, Exceedances in its town, and a
+    Trends link for each measure here with enough years for a trend (web.analyze.TREND_MIN_YEARS)."""
+    trendable = site_trend_measures(site.pk)
+
+    def link(name, **params):
+        return f'{reverse(name)}?{urlencode(params)}'
+    return {
+        'proximity': link('web:analyze_proximity', **{'from': 'site', 'site': site.pk}),
+        'exceedances': link('web:analyze_exceedances', town=site.locality.fips),
+        'trends': [(m['name'], link('web:analyze_trends', series='%s-%s' % (site.pk, m['id'])))
+                   for m in measures if m['id'] in trendable],
+    }
 
 
 def _pressure_detail(request, site):

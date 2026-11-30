@@ -198,3 +198,64 @@ main:focus { outline: none; }
 .ae-mobile-nav .site-mobile-account { color: var(--on-brand-muted); font-size: 14px; line-height: 20px; padding-top: var(--space-3); }
 .ae-mobile-nav form { margin: 0; }
 .ae-mobile-nav .site-mobile-signout { width: 100%; min-height: 48px; padding: 0; background: none; border: 0; border-bottom: 1px solid var(--brand-strong); color: var(--on-brand); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+
+/* Analyze hub (A-01): a card per tool, as in screens/analyst/A01-desktop.html */
+.site-tool-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--space-5); }
+.site-tool-card { display: grid; gap: var(--space-3); padding: var(--space-5); align-content: start; }
+.site-tool-head { display: flex; gap: var(--space-3); align-items: center; }
+.site-tool-ico { color: var(--accent); }
+.site-tool-title { font-size: 20px; }
+.site-tool-exports { display: grid; gap: var(--space-2); }
+
+/* Spotlight pick mode (includes/spotlight_pick.html): the no-JS checkbox list, and the chips under the field */
+.site-pick { min-width: 0; }
+.site-pick-checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-1) var(--space-4); max-height: 240px; overflow-y: auto; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.site-pick-chips { list-style: none; margin: 0; padding: 0; }
+/* .ae-spot, .ae-fieldset and .ae-field set display, which beats the browser's [hidden] rule */
+.site-pick [hidden] { display: none; }
+.site-tool-form > .site-pick { flex: 2 1 320px; }
+.site-tool-actions { display: grid; gap: var(--space-2); }
+
+/* Analyze results (A-02 to A-04) */
+.site-tool-form .ae-field { flex: 1 1 180px; }
+.site-tool-form .site-date-field { flex: 0 1 170px; min-width: 150px; }
+.site-active-filters .ae-chip-x { text-decoration: none; }
+.site-stats { display: flex; flex-wrap: wrap; gap: var(--space-5) var(--space-6); }
+.site-table-count { color: var(--ink); font-weight: 600; }
+.site-by-how-much { font-weight: 600; }
+.site-results td:first-child { white-space: nowrap; }
+
+/* A-07 export: the dialog (a <dialog> wearing .ae-modal) and the no-JS page */
+.site-export-dialog { padding: 0; border: 0; width: min(560px, calc(100% - 32px)); }
+.site-export-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.site-export-dialog:not([open]) { display: none; }
+.site-export-dialog form { display: grid; }
+.site-modal-title { font-size: 20px; line-height: 28px; }
+.site-export-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.site-export-page { display: grid; padding: var(--space-5) 0 0; max-width: 640px; }
+
+/* A-03 Proximity */
+.site-proximity-form { align-items: flex-start; }
+.site-proximity-form .site-origin { flex: 2 1 320px; min-width: 0; }
+.site-proximity-form .site-from, .site-proximity-form .site-types { flex: 0 1 auto; }
+/* Only the picker for the chosen "Measure from"; without :has both show and the radio decides (the server ignores the other). */
+.site-proximity-form:has(#from-town:checked) .site-origin-site,
+.site-proximity-form:has(#from-site:checked) .site-origin-town { display: none; }
+.site-km-field { flex: 0 1 200px; }
+.site-km-input { display: flex; align-items: center; gap: var(--space-2); }
+.site-km-input .ae-input { max-width: 120px; }
+.site-proximity-map .site-map { height: 520px; }
+.site-proximity-map { display: grid; gap: var(--space-2); }
+.site-ring { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; fill: var(--accent); fill-opacity: 0.06; }
+@media (max-width: 600px) { .site-proximity-map .site-map { height: 380px; } }
+
+/* A-04 Trends */
+.site-trend-form { align-items: flex-start; }
+.site-trend-form > .site-pick { flex: 2 1 340px; }
+.site-periods { flex: 1 1 320px; }
+.site-period-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.site-period-row .ae-input { width: 96px; }
+.site-period-row .ae-label { min-width: 0; }
+.site-by { flex: 0 1 auto; }
+.site-trend { display: grid; gap: var(--space-3); }
+#trend-table[hidden], #trend-plot[hidden] { display: none; }

@@ -1,19 +1,22 @@
 {% comment %}Rich table of towns (DataTable rich variant, D45): the P-01 table view, reused by P-02 Towns list.
-Context: county, q, town_total, town_shown, town_rows [{town, monitoring, pressures, shown, search_text}], pressure_layers (one
-column each), monitoring_note, clear_url, footer_sources. Still to come: Latest status column (P-03), sort and CSV (P-02).{% endcomment %}
+Context: county, q, town_total, town_shown, town_rows [{town, monitoring, pressures, shown, search_text}], columns [{key, label,
+number, aria_sort (the sorted column only), sort_url}] (Town, Monitoring sites, then one per pressure type), sorted_by (words, e.g.
+"spills, most first"), csv_url (this table as a file, web.views.town_list_csv), monitoring_note, clear_url, footer_sources.
+data-keep-q: spotlight.js keeps the live filter's ?q= in the link. Still to come: Latest status column (P-03).{% endcomment %}
 <section class="site-table-section" aria-labelledby="town-table-meta">
   <div class="ae-table-tools">
     {% include "includes/spotlight.html" with mode="filter" %}
-    <span id="town-table-meta" class="ae-caption" role="status" data-total="{{ town_total }}">{% if q %}{{ town_shown }} of {{ town_total }} towns match “{{ q }}”{% else %}{{ town_total }} towns{% endif %} · sorted by name</span>
+    <span id="town-table-meta" class="ae-caption" role="status" data-total="{{ town_total }}" data-sorted="{{ sorted_by }}">{% if q %}{{ town_shown }} of {{ town_total }} towns match “{{ q }}”{% else %}{{ town_total }} towns{% endif %} · sorted by {{ sorted_by }}</span>
+    <a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ csv_url }}" data-keep-q><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Download CSV</a>
   </div>
   <div class="ae-table-wrap">
     <table class="ae-table ae-table--rich">
       <caption class="ae-visually-hidden">Towns in {{ county.name }} and the sites in each</caption>
       <thead>
         <tr>
-          <th scope="col">Town</th>
-          <th scope="col" class="ae-num">Monitoring sites</th>
-          {% for layer in pressure_layers %}<th scope="col" class="ae-num">{{ layer.label }}</th>{% endfor %}
+          {% for column in columns %}
+          <th scope="col"{% if column.number %} class="ae-num"{% endif %}{% if column.aria_sort %} aria-sort="{{ column.aria_sort }}"{% endif %}><a class="ae-sort" href="{{ column.sort_url }}" data-keep-q>{{ column.label }}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true">{% if column.aria_sort == 'ascending' %}<path d="M12 19V5M6 11l6-6 6 6"></path>{% elif column.aria_sort == 'descending' %}<path d="M12 5v14M6 13l6 6 6-6"></path>{% else %}<path d="m7 15 5 5 5-5M7 9l5-5 5 5"></path>{% endif %}</svg></a></th>
+          {% endfor %}
         </tr>
       </thead>
       <tbody>

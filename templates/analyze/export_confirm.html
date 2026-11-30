@@ -1,0 +1,19 @@
+{% extends "analyze/base.html" %}
+{% comment %}A-07 Export confirmation as a page, for browsers without JavaScript (the dialog's body, shared).
+Data: web.analyze_views.export (GET). Download is the same POST as the dialog's.{% endcomment %}
+{% block analyze_title %}Export {{ title|lower }}{% endblock %}
+{% block analyze_crumb %}Export {{ title|lower }}{% endblock %}
+{% block analyze_heading %}Export {{ export.count }} {{ export.noun }}{{ export.count|pluralize }} as CSV{% endblock %}
+{% block analyze_description %}Check what the file will contain, then download it.{% endblock %}
+
+{% block analyze_content %}
+<form class="ae-panel site-export-page" method="post" action="{{ export.action }}">
+  {% csrf_token %}
+  {% for name, value in export.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  {% include "analyze/_export_body.html" %}
+  <div class="ae-modal-foot">
+    <a class="ae-btn ae-btn--secondary" href="{{ export.back }}">Cancel</a>
+    <button type="submit" class="ae-btn ae-btn--primary"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Download CSV</button>
+  </div>
+</form>
+{% endblock %}

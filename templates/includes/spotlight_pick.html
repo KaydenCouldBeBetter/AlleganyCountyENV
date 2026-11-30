@@ -1,0 +1,56 @@
+{% comment %}Spotlight pick mode (D44; A-02 town picker in screens/analyst/A02-desktop.html): choose up to `max` items from
+a list the server already sent, as chips. Goes inside a tool's GET form; static/js/spotlight-pick.js enhances it.
+Without JS: checkboxes (multiple) or a <select> (single), which are what the form submits in every case. With JS
+they are hidden and the combobox and chips check, uncheck or select them, so the parameters never differ.
+Context: pick = {id, name, label, help, js_help, multiple, max, noun, nouns, empty_label, groups}, where groups is
+[(group label or '', [{value, label, caption, selected}])]. Built by web.analyze_views (e.g. town_pick). Error
+messages link to #<id>-field, which exists with or without JavaScript.{% endcomment %}
+<div class="site-pick" id="{{ pick.id }}-field" data-pick data-max="{{ pick.max }}" data-noun="{{ pick.noun }}" data-nouns="{{ pick.nouns }}">
+  {% if pick.multiple %}
+  <fieldset class="ae-fieldset site-pick-fallback">
+    <legend>{{ pick.label }}</legend>
+    {% if pick.help %}<p class="ae-help">{{ pick.help }}</p>{% endif %}
+    <div class="site-pick-checks">
+      {% for group, choices in pick.groups %}{% for c in choices %}
+      <label class="ae-check"><input class="ae-checkbox" type="checkbox" name="{{ pick.name }}" value="{{ c.value }}"{% if c.caption %} data-caption="{{ c.caption }}"{% endif %}{% if c.selected %} checked{% endif %}>{{ c.label }}</label>
+      {% endfor %}{% endfor %}
+    </div>
+  </fieldset>
+  {% else %}
+  <div class="ae-field site-pick-fallback">
+    <label class="ae-label" for="{{ pick.id }}-select">{{ pick.label }}</label>
+    {% if pick.help %}<p class="ae-help">{{ pick.help }}</p>{% endif %}
+    <div class="ae-select-wrap">
+      <select class="ae-select" id="{{ pick.id }}-select" name="{{ pick.name }}">
+        <option value="">{{ pick.empty_label }}</option>
+        {% for group, choices in pick.groups %}
+        {% if group %}<optgroup label="{{ group }}">{% endif %}
+        {% for c in choices %}<option value="{{ c.value }}"{% if c.caption %} data-caption="{{ c.caption }}"{% endif %}{% if c.selected %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
+        {% if group %}</optgroup>{% endif %}
+        {% endfor %}
+      </select>
+      <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="ae-spot site-pick-js" hidden>
+    <div class="ae-spot-head">
+      <label class="ae-label" for="{{ pick.id }}">{{ pick.label }}</label>
+      <span class="ae-caption"><kbd class="ae-kbd">/</kbd> to search</span>
+    </div>
+    <span class="ae-help" id="{{ pick.id }}-help">{{ pick.js_help }}</span>
+    <div class="ae-spot-field">
+      <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+      {# No name: the typed text is never submitted, only the checkboxes or the select. #}
+      <input id="{{ pick.id }}" class="ae-input ae-spot-input" type="text" autocomplete="off" spellcheck="false"
+             role="combobox" aria-expanded="false" aria-controls="{{ pick.id }}-list" aria-autocomplete="list" aria-describedby="{{ pick.id }}-help">
+      <div class="ae-spot-panel" hidden>
+        <ul class="ae-spot-list" id="{{ pick.id }}-list" role="listbox" aria-label="{{ pick.label }}"></ul>
+        <div class="ae-spot-none" hidden></div>
+      </div>
+    </div>
+    <ul class="ae-chips site-pick-chips" aria-label="Chosen {{ pick.nouns }}"></ul>
+    <p class="ae-visually-hidden" aria-live="polite" data-pick-status></p>
+  </div>
+</div>

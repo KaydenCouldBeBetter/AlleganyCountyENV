@@ -81,6 +81,7 @@ stable anchors for other pages, e.g. {% url 'web:methods' %}#standards.{% endcom
           <li>Arsenic is measured as total arsenic. For fishing waters the standard is set for dissolved arsenic, which is never more than the total, so the comparison can only err on the side of caution.</li>
           <li>Sampling times are used as each agency wrote them. A few were labelled with the wrong time zone and may be an hour off, which does not change any comparison.</li>
         </ul>
+        <p>Signed-in analysts can list every reading beyond its standard by town, measure and date. The totals come from the same database view as the town and site pages, so they match a count written by hand. A reading checked against both ends of a range, such as pH, counts once. A non-detect (“&lt; 1”) never counts as beyond a maximum. How far a reading is beyond its standard is shown only when the value is exact.</p>
       </section>
 
       <section id="typical-ranges">
@@ -92,6 +93,7 @@ stable anchors for other pages, e.g. {% url 'web:methods' %}#standards.{% endcom
       <section id="distances">
         <h2>Distances</h2>
         <p>Distances are straight-line distances over the earth’s surface, in kilometres. They are not travel distances along roads or streams.</p>
+        <p>Signed-in analysts can list the pressures within 0.5 to 25 km of a monitoring site, or of a town’s boundary (a pressure inside the town is 0 km away). Nearness is not evidence of an effect.</p>
         <p>A town’s nearest monitoring site is one inside the town when there is one; otherwise the distance is measured from the town’s boundary.</p>
         <p>A monitoring site’s page counts the pressures within 2 km of it, and a pressure’s page lists the 3 monitoring sites nearest to it. Some spills are recorded only by their town, not their place. They are counted in the town’s totals but are not drawn on maps and have no distances, because any point we chose for them would be made up.</p>
       </section>
@@ -99,6 +101,7 @@ stable anchors for other pages, e.g. {% url 'web:methods' %}#standards.{% endcom
       <section id="trends">
         <h2>Trends</h2>
         <p>Trends compare monthly or yearly averages between two periods and fit a straight line through them. We report the change per decade. Each month or year counts once, however many readings it has. A trend line is a summary, not a forecast.</p>
+        <p>Trends are offered only for a site and measure with readings in at least 3 years. Most sites in the county were sampled once or twice, which is too little to show a trend. Unless you choose the periods, the site’s complete years are split into two halves.</p>
         <p>Days, months and years are counted in Eastern time.</p>
       </section>
 

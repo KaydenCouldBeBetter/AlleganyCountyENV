@@ -1,0 +1,47 @@
+{% extends "analyze/base.html" %}
+{% comment %}A-01 Analyze hub (screens/analyst/A01-*.html). Data: web.analyze_views.index (cards with the last run kept in
+the session, Q2; the user's 5 latest core_exportlog rows). Compare towns (A-05) gets its card when it is built.{% endcomment %}
+{% block analyze_title %}Analyze{% endblock %}
+{% block analyze_heading %}Analyze{% endblock %}
+{% block analyze_description %}Tools for signed-in Analysts. Results include provisional data only when you switch it on, and it’s always marked.{% endblock %}
+
+{% block analyze_content %}
+<div class="site-tool-grid">
+  {% for card in cards %}
+  <section class="ae-panel site-tool-card" aria-labelledby="tool-{{ card.key }}">
+    <div class="site-tool-head">
+      <span class="ae-spot-ico site-tool-ico">
+        {% if card.key == 'exceedances' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>
+        {% elif card.key == 'proximity' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>
+        {% else %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"></path></svg>{% endif %}
+      </span>
+      <h2 id="tool-{{ card.key }}" class="site-tool-title">{{ card.title }}</h2>
+    </div>
+    <p>{{ card.description }}</p>
+    <p class="ae-caption">{% if card.last_run %}<a href="{{ card.last_run_url }}">Last run: {{ card.last_run }}</a>{% else %}Not run yet{% endif %}</p>
+    <div><a class="ae-btn ae-btn--primary" href="{{ card.url }}">Open {{ card.title|lower }}</a></div>
+  </section>
+  {% endfor %}
+</div>
+
+{% if exports %}
+<div class="ae-table-wrap">
+  <table class="ae-table">
+    <caption>Your recent exports (logged)</caption>
+    <thead>
+      <tr><th scope="col">When</th><th scope="col">Tool</th><th scope="col">Filters</th><th scope="col" class="ae-num">Rows</th></tr>
+    </thead>
+    <tbody>
+      {% for e in exports %}
+      <tr><td class="ae-tnum">{{ e.when }}</td><td>{{ e.tool }}</td><td>{{ e.filters }}</td><td class="ae-num">{{ e.rows }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<section class="site-tool-exports" aria-labelledby="exports-title">
+  <h2 id="exports-title" class="site-panel-title">Your recent exports (logged)</h2>
+  <p class="ae-muted">You haven’t exported anything yet. Each tool has an Export CSV button; every export is logged.</p>
+</section>
+{% endif %}
+{% endblock %}

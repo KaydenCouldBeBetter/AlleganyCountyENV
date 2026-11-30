@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% comment %}Shared layout of the Analyze tools (A-01 to A-04; screens/analyst/A01-desktop.html): breadcrumb, title and
+description, tab links (each tool has its own URL, filters in the query string), and the "Indicative only" note.
+Data: web.analyze_views (tools, tool). Pages fill analyze_title, analyze_description and analyze_content.{% endcomment %}
+
+{% block title %}{% block analyze_title %}{% endblock %} — Allegany Env Data{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol>
+      <li><a href="{% url 'web:home' %}">Home</a></li>
+      {% if tool == 'web:analyze' %}
+      <li><span aria-current="page">Analyze</span></li>
+      {% else %}
+      <li><a href="{% url 'web:analyze' %}">Analyze</a></li>
+      <li><span aria-current="page">{% block analyze_crumb %}{% endblock %}</span></li>
+      {% endif %}
+    </ol>
+  </nav>
+  <div class="site-intro">
+    <h1>{% block analyze_heading %}{% endblock %}</h1>
+    <p class="ae-muted">{% block analyze_description %}{% endblock %}</p>
+  </div>
+  <nav class="ae-tabs" aria-label="Analysis tools">
+    {% for name, label in tools %}<a class="ae-tab" href="{% url name %}"{% if name == tool %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+  </nav>
+  <div class="ae-disclaimer">
+    <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+    <p>Indicative only: shows proximity and screening comparisons, not cause. <a href="{% url 'web:methods' %}">Read the methods</a></p>
+  </div>
+  {% block analyze_content %}{% endblock %}
+</div>
+{% endblock %}
