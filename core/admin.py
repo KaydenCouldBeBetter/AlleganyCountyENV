@@ -4,12 +4,12 @@ from zoneinfo import ZoneInfo
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.db.models import OuterRef, Subquery
+from django.db.models import Count, OuterRef, Subquery
 from django.utils import timezone
 from django.utils.html import format_html
 
 from .audit_display import AUDITED_TABLES, diff_table_html, short, side_html
-from .models import AuditLog, DataSource, ExportLog, ImportRun
+from .models import AuditLog, DataSource, ExportLog, ImportRun, Locality
 from .staff_access import RoleModelAdmin
 
 DISPLAY_TZ = ZoneInfo('America/New_York')  # the S-16 column reads "When (ET)"
@@ -251,3 +251,37 @@ class ImportRunAdmin(RoleModelAdmin):
     def status_badge(self, obj):
         return format_html('<span class="ae-badge ae-badge--{}">{}</span>', STATUS_BADGE.get(obj.status, 'neutral'),
                            obj.get_status_display())
+
+
+@admin.register(Locality)
+class LocalityAdmin(RoleModelAdmin):
+    """Read-only list of counties and towns (S-15, US-21). A county is added from the command line (`manage.py
+    add_locality`, which downloads its boundaries), never here, so there is no add button and nothing to change."""
+    list_display = ('name', 'level_text', 'fips', 'part_of', 'town_count', 'land_area_km2')
+    list_display_links = ('name',)
+    list_filter = ('level',)
+    search_fields = ('name', 'fips')
+    list_per_page = 50
+    show_full_result_count = False
+    actions = None
+    fields = readonly_fields = ('name', 'level_text', 'fips', 'part_of', 'town_count', 'land_area_km2')
+
+    view_roles = ('admin',)
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('parent').annotate(towns=Count('children')).order_by('fips')
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {'title': 'Localities', **(extra_context or {})})
+
+    @admin.display(description='Level', ordering='level')
+    def level_text(self, obj):
+        return obj.get_level_display()
+
+    @admin.display(description='Part of', ordering='parent__name')
+    def part_of(self, obj):
+        return obj.parent.name if obj.parent_id else '—'
+
+    @admin.display(description='Towns', ordering='towns')
+    def town_count(self, obj):
+        return obj.towns if obj.level == 'county' else '—'
