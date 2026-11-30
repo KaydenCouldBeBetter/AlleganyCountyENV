@@ -215,3 +215,12 @@ main:focus { outline: none; }
 .site-pick [hidden] { display: none; }
 .site-tool-form > .site-pick { flex: 2 1 320px; }
 .site-tool-actions { display: grid; gap: var(--space-2); }
+
+/* Analyze results (A-02 to A-04) */
+.site-tool-form .ae-field { flex: 1 1 180px; }
+.site-tool-form .site-date-field { flex: 0 1 170px; min-width: 150px; }
+.site-active-filters .ae-chip-x { text-decoration: none; }
+.site-stats { display: flex; flex-wrap: wrap; gap: var(--space-5) var(--space-6); }
+.site-table-count { color: var(--ink); font-weight: 600; }
+.site-by-how-much { font-weight: 600; }
+.site-results td:first-child { white-space: nowrap; }

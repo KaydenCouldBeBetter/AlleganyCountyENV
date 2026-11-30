@@ -1,16 +1,151 @@
 {% extends "analyze/base.html" %}
 {% load static %}
-{% comment %}A-02 Exceedances (screens/analyst/A02-*.html). Data: web.analyze_views.exceedances.{% endcomment %}
+{% comment %}A-02 Exceedances (screens/analyst/A02-*.html: desktop, empty, provisional). Data: web.analyze_views.exceedances
+(filters checked in exceedance_filters; totals and rows from web.analyze, read through analysis.exceedance as the
+user). A GET form: the filters live in the URL. Errors hide the results, as on A03-invalid.{% endcomment %}
 {% block analyze_title %}Exceedances{% endblock %}
 {% block analyze_crumb %}Exceedances{% endblock %}
 {% block analyze_heading %}Exceedances{% endblock %}
 {% block analyze_description %}Readings beyond their standards. These are screening comparisons, not findings of a violation.{% endblock %}
 
 {% block analyze_content %}
+{% if errors %}
+<div class="ae-error-summary" role="alert" tabindex="-1">
+  <h2><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>{{ errors|length }} thing{{ errors|length|pluralize }} to fix</h2>
+  <ul>{% for anchor, label, message in errors %}<li><a href="#{{ anchor }}">{{ label }}: {{ message }}</a></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
 <form class="ae-filterbar site-tool-form" method="get" action="{% url 'web:analyze_exceedances' %}">
   {% include "includes/spotlight_pick.html" with pick=towns %}
-  <div class="site-tool-actions"><button type="submit" class="ae-btn ae-btn--primary">Run</button></div>
+  <div class="ae-field">
+    <label class="ae-label" for="measure">Measure</label>
+    <div class="ae-select-wrap">
+      <select class="ae-select" id="measure" name="measure">
+        <option value="">All measures</option>
+        {% for m in filters.measures %}<option value="{{ m.id }}"{% if m.id == filters.measure.id %} selected{% endif %}>{{ m.name }} ({{ m.unit }})</option>{% endfor %}
+      </select>
+      <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+    </div>
+  </div>
+  <div class="ae-field site-date-field">
+    <label class="ae-label" for="from">From</label>
+    <input class="ae-input" id="from" name="from" type="date" value="{{ from_value }}">
+  </div>
+  <div class="ae-field site-date-field">
+    <label class="ae-label" for="to">To</label>
+    <input class="ae-input" id="to" name="to" type="date" value="{{ to_value }}">
+  </div>
+  <div class="site-tool-actions">
+    {% if may_toggle %}
+    {# D46: off on every visit; only ?provisional=1 keeps it. A real checkbox, styled as the switch (site.css). #}
+    <label class="ae-toggle site-provisional">
+      <input type="checkbox" role="switch" name="provisional" value="1"{% if provisional %} checked{% endif %}>
+      <span class="ae-toggle-track" aria-hidden="true"></span>
+      Include provisional data
+      <span class="ae-toggle-state site-state-on" aria-hidden="true">On</span><span class="ae-toggle-state site-state-off" aria-hidden="true">Off</span>
+    </label>
+    {% endif %}
+    <button type="submit" class="ae-btn ae-btn--primary">Run</button>
+  </div>
 </form>
+
+{% if errors %}
+<div class="ae-empty">
+  <h3>Fix the filters to see results</h3>
+  <p>The results stay hidden until the search can run.</p>
+</div>
+{% else %}
+<div class="ae-chips site-active-filters">
+  <span class="ae-chips-label">Active filters:</span>
+  {% for chip in active %}
+  <span class="ae-chip">{{ chip.label }}: <b>{{ chip.value }}</b>{% if chip.remove %}<a class="ae-chip-x" href="{{ chip.remove }}" aria-label="Remove filter {{ chip.label }}: {{ chip.value }}"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></a>{% endif %}</span>
+  {% endfor %}
+  {% if request.GET %}<a class="ae-btn ae-btn--link" href="{{ request.path }}">Clear all</a>{% endif %}
+</div>
+
+{% if summary.exceedances %}
+<div class="site-stats">
+  <div class="ae-stat"><b>{{ summary.exceedances }}</b><span>exceedance{{ summary.exceedances|pluralize }}</span></div>
+  <div class="ae-stat"><b>{{ summary.sites }}</b><span>site{{ summary.sites|pluralize }}</span></div>
+  <div class="ae-stat"><b>{{ summary.measures }}</b><span>measure{{ summary.measures|pluralize }}</span></div>
+  <div class="ae-stat"><b>{{ summary.checked }}</b><span>reading{{ summary.checked|pluralize }} checked</span></div>
+</div>
+
+{% if provisional and summary.provisional %}
+<div class="ae-banner ae-banner--warning" role="status">
+  <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+  <div><strong>Includes {{ summary.provisional }} provisional reading{{ summary.provisional|pluralize }}.</strong> {{ summary.provisional|pluralize:"It hasn’t,They haven’t" }} been checked by a data steward and may change or be rejected. {{ summary.provisional|pluralize:"It’s,They’re" }} marked in the table and in the export.</div>
+</div>
+{% elif provisional %}
+<p class="ae-small ae-muted">No provisional readings among these results.</p>
+{% endif %}
+
+<div class="ae-table-meta">
+  <span role="status" class="site-table-count">{{ summary.exceedances }} result{{ summary.exceedances|pluralize }}, newest first</span>
+</div>
+<div class="ae-table-wrap">
+  <table class="ae-table ae-table--rich site-results">
+    <caption class="ae-visually-hidden">Exceedances in {{ filters.town_text }}, {{ filters.period_text }}, newest first</caption>
+    <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Site</th>
+        <th scope="col">Measure</th>
+        <th scope="col" class="ae-num">Value</th>
+        <th scope="col">Standard</th>
+        <th scope="col" class="ae-num">By how much</th>
+        <th scope="col">Data status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="ae-tnum">{{ row.when }}</td>
+        <td>
+          <div class="ae-cell-main">
+            <span class="ae-spot-ico">{% include "includes/map_marker.html" with type=row.site_type %}</span>
+            <span class="ae-spot-text"><a href="{% url 'web:site_detail' row.site_id %}">{{ row.site }}</a><span class="ae-caption">Town of {{ row.town }}</span></span>
+          </div>
+        </td>
+        <td>{{ row.measure }}</td>
+        <td class="ae-num">{{ row.value }}{% if row.mean %}<br><span class="ae-caption">{{ row.mean }}</span>{% endif %}</td>
+        <td><span class="ae-small">{{ row.standard }}</span><br><span class="ae-caption">{{ row.citation }}</span></td>
+        <td class="ae-num site-by-how-much">{{ row.by_how_much }}</td>
+        <td><span class="ae-badge ae-badge--{{ row.status }}">{% if row.status_icon == 'clock' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>{% else %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>{% endif %}{{ row.status_text }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if pager.pages %}
+<nav class="ae-pager" aria-label="Pages of results">
+  {% if pager.previous %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ pager.previous }}"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg> Newer</a>{% endif %}
+  <ul>
+    {% for p in pager.pages %}
+    <li>{% if p.gap %}<span class="ae-page is-gap">…</span>{% else %}<a class="ae-page" href="{{ p.url }}"{% if p.current %} aria-current="page"{% endif %}>{{ p.number }}</a>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if pager.next %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ pager.next }}">Older <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>{% endif %}
+  <span class="ae-pager-count">Showing {{ pager.first|add:1 }}–{{ pager.last }} of {{ summary.exceedances }} results</span>
+</nav>
+{% endif %}
+
+{% else %}
+<div class="ae-empty">
+  <svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+  <h3>No exceedances for these filters</h3>
+  {% if summary.checked %}
+  <p>None of the {{ summary.checked }} {% if provisional %}validated and provisional{% else %}validated{% endif %} reading{{ summary.checked|pluralize }}{% if filters.measure %} of {{ filters.measure.name }}{% endif %} from {{ filters.town_text }} {% if filters.start.year == filters.end.year %}in {{ filters.start.year }}{% else %}between {{ filters.start.year }} and {{ filters.end.year }}{% endif %} {{ summary.checked|pluralize:"was,were" }} beyond {{ summary.checked|pluralize:"its standard,their standards" }}. Try a longer period, add towns{% if may_toggle and not provisional %}, or include provisional data{% endif %}.</p>
+  {% else %}
+  <p>No readings{% if filters.measure %} of {{ filters.measure.name }}{% endif %} from {{ filters.town_text }} in this period could be compared with a standard. Try a longer period or other towns.</p>
+  {% endif %}
+  {% if request.GET %}<a class="ae-btn ae-btn--secondary" href="{{ request.path }}">Clear all filters</a>{% endif %}
+</div>
+{% endif %}
+
+<p class="ae-caption">Totals are computed by the database view analysis.exceedance; the same query by hand gives the same counts. A reading is counted once however many standards it is checked against. {% if sources %}Sources: {{ sources|join:", " }}. {% endif %}Standards: New York’s water quality standards (6 NYCRR Part 703), for each site’s water class. <a href="{% url 'web:methods' %}#standards">How exceedances are found</a></p>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}<script src="{% static 'js/spotlight-pick.js' %}"></script>{% endblock %}

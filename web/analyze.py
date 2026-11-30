@@ -28,11 +28,13 @@ WHERE {EXCEEDANCE_FILTER}
 SUMMARY_FIELDS = ('checked', 'exceedances', 'sites', 'measures', 'provisional')
 
 # The rows, newest first. The standard's water class is the one the standard is written for (NULL: all classes).
+# other_limit is the other end of a two-sided standard (pH 6.5–8.5): the standard for the same measure, statistic,
+# class and averaging period with the other comparator, in force on the same day, so the table can say "Range".
 ROWS_SQL = f"""
-SELECT v.compare_statistic, v.observation_id, v.site_id, s.name, s.source_site_id, l.name, l.fips,
-       p.code, p.name, u.symbol, v.period_start, v.period_end, v.value, v.n_readings, v.status,
-       v.comparator, v.limit_value, v.citation, wc.code, v.difference, v.ratio, v.censored,
-       o.data_source_id, o.source_record_id, o.import_run_id
+SELECT v.compare_statistic, v.observation_id, v.site_id, s.name, s.source_site_id, s.site_type_id,
+       s.data_source_id, l.name, l.fips, p.code, p.name, u.symbol, v.period_start, v.period_end, v.value,
+       v.n_readings, v.status, v.comparator, v.limit_value, other.limit_value, v.citation, wc.code, v.difference,
+       v.ratio, v.censored, o.data_source_id, o.source_record_id, o.import_run_id
 FROM analysis.exceedance v
 JOIN public.core_site s ON s.id = v.site_id
 JOIN public.core_locality l ON l.id = v.locality_id
@@ -40,14 +42,22 @@ JOIN public.core_parameter p ON p.id = v.parameter_id
 JOIN public.core_unit u ON u.id = p.canonical_unit_id
 LEFT JOIN public.core_waterclass wc ON wc.id = v.standard_water_class_id
 LEFT JOIN public.core_observation o ON o.id = v.observation_id
+LEFT JOIN LATERAL (
+    SELECT st.limit_value FROM public.core_standard st
+    WHERE st.parameter_id = v.parameter_id AND st.compare_statistic = v.compare_statistic
+      AND st.water_class_id IS NOT DISTINCT FROM v.standard_water_class_id
+      AND st.averaging_period = v.averaging_period AND st.comparator <> v.comparator
+      AND v.period_end BETWEEN st.effective_from AND coalesce(st.effective_to, 'infinity')
+    LIMIT 1
+) other ON true
 WHERE {EXCEEDANCE_FILTER}
 ORDER BY v.period_end DESC, v.observed_at DESC, s.name, p.name, v.comparator, v.compare_statistic
 LIMIT %(limit)s OFFSET %(offset)s
 """
-ROW_FIELDS = ('statistic', 'observation_id', 'site_id', 'site_name', 'source_site_id', 'town', 'fips',
-              'measure_code', 'measure', 'unit', 'period_start', 'period_end', 'value', 'n_readings', 'status',
-              'comparator', 'limit', 'citation', 'water_class', 'difference', 'ratio', 'censored',
-              'data_source_id', 'source_record_id', 'import_run_id')
+ROW_FIELDS = ('statistic', 'observation_id', 'site_id', 'site_name', 'source_site_id', 'site_type',
+              'site_data_source_id', 'town', 'fips', 'measure_code', 'measure', 'unit', 'period_start', 'period_end',
+              'value', 'n_readings', 'status', 'comparator', 'limit', 'other_limit', 'citation', 'water_class',
+              'difference', 'ratio', 'censored', 'data_source_id', 'source_record_id', 'import_run_id')
 
 # The measures a standard is written for, for the Measure filter.
 MEASURES_SQL = """

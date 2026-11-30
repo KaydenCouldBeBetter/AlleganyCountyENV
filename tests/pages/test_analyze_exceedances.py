@@ -8,13 +8,19 @@ seeded NY standards. Three water-quality sites in class XA, one per town:
   24 and 28 °C, whose daily mean 26 exceeds the 25 maximum.
 - Wellsville: cl 251 in 2015 (before the default period) and cl 260 in 2020.
 """
+import re
 from datetime import date
 from decimal import Decimal
+from unittest import mock
+
+from django.test import SimpleTestCase
 
 from tests.analysis.base import AnalysisTestCase, local
 from web.analyze import exceedance_rows, exceedance_summary, standard_measures
+from web.analyze_views import LAST_RUN_KEY, exceedance_display
 
 from .base import PageTestCase
+from .test_analyze import FIPS
 
 START, END = date(2016, 1, 1), date(2026, 12, 31)
 
@@ -123,6 +129,9 @@ class ExceedanceQueryTests(ExceedanceFixture):
         ph = rows[1]
         self.assertEqual((ph['comparator'], ph['water_class'], ph['difference'], ph['ratio']),
                          ('max', None, Decimal('0.4'), Decimal('1.047')))  # an all-classes standard: no class
+        self.assertEqual((ph['limit'], ph['other_limit']), (Decimal('8.5'), Decimal('6.5')))  # a two-sided range
+        self.assertIsNone(cl['other_limit'])
+        self.assertEqual((cl['site_type'], cl['site_data_source_id']), ('water_quality_site', self.source))
         mean = rows[2]
         self.assertEqual((mean['statistic'], mean['value'], mean['n_readings'], mean['observation_id']),
                          ('daily_mean', Decimal('26'), 2, None))
@@ -140,3 +149,117 @@ class ExceedanceQueryTests(ExceedanceFixture):
         self.assertIn('xcl', names)
         self.assertIn('xtemp', names)
         self.assertNotIn('DO', names)  # the security fixtures' measure has no standard
+
+
+def table_rows(html):
+    """Each results row as a list of its cells' text (tags removed, spaces squeezed)."""
+    body = re.search(r'<tbody>(.*?)</tbody>', html, re.S).group(1)
+    return [[re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', cell)).strip() for cell in re.findall(r'<td[^>]*>(.*?)</td>', tr, re.S)]
+            for tr in re.findall(r'<tr>(.*?)</tr>', body, re.S)]
+
+
+class ExceedancePageTests(ExceedanceFixture):
+    def page(self, query='', who='jordan'):
+        r = self.get(f'/analyze/exceedances/{query}', who)
+        self.assertEqual(r.status_code, 200)
+        return r
+
+    def test_whole_county_by_default(self):
+        html = self.page().content.decode()
+        self.assertEqual(re.findall(r'<div class="ae-stat"><b>(\d+)</b><span>([^<]+)</span>', html),
+                         [('4', 'exceedances'), ('3', 'sites'), ('3', 'measures'), ('8', 'readings checked')])
+        self.assertIn(f'Towns: <b>All of Test County</b></span>', html)  # nothing to remove
+        self.assertEqual([row[0] for row in table_rows(html)], ['2024-07-01', '2023-05-01', '2022-07-10', '2020-03-03'])
+
+    def test_each_row_says_what_was_measured_and_by_how_much(self):
+        rows = table_rows(self.page().content.decode())
+        self.assertEqual(rows[0], ['2024-07-01', 'Alfred brook Town of Alfred', 'xcl', '268 u-xcl',
+                                   'Max 250 u-xcl 6 NYCRR Part 703 (test) · Class XA', '+18 u-xcl (1.07×)', 'Validated'])
+        self.assertEqual(rows[1][3:6], ['8.9 u-xph', 'Range 6.5–8.5 u-xph 6 NYCRR Part 703 (test)',
+                                        '+0.4 u-xph above range'])
+        self.assertEqual(rows[2][3], '26 u-xtemp Daily mean of 2 readings')
+        self.assertIn(f'<a href="/sites/{self.alfred_wq}/">Alfred brook</a>', self.page().content.decode())
+
+    def test_provisional_only_when_an_analyst_switches_it_on(self):
+        html = self.page().content.decode()
+        self.assertIn('<input type="checkbox" role="switch" name="provisional" value="1">', html)
+        self.assertNotIn('Provisional</span>', html)
+        html = self.page('?provisional=1').content.decode()
+        self.assertIn('<input type="checkbox" role="switch" name="provisional" value="1" checked>', html)
+        self.assertIn('<strong>Includes 1 provisional reading.</strong> It hasn’t been checked', html)
+        self.assertEqual(table_rows(html)[0][-1], 'Provisional')
+        self.assertIn('Data: <b>incl. provisional</b>', html)
+        self.assertIn('<b>5</b><span>exceedances</span>', html)
+
+    def test_towns_measure_and_period_filter_the_results(self):
+        html = self.page(f'?town={FIPS["Alfred"]}&measure={self.cl}&from=2024-01-01&to=2024-12-31').content.decode()
+        self.assertEqual([r[0] for r in table_rows(html)], ['2024-07-01'])
+        self.assertIn('Towns: <b>Alfred</b>', html)
+        self.assertIn('Measure: <b>xcl</b>', html)
+        self.assertIn('Period: <b>2024</b>', html)
+        # Each chip's × is a link to the same results without that filter.
+        self.assertIn(f'href="/analyze/exceedances/?town={FIPS["Alfred"]}&amp;from=2024-01-01&amp;to=2024-12-31" '
+                      'aria-label="Remove filter Measure: xcl"', html)
+
+    def test_empty_results_say_how_many_readings_were_checked(self):
+        html = self.page(f'?town={FIPS["Alfred"]}&from=2024-08-01').content.decode()
+        self.assertIn('<h3>No exceedances for these filters</h3>', html)
+        self.assertRegex(html, r'None of the 2 validated readings from Alfred between 2024 and \d{4} were beyond their '
+                               r'standards\. Try a longer period, add towns, or include provisional data\.')
+        self.assertNotIn('<table', html)
+        html = self.page(f'?town={FIPS["Wellsville"]}&measure={self.ph}').content.decode()
+        self.assertIn('No readings of xph from Wellsville in this period could be compared with a standard.', html)
+
+    def test_bad_filters_are_explained_and_hide_the_results(self):
+        html = self.page('?town=0000&from=2025-01-01&to=2024-01-01&measure=999999').content.decode()
+        self.assertIn('3 things to fix', html)
+        for anchor, text in [('pick-town', 'Towns: choose towns from the list'),
+                             ('measure', 'Measure: choose a measure from the list'),
+                             ('from', 'From: the start must be on or before the end')]:
+            self.assertIn(f'<li><a href="#{anchor}">{text}</a></li>', html)
+        self.assertIn('<h3>Fix the filters to see results</h3>', html)
+        self.assertNotIn('ae-stat', html)
+        self.assertIn('From: enter a date as YYYY-MM-DD', self.page('?from=yesterday').content.decode())
+
+    def test_more_towns_than_allowed_are_refused(self):
+        with mock.patch('web.analyze_views.MAX_TOWNS', 2):
+            html = self.page('?' + '&'.join(f'town={f}' for f in FIPS.values())).content.decode()
+        self.assertIn('Towns: choose up to 2 towns (you chose 3)', html)
+
+    def test_pages_of_results(self):
+        with mock.patch('web.analyze_views.PAGE_SIZE', 3):
+            html = self.page('?page=2').content.decode()
+        self.assertEqual([r[0] for r in table_rows(html)], ['2020-03-03'])
+        self.assertIn('Showing 4–4 of 4 results', html)
+
+    def test_the_run_is_remembered_for_the_hub(self):
+        r = self.page(f'?town={FIPS["Almond"]}&town={FIPS["Alfred"]}')
+        run = r.wsgi_request.session[LAST_RUN_KEY]['exceedances']
+        self.assertRegex(run['label'], r'^Alfred and Almond, 2016–\d{4}$')
+        self.assertEqual(run['count'], 3)
+
+    def test_footnote_names_the_sources(self):
+        self.assertIn('Sources: Test source.', self.page().content.decode())
+
+
+class ExceedanceWordingTests(SimpleTestCase):
+    ROW = {'unit': 'mg/L', 'other_limit': None, 'comparator': 'min', 'limit': Decimal('6'), 'difference': Decimal('-0.86'),
+           'ratio': None, 'statistic': 'daily_mean', 'n_readings': 1, 'period_start': date(2024, 7, 11),
+           'period_end': date(2024, 7, 11), 'status': 'validated', 'site_id': 1, 'site_name': 'X', 'town': 'Ward',
+           'site_type': 'water_quality_site', 'measure': 'Dissolved oxygen', 'value': Decimal('5.14'), 'censored': None,
+           'citation': '6 NYCRR 703.3', 'water_class': 'C(TS)'}
+
+    def test_one_reading_is_singular(self):
+        self.assertEqual(exceedance_display(self.ROW, date(2026, 11, 30))['mean'], 'Daily mean of 1 reading')
+        self.assertEqual(exceedance_display({**self.ROW, 'n_readings': 1200}, date(2026, 11, 30))['mean'],
+                         'Daily mean of 1,200 readings')
+
+    def test_annual_mean_of_this_year_says_so_far(self):
+        row = {**self.ROW, 'statistic': 'annual_mean', 'n_readings': 4, 'period_start': date(2026, 1, 1),
+               'period_end': date(2026, 12, 31)}
+        shown = exceedance_display(row, date(2026, 11, 30))
+        self.assertEqual((shown['when'], shown['mean']), ('2026', 'Annual mean of 4 readings so far this year'))
+
+    def test_a_bound_has_no_distance(self):
+        shown = exceedance_display({**self.ROW, 'difference': None, 'censored': '<'}, date(2026, 11, 30))
+        self.assertEqual((shown['value'], shown['by_how_much']), ('<\u00a05.14 mg/L', 'Not worked out: the value is a bound'))

@@ -3,6 +3,7 @@
 Every view is wrapped in analyst_required. Like the public pages, every query runs as envdb_web inside
 DatabaseIdentityMiddleware's transaction, so row-level security decides what each user sees.
 """
+from datetime import date, datetime
 from functools import wraps
 
 from django.conf import settings
@@ -11,10 +12,12 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from core.models import ExportLog, Locality
+from core.models import DataSource, ExportLog, Locality
 
-from .sites import EASTERN
-from .views import may_analyze
+from . import analyze
+from .display import STATUS_BADGES, censored_value, format_number, join_words, site_display_name
+from .sites import EASTERN, pager
+from .views import include_provisional, may_analyze
 
 # The tabs, in the mockup's order (A-01). Compare towns (A-05) joins them when it is built.
 TOOLS = [
@@ -36,6 +39,9 @@ CARDS = [
 LAST_RUN_KEY = 'analyze_last_run'
 RECENT_EXPORTS = 5
 MAX_TOWNS = 5  # A-02: "Up to 5 towns"
+FIRST_DAY = date(2016, 1, 1)  # observations are kept from 2016 (requirements section 2); no exceedance is newer than 2024
+PAGE_SIZE = 50
+MINUS = '\u2212'
 
 
 def analyst_required(view):
@@ -106,6 +112,118 @@ def town_pick(county, selected):
     }
 
 
+def _today():
+    return datetime.now(EASTERN).date()
+
+
+def _without(request, *keys):
+    """This page's URL without some parameters (and without ?page=, since the results change)."""
+    params = request.GET.copy()
+    for key in (*keys, 'page'):
+        params.pop(key, None)
+    return f'{request.path}?{params.urlencode()}' if params else request.path
+
+
+def _date(request, key, default, label, anchor, errors):
+    text = request.GET.get(key, '').strip()
+    if not text:
+        return default
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        errors.append((anchor, label, 'enter a date as YYYY-MM-DD'))
+        return default
+
+
+def period_text(start, end, today):
+    """'2016–2026' for whole years (the last may run to today), '2024' for one, else '2016-03-01 to 2024-07-11'."""
+    if start.month == 1 and start.day == 1 and end in (date(end.year, 12, 31), today):
+        return str(start.year) if start.year == end.year else f'{start.year}–{end.year}'
+    return f'{start.isoformat()} to {end.isoformat()}'
+
+
+def _signed(value):
+    """+18 or −0.4 (a real minus sign), trailing zeros dropped."""
+    return f'{MINUS if value < 0 else "+"}{format_number(abs(value))}'
+
+
+def exceedance_display(row, today):
+    """Wording for one web.analyze.exceedance_rows row in the A-02 table."""
+    unit = row['unit']
+    if row['other_limit'] is not None:
+        lo, hi = sorted((row['limit'], row['other_limit']))
+        standard = f'Range {format_number(lo)}–{format_number(hi)} {unit}'
+    else:
+        standard = f'{"Max" if row["comparator"] == "max" else "Min"} {format_number(row["limit"])} {unit}'
+    if row['difference'] is None:
+        by_how_much = 'Not worked out: the value is a bound'   # D76: a distance from a bound is not a distance
+    elif row['other_limit'] is not None:
+        by_how_much = f'{_signed(row["difference"])} {unit} {"above" if row["comparator"] == "max" else "below"} range'
+    else:
+        by_how_much = f'{_signed(row["difference"])} {unit}'
+        if row['ratio'] is not None:
+            by_how_much += f' ({format_number(round(row["ratio"], 2))}×)'
+    n = row['n_readings']
+    readings = f'{n:,} reading{"" if n == 1 else "s"}'
+    if row['statistic'] == 'annual_mean':
+        when = str(row['period_start'].year)
+        mean = f'Annual mean of {readings}{" so far this year" if row["period_end"] > today else ""}'
+    elif row['statistic'] == 'daily_mean':
+        when, mean = row['period_end'].isoformat(), f'Daily mean of {readings}'
+    else:
+        when, mean = row['period_end'].isoformat(), ''
+    status, status_text, status_icon = STATUS_BADGES.get(row['status'], STATUS_BADGES['provisional'])
+    return {
+        'when': when, 'site_id': row['site_id'], 'site': site_display_name(row['site_name']), 'town': row['town'],
+        'site_type': row['site_type'], 'measure': row['measure'],
+        'value': f'{censored_value(row["value"], row["censored"])} {unit}', 'mean': mean,
+        'standard': standard, 'citation': row['citation'] + (f' · Class {row["water_class"]}' if row['water_class'] else ''),
+        'by_how_much': by_how_much, 'status': status, 'status_text': status_text, 'status_icon': status_icon,
+    }
+
+
+def exceedance_filters(request, county):
+    """The A-02 filters from the URL, checked. Returns (filters, errors); errors are (anchor, label, message)."""
+    errors = []
+    towns = {t.fips: t for t in Locality.objects.filter(level='town', parent=county).order_by('name')}
+    asked = list(dict.fromkeys(request.GET.getlist('town')))        # in order, each once
+    if any(fips not in towns for fips in asked):
+        errors.append(('pick-town', 'Towns', 'choose towns from the list'))
+    chosen = [towns[f] for f in asked if f in towns]
+    if len(chosen) > MAX_TOWNS:
+        errors.append(('pick-town', 'Towns', f'choose up to {MAX_TOWNS} towns (you chose {len(chosen)})'))
+    measures = analyze.standard_measures()
+    measure, text = None, request.GET.get('measure', '')
+    if text:
+        measure = next((m for m in measures if str(m['id']) == text), None)
+        if measure is None:
+            errors.append(('measure', 'Measure', 'choose a measure from the list'))
+    today = _today()
+    start = _date(request, 'from', FIRST_DAY, 'From', 'from', errors)
+    end = _date(request, 'to', today, 'To', 'to', errors)
+    if start > end:
+        errors.append(('from', 'From', 'the start must be on or before the end'))
+    chosen.sort(key=lambda t: t.name)
+    return {
+        'towns': chosen, 'town_ids': [t.pk for t in (chosen or towns.values())],
+        'town_text': join_words([t.name for t in chosen]) if chosen else f'all of {county.name}',
+        'measures': measures, 'measure': measure, 'start': start, 'end': end, 'today': today,
+        'period_text': period_text(start, end, today),
+    }, errors
+
+
+def _active_filters(request, filters, provisional, county):
+    chips = [{'label': 'Towns', 'value': ', '.join(t.name for t in filters['towns']) or f'All of {county.name}',
+              'remove': _without(request, 'town') if filters['towns'] else None}]
+    if filters['measure']:
+        chips.append({'label': 'Measure', 'value': filters['measure']['name'], 'remove': _without(request, 'measure')})
+    chips.append({'label': 'Period', 'value': filters['period_text'],
+                  'remove': _without(request, 'from', 'to') if request.GET.get('from') or request.GET.get('to') else None})
+    if provisional:
+        chips.append({'label': 'Data', 'value': 'incl. provisional', 'remove': _without(request, 'provisional')})
+    return chips
+
+
 def _render(request, template, tool, context=None):
     return render(request, template, {'tools': TOOLS, 'tool': tool, **(context or {})})
 
@@ -119,9 +237,34 @@ def index(request):
 
 @analyst_required
 def exceedances(request):
-    """A-02 Exceedances. So far only the town picker (step 3); the results come in steps 4 and 5."""
-    towns = town_pick(_home_county(), set(request.GET.getlist('town')))
-    return _render(request, 'analyze/exceedances.html', 'web:analyze_exceedances', {'towns': towns})
+    """A-02 Exceedances: readings beyond their standards in up to 5 towns (none: the whole county), with the totals
+    the database view gives (US-08). A GET form, so a result can be bookmarked; provisional data only with
+    ?provisional=1 for Analysts and above (D46)."""
+    county = _home_county()
+    may_toggle, provisional = include_provisional(request)   # before any reading is read (D46/D52)
+    filters, errors = exceedance_filters(request, county)
+    context = {
+        'county': county, 'filters': filters, 'errors': errors, 'may_toggle': may_toggle, 'provisional': provisional,
+        'towns': town_pick(county, {t.fips for t in filters['towns']} | set(request.GET.getlist('town'))),
+        'from_value': request.GET.get('from') or filters['start'].isoformat(),
+        'to_value': request.GET.get('to') or filters['end'].isoformat(),
+    }
+    if not errors:
+        args = (filters['town_ids'], filters['measure']['id'] if filters['measure'] else None,
+                filters['start'], filters['end'])
+        summary = analyze.exceedance_summary(*args)
+        pages = pager(request.GET, summary['exceedances'], PAGE_SIZE)
+        rows = analyze.exceedance_rows(*args, limit=PAGE_SIZE, offset=pages['first'])
+        sources = DataSource.objects.filter(pk__in={r['site_data_source_id'] for r in rows}).order_by('name')
+        label = (f'{filters["measure"]["name"]} · ' if filters['measure'] else '') + \
+            f'{filters["town_text"][0].upper()}{filters["town_text"][1:]}, {filters["period_text"]}'
+        remember_run(request, 'exceedances', label, summary['exceedances'])
+        context.update({
+            'summary': summary, 'pager': pages, 'sources': [s.name for s in sources],
+            'rows': [exceedance_display(r, filters['today']) for r in rows],
+            'active': _active_filters(request, filters, provisional, county),
+        })
+    return _render(request, 'analyze/exceedances.html', 'web:analyze_exceedances', context)
 
 
 @analyst_required
