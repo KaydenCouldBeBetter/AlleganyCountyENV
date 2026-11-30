@@ -40,7 +40,7 @@ Answers from Kayden, Nov 30:
   - 29 towns, all with a land area;
   - 5 towns without a monitoring site;
   - 18 exceedances county-wide (A-05's "Exceedances" column will be mostly zeros, which is the honest answer).
-- **Another session** (Sonnet, its own branch off `feature/analyst`) is doing staff-side work such as S-17, in `core/admin.py` and the staff templates. This session's only change there is showing `field_note` on the observation admin (step 9). It is announced to that session before it is made.
+- **Another session** (Sonnet, `feature/staff-screens` off `feature/analyst`) is adding staff admin classes at the end of `core/admin.py` (S-16, S-17, import runs, reference data, standards). It isn't building an `ObservationAdmin` (S-02 to S-06 are out of its scope). This session's only change there is step 9.
 
 ## 1. Pages
 ### A-05 Compare towns (`/analyze/compare/`, `analyze/compare.html`)
@@ -151,7 +151,7 @@ A-05 measures and counts; A-06 order and the duplicate-name rule; following and 
 6. **A-09:** the bell, the dropdown and the page; mark read on open; mark all as read.
 7. **0031 field submissions:** the column, source and policy, with security tests.
 8. **A-10 page:** the form, its checks, the confirmation.
-9. **Staff view of field notes:** `field_note` shown read-only on the observation admin, after telling the other session.
+9. **Staff view of field notes:** `field_note` shown read-only on an `ObservationAdmin` appended at the **end** of `core/admin.py`, subclassing `core.staff_access.RoleModelAdmin` (view/add/change/delete role tuples), as the other session asked (Nov 30). That base class is on its branch `feature/staff-screens`, so this step waits until that branch is merged; until then it is left out and listed as open. Staff page tests can reuse `tests/security/staff_page.py` (`StaffPageCase`).
 10. **Checks:** an Analyst's journey (follow a site; a Steward validates an exceeding reading; the bell shows it; save and reopen a comparison; submit a reading); headless Chrome; real-data timing.
 11. **Docs:** `docs/session-10-progress.md`, D99 onward, `docs/analysis.md`, `docs/security.md`, Methods (comparisons, alerts, field submissions), README.
 
