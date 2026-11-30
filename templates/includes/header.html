@@ -3,17 +3,19 @@ G-01 site header (design-system SiteHeader). Nav order is fixed on every page: M
 The current item comes from the matched URL name, so views pass nothing.
 Signed out: Sign in (back to this page afterwards; not on the sign-in page itself) and Register (no ?next=, as
 registering doesn't sign anyone in; not on the register page itself). Signed in: the account menu, a <details>
-disclosure (works without JS) with My account and Sign out as a POST form. Not drawn until they exist: Analyze
-(Analyst+) and the notification bell.
+disclosure (works without JS) with My account and Sign out as a POST form. Analyze is shown to Analysts and above
+(any staff_role) and is current on every /analyze/ page (URL names starting "analyze"). Not drawn until it exists:
+the notification bell.
 staff_role and account_name are display only (core and accounts context processors); the database decides access.
 {% endcomment %}
-{% with current=request.resolver_match.url_name %}
+{% with current=request.resolver_match.url_name %}{% with in_analyze=current|slice:':7' %}
 <header class="ae-header">
   <div class="ae-header-inner">
     <a class="ae-brand" href="{% url 'web:home' %}"><b>Allegany Env Data</b><span>Allegany County, NY</span></a>
     <nav class="ae-nav" aria-label="Main">
       <a href="{% url 'web:home' %}"{% if current == 'home' %} aria-current="page"{% endif %}>Map</a>
       <a href="{% url 'web:town_list' %}"{% if current == 'town_list' or current == 'town_detail' %} aria-current="page"{% endif %}>Towns</a>
+      {% if staff_role %}<a href="{% url 'web:analyze' %}"{% if in_analyze == 'analyze' %} aria-current="page"{% endif %}>Analyze</a>{% endif %}
       <a href="{% url 'web:methods' %}"{% if current == 'methods' %} aria-current="page"{% endif %}>Methods</a>
     </nav>
     <div class="ae-tools">
@@ -46,6 +48,7 @@ staff_role and account_name are display only (core and accounts context processo
 <nav class="ae-mobile-nav" id="mobile-nav" aria-label="Main" hidden>
   <a href="{% url 'web:home' %}"{% if current == 'home' %} aria-current="page"{% endif %}>Map</a>
   <a href="{% url 'web:town_list' %}"{% if current == 'town_list' or current == 'town_detail' %} aria-current="page"{% endif %}>Towns</a>
+  {% if staff_role %}<a href="{% url 'web:analyze' %}"{% if in_analyze == 'analyze' %} aria-current="page"{% endif %}>Analyze</a>{% endif %}
   <a href="{% url 'web:methods' %}"{% if current == 'methods' %} aria-current="page"{% endif %}>Methods</a>
   {% if staff_role == 'Steward' or staff_role == 'Admin' %}<a href="{% url 'admin:index' %}">Staff</a>{% endif %}
   {% if user.is_authenticated %}
@@ -61,4 +64,4 @@ staff_role and account_name are display only (core and accounts context processo
   {% endif %}
   {% endif %}
 </nav>
-{% endwith %}
+{% endwith %}{% endwith %}

@@ -542,7 +542,7 @@ class SitePageTests(PageTestCase):
     def test_the_switch_never_gets_past_rls(self):
         """If the view wrongly let Public switch provisional on, the database still hides provisional rows from
         Public (D14): the switch only widens analysis.usable_observation, never core_observation's policy."""
-        with mock.patch('web.views._may_include_provisional', return_value=True):
+        with mock.patch('web.views.may_analyze', return_value=True):
             page = self.get(f'/sites/{self.charted}/?provisional=1').content.decode()
         self.assertEqual(self.toggle(page), 'on')                                # the view's check is broken...
         self.assertEqual([p[1] for p in self.chart(page)['points']], [5.0, 8.0, 7.0])   # ...and RLS still holds

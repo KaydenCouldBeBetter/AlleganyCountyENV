@@ -195,9 +195,10 @@ def town_detail(request, fips):
     })
 
 
-def _may_include_provisional(user):
-    """Analysts, Stewards and Admins may ask for provisional readings (US-10, D46); Public may not. An inactive user
-    counts as Public, as app_role() does. Convenience only: RLS still hides provisional rows from Public (D14)."""
+def may_analyze(user):
+    """Analysts, Stewards and Admins may use Analyze and ask for provisional readings (US-10, D46; permission matrix
+    rows 3, 5 and 6); Public may not. An inactive user counts as Public, as app_role() does. One rule for both, so
+    they cannot drift apart. Convenience only: RLS still hides provisional rows from Public (D14)."""
     return (user.is_authenticated and user.is_active
             and user.groups.filter(name__in=ROLE_ORDER).exists())
 
@@ -207,7 +208,7 @@ def include_provisional(request):
     Never saved: the next visit without the parameter is off. Sets the transaction-local app.include_provisional,
     which analysis.usable_observation reads, so every query on the page agrees. Always set, 'on' or empty, like
     app.user_id in the identity middleware: never rely on it being unset. Returns (may_ask, on)."""
-    may_ask = _may_include_provisional(request.user)
+    may_ask = may_analyze(request.user)
     on = may_ask and request.GET.get('provisional') == '1'
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config('app.include_provisional', %s, true)", ['on' if on else ''])
