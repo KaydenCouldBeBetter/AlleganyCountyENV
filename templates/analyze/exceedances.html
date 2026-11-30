@@ -1,6 +1,16 @@
 {% extends "analyze/base.html" %}
+{% load static %}
 {% comment %}A-02 Exceedances (screens/analyst/A02-*.html). Data: web.analyze_views.exceedances.{% endcomment %}
 {% block analyze_title %}Exceedances{% endblock %}
 {% block analyze_crumb %}Exceedances{% endblock %}
 {% block analyze_heading %}Exceedances{% endblock %}
 {% block analyze_description %}Readings beyond their standards. These are screening comparisons, not findings of a violation.{% endblock %}
+
+{% block analyze_content %}
+<form class="ae-filterbar site-tool-form" method="get" action="{% url 'web:analyze_exceedances' %}">
+  {% include "includes/spotlight_pick.html" with pick=towns %}
+  <div class="site-tool-actions"><button type="submit" class="ae-btn ae-btn--primary">Run</button></div>
+</form>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/spotlight-pick.js' %}"></script>{% endblock %}

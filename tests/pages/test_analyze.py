@@ -189,3 +189,42 @@ class AnalyzeHubTests(PageTestCase):
         self.add_export('jordan', '2026-10-01 12:00+00', label='<b>Alfred</b>')
         html = self.get('/analyze/', 'jordan').content.decode()
         self.assertIn('<td>&lt;b&gt;Alfred&lt;/b&gt;</td>', html)
+
+
+FIPS = {'Alfred': '9900101000', 'Almond': '9900102000', 'Wellsville': '9900103000'}  # tests/security/base.py
+
+
+class TownPickerTests(PageTestCase):
+    """Spotlight pick mode without JavaScript: the checkboxes are what the form submits (spotlight-pick.js only
+    checks and unchecks them, so the URL is the same either way; checked in headless Chrome, step 3)."""
+    def html(self, query=''):
+        return self.get(f'/analyze/exceedances/{query}', 'jordan').content.decode()
+
+    def test_a_checkbox_per_town_in_name_order(self):
+        html = self.html()
+        self.assertEqual(re.findall(r'<input class="ae-checkbox" type="checkbox" name="town" value="(\d+)"', html),
+                         [FIPS['Alfred'], FIPS['Almond'], FIPS['Wellsville']])
+        self.assertIn('<legend>Towns</legend>', html)
+        self.assertIn('Up to 5 towns. None chosen means the whole county.', html)
+        self.assertNotIn(' checked>', html)
+
+    def test_the_towns_in_the_url_are_checked(self):
+        html = self.html(f'?town={FIPS["Almond"]}&town={FIPS["Wellsville"]}')
+        checked = re.findall(r'value="(\d+)" data-caption="Town" checked>', html)
+        self.assertEqual(checked, [FIPS['Almond'], FIPS['Wellsville']])
+
+    def test_the_combobox_starts_hidden_and_submits_nothing(self):
+        html = self.html()
+        self.assertIn('<div class="ae-spot site-pick-js" hidden>', html)
+        field = re.search(r'<input id="pick-town"[^>]*>', html, re.S).group(0)
+        self.assertNotIn('name=', field)
+        self.assertIn('role="combobox"', field)
+        self.assertIn('aria-controls="pick-town-list"', field)
+
+    def test_the_script_is_loaded_only_where_a_picker_is(self):
+        self.assertIn('/static/js/spotlight-pick.js', self.html())
+        self.assertNotIn('/static/js/spotlight-pick.js', self.get('/analyze/', 'jordan').content.decode())
+
+    def test_form_is_a_get_to_the_same_page(self):
+        self.assertIn('<form class="ae-filterbar site-tool-form" method="get" action="/analyze/exceedances/">',
+                      self.html())

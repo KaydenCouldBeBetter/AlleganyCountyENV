@@ -5,12 +5,13 @@ DatabaseIdentityMiddleware's transaction, so row-level security decides what eac
 """
 from functools import wraps
 
+from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from core.models import ExportLog
+from core.models import ExportLog, Locality
 
 from .sites import EASTERN
 from .views import may_analyze
@@ -34,6 +35,7 @@ CARDS = [
 ]
 LAST_RUN_KEY = 'analyze_last_run'
 RECENT_EXPORTS = 5
+MAX_TOWNS = 5  # A-02: "Up to 5 towns"
 
 
 def analyst_required(view):
@@ -87,6 +89,23 @@ def _recent_exports(user):
              'filters': (row.filters or {}).get('label', ''), 'rows': row.row_count} for row in rows]
 
 
+def _home_county():
+    return get_object_or_404(Locality, level='county', fips=settings.HOME_COUNTY_FIPS)
+
+
+def town_pick(county, selected):
+    """The A-02 town picker (includes/spotlight_pick.html): the county's towns by name, `selected` (FIPS) checked."""
+    towns = Locality.objects.filter(level='town', parent=county).order_by('name')
+    return {
+        'id': 'pick-town', 'name': 'town', 'label': 'Towns', 'multiple': True, 'max': MAX_TOWNS,
+        'noun': 'town', 'nouns': 'towns',
+        'help': f'Up to {MAX_TOWNS} towns. None chosen means the whole county.',
+        'js_help': f'Type a town name, then press Enter. Up to {MAX_TOWNS} towns; none means the whole county.',
+        'groups': [('', [{'value': t.fips, 'label': t.name, 'caption': 'Town', 'selected': t.fips in selected}
+                         for t in towns])],
+    }
+
+
 def _render(request, template, tool, context=None):
     return render(request, template, {'tools': TOOLS, 'tool': tool, **(context or {})})
 
@@ -100,8 +119,9 @@ def index(request):
 
 @analyst_required
 def exceedances(request):
-    """A-02 Exceedances."""
-    return _render(request, 'analyze/exceedances.html', 'web:analyze_exceedances')
+    """A-02 Exceedances. So far only the town picker (step 3); the results come in steps 4 and 5."""
+    towns = town_pick(_home_county(), set(request.GET.getlist('town')))
+    return _render(request, 'analyze/exceedances.html', 'web:analyze_exceedances', {'towns': towns})
 
 
 @analyst_required
