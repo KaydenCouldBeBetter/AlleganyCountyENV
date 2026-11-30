@@ -65,6 +65,10 @@ EXCEEDANCE_COLUMNS = ['date', 'site', 'site_id_at_source', 'town', 'town_fips', 
 PROXIMITY_COLUMNS = ['pressure', 'pressure_type', 'details', 'town', 'town_fips', 'distance_km', 'latitude',
                      'longitude', 'location_precision']
 PROXIMITY_PROVENANCE = ['source', 'source_record_id', 'retrieved']
+# A mean has no single record: its provenance is the site's source and that source's last retrieval (0025).
+TREND_COLUMNS = ['period', 'mean', 'unit', 'readings', 'provisional_readings', 'in_period']
+TREND_PROVENANCE = ['source', 'retrieved']
+MEAN_PROVENANCE = 'the site’s source and the date it was last retrieved (a mean has no single record)'
 
 # A-03 Proximity
 PRESSURE_TYPES = [('oil_gas_well', 'Oil and gas wells', 'wells'), ('spill', 'Spills', 'spills'),
@@ -478,10 +482,192 @@ def proximity(request):
     return _render(request, 'analyze/proximity.html', 'web:analyze_proximity', context)
 
 
+def _year(params, key, label, errors, lowest, highest):
+    text = params.get(key, '').strip()
+    try:
+        year = int(text)
+    except ValueError:
+        errors.append((key, label, 'enter a year, such as 2021'))
+        return None
+    if not lowest <= year <= highest:
+        errors.append((key, label, f'enter a year from {lowest} to {highest}'))
+        return None
+    return year
+
+
+def default_periods(years, today):
+    """The series' complete years (this year is still running) split into two halves: (a_from, a_to, b_from, b_to).
+    With fewer than two complete years, every year is used."""
+    complete = [y for y in years if y < today.year]
+    if len(complete) < 2:
+        complete = list(years)
+    half = len(complete) // 2
+    return complete[0], complete[half - 1], complete[half], complete[-1]
+
+
+def trend_filters(params, county):
+    """The A-04 filters, checked: the series (site and measure), two periods (whole years) and month or year."""
+    errors = []
+    pairs = analyze.trend_pairs(county)
+    pair, text = None, params.get('series', '')
+    if text:
+        pair = next((x for x in pairs if f'{x["site_id"]}-{x["parameter_id"]}' == text), None)
+        if pair is None:
+            errors.append(('pick-series-field', 'Site and measure', 'choose one from the list'))
+    by = params.get('by') if params.get('by') in ('month', 'year') else 'year'
+    today = _today()
+    periods = None
+    if pair is not None:
+        defaults = default_periods(pair['years'], today)
+        keys = [('a_from', 'Period A from'), ('a_to', 'Period A to'), ('b_from', 'Period B from'), ('b_to', 'Period B to')]
+        if any(params.get(key) for key, _ in keys):
+            periods = [_year(params, key, label, errors, FIRST_DAY.year, today.year) for key, label in keys]
+        else:
+            periods = list(defaults)
+        if None not in periods:
+            if periods[0] > periods[1]:
+                errors.append(('a_from', 'Period A', 'the start must be on or before the end'))
+            if periods[2] > periods[3]:
+                errors.append(('b_from', 'Period B', 'the start must be on or before the end'))
+    return {'pairs': pairs, 'pair': pair, 'by': by, 'periods': periods, 'today': today}, errors
+
+
+def series_pick(filters):
+    """A-04's picker: one site and measure, grouped by site, only those with enough years (Kayden, Nov 30)."""
+    groups, chosen = {}, filters['pair']
+    for x in filters['pairs']:
+        site = site_display_name(x['site_name'])
+        groups.setdefault(site, []).append({
+            'value': f'{x["site_id"]}-{x["parameter_id"]}', 'label': f'{site} · {x["measure"]} ({x["unit"]})',
+            'caption': f'Town of {x["town"]} · {x["first_year"]}–{x["last_year"]}, {len(x["years"])} years',
+            'selected': chosen is not None and x is chosen})
+    return {'id': 'pick-series', 'name': 'series', 'label': 'Monitoring site and measure', 'multiple': False, 'max': 1,
+            'noun': 'site or measure', 'nouns': 'series', 'empty_label': 'Choose a site and measure',
+            'help': 'Only sites with 3 or more years of readings are listed.',
+            'js_help': 'Type a site or measure name, then press Enter. Only sites with 3 or more years of readings are listed.',
+            'groups': list(groups.items())}
+
+
+def _period_values(params, periods):
+    """What the four year boxes show: what was typed, else the periods in use (the defaults on a first visit)."""
+    keys = ('a_from', 'a_to', 'b_from', 'b_to')
+    shown = dict(zip(keys, periods or ('', '', '', '')))
+    return {key: params.get(key) or shown[key] for key in keys}
+
+
+def _period_dates(periods):
+    a1, a2, b1, b2 = periods
+    return date(a1, 1, 1), date(a2, 12, 31), date(b1, 1, 1), date(b2, 12, 31)
+
+
+def least_squares(points):
+    """(slope, intercept) of the least-squares line through [(x, y)]: the line analysis.trend's slope describes."""
+    n = len(points)
+    mx = sum(x for x, _ in points) / n
+    my = sum(y for _, y in points) / n
+    sxx = sum((x - mx) ** 2 for x, _ in points)
+    slope = sum((x - mx) * (y - my) for x, y in points) / sxx
+    return slope, my - slope * mx
+
+
+def trend_label(filters):
+    pair, (a1, a2, b1, b2) = filters['pair'], filters['periods']
+    span = lambda y1, y2: str(y1) if y1 == y2 else f'{y1}–{y2}'
+    return (f'{site_display_name(pair["site_name"])} · {pair["measure"]} · {span(a1, a2)} vs {span(b1, b2)}, '
+            f'by {filters["by"]}')
+
+
+def _slope_text(value):
+    """A slope to about 3 significant figures, signed: −152.007 -> '−152', 0.8512 -> '+0.851', 12.345 -> '+12.3'."""
+    size = abs(value)
+    places = 0 if size >= 100 else 1 if size >= 10 else 2 if size >= 1 else 3
+    rounded = round(Decimal(str(size)), places)
+    if not rounded:
+        return '0'   # flat to this precision: no sign
+    return f'{MINUS if value < 0 else "+"}{format_number(rounded)}'
+
+
+def _signed_pct(value):
+    return f'{MINUS if value < 0 else "+"}{format_number(abs(round(value, 1)))}%'
+
+
+def trend_results(filters):
+    """Everything A-04 shows for valid filters: the tiles, the series and its line, and the flow-class shares."""
+    pair, by = filters['pair'], filters['by']
+    a_from, a_to, b_from, b_to = _period_dates(filters['periods'])
+    summary = analyze.trend_summary(pair['site_id'], pair['parameter_id'], a_from, a_to, b_from, b_to, by)
+    start, end = min(a_from, b_from), max(a_to, b_to)
+    series = analyze.trend_series(pair['site_id'], pair['parameter_id'], start, end, by)
+    for point in series:
+        point['period'] = 'a' if a_from <= point['bucket'] <= a_to else 'b' if b_from <= point['bucket'] <= b_to else ''
+        point['label'] = point['bucket'].strftime('%Y-%m') if by == 'month' else str(point['bucket'].year)
+    line = None
+    if summary['slope_per_decade'] is not None and len(series) >= 2:
+        slope, intercept = least_squares([(p['x'], float(p['mean'])) for p in series])
+        x0, x1 = series[0]['x'], series[-1]['x']
+        line = [[x0, slope * x0 + intercept], [x1, slope * x1 + intercept]]
+    shares = None
+    if pair['measure_code'] == 'streamflow':
+        found = analyze.flow_class_shares(pair['site_id'], pair['parameter_id'], a_from, a_to, b_from, b_to)
+        shares = []
+        for key, name in (('a', 'A'), ('b', 'B')):
+            if key in found:
+                lower, normal, higher, days = found[key]
+                shares.append((name, *(f'{100 * n / days:.1f}%' if days else '—' for n in (lower, normal, higher))))
+    return {'summary': summary, 'series': series, 'line': line, 'shares': shares,
+            'change': None if summary['change_pct'] is None else _signed_pct(summary['change_pct']),
+            'slope': None if summary['slope_per_decade'] is None else _slope_text(summary['slope_per_decade'])}
+
+
 @analyst_required
 def trends(request):
-    """A-04 Trends."""
-    return _render(request, 'analyze/trends.html', 'web:analyze_trends')
+    """A-04 Trends: two periods at one site compared, and the change per decade (US-07), from analysis.trend; the
+    monthly or yearly means drawn with the least-squares line; and for streamflow, the share of days in each flow
+    class (P-05's classes). Provisional data only with ?provisional=1 for Analysts and above (D46)."""
+    county = _home_county()
+    may_toggle, provisional = include_provisional(request)
+    filters, errors = trend_filters(request.GET, county)
+    context = {'filters': filters, 'errors': errors, 'may_toggle': may_toggle, 'provisional': provisional,
+               'series_pick': series_pick(filters), 'first_year': FIRST_DAY.year,
+               'period_values': _period_values(request.GET, filters['periods'])}
+    if errors or filters['pair'] is None:
+        return _render(request, 'analyze/trends.html', 'web:analyze_trends', context)
+    try:
+        with transaction.atomic():   # the database checks the periods too (22023); a savepoint keeps the request going
+            results = trend_results(filters)
+    except DataError as error:
+        if getattr(error.__cause__, 'sqlstate', None) != '22023':
+            raise
+        context['errors'] = [('a_from', 'Periods', 'each period needs a start on or before its end')]
+        return _render(request, 'analyze/trends.html', 'web:analyze_trends', context)
+    pair = filters['pair']
+    remember_run(request, 'trends', trend_label(filters), len(results['series']))
+    a1, a2, b1, b2 = filters['periods']
+    context.update(results)
+    context.update({
+        'pair': pair, 'site_name': site_display_name(pair['site_name']),
+        'a_text': str(a1) if a1 == a2 else f'{a1}–{a2}', 'b_text': str(b1) if b1 == b2 else f'{b1}–{b2}',
+        'provisional_count': sum(p['provisional'] for p in results['series']),
+        'source': pair_source(pair),
+        'chart_summary': (f'{filters["by"].capitalize()}ly mean {pair["measure"].lower()} at '
+                          f'{site_display_name(pair["site_name"])}, {results["series"][0]["label"]} to '
+                          f'{results["series"][-1]["label"]}'
+                          + (f'; trend {results["slope"]} {pair["unit"]} per decade' if results['slope'] else '')
+                          + '. The table below lists every mean.') if results['series'] else '',
+        'chart': {'unit': pair['unit'], 'label': f'{pair["measure"]} ({pair["unit"]})', 'by': filters['by'],
+                  'points': [[p['x'], float(p['mean']), p['period'], 1 if p['provisional'] else 0] for p in results['series']],
+                  'line': results['line']} if results['series'] else None,
+        'export': {'url': export_url(request, 'trends'), 'action': reverse('web:analyze_export', args=['trends']),
+                   'count': len(results['series']), 'noun': f'{filters["by"]}ly mean', 'label': trend_label(filters),
+                   'provisional': provisional, 'columns': ', '.join(TREND_COLUMNS), 'provenance_text': MEAN_PROVENANCE,
+                   'hidden': export_hidden(request.GET)},
+    })
+    return _render(request, 'analyze/trends.html', 'web:analyze_trends', context)
+
+
+def pair_source(pair):
+    site = Site.objects.select_related('data_source').get(pk=pair['site_id'])
+    return site.data_source
 
 
 # --- A-07 CSV export -------------------------------------------------------------------------------------------------
@@ -582,7 +768,45 @@ def proximity_export(request, params):
             'provenance_text': SITE_PROVENANCE, 'rows': rows}
 
 
-EXPORTS = {'exceedances': exceedance_export, 'proximity': proximity_export}
+def trend_export(request, params):
+    """A-04's export: the monthly or yearly means, with the summary in the file header."""
+    county = _home_county()
+    _may, provisional = include_provisional(request, params)
+    filters, errors = trend_filters(params, county)
+    if errors or filters['pair'] is None:
+        return None
+    try:
+        with transaction.atomic():
+            results = trend_results(filters)
+    except DataError:
+        return None
+    pair, summary, unit = filters['pair'], results['summary'], filters['pair']['unit']
+    source = pair_source(pair)
+
+    def rows():
+        retrieved = analyze.sources_retrieved([source.pk]).get(source.pk)
+        out = [[p['label'], p['mean'].quantize(Decimal('0.000001')), unit, p['readings'], p['provisional'],
+                {'a': 'A', 'b': 'B'}.get(p['period'], ''), source.name, retrieved] for p in results['series']]
+        a1, a2, b1, b2 = filters['periods']
+        header = _export_header('trends', trend_label(filters), provisional, datetime.now(EASTERN), [source])
+        header += [
+            f'Period A ({a1}–{a2}) mean: {format_number(summary["a_mean"])} {unit} over {summary["a_buckets"]} '
+            f'{filters["by"]}s' if summary['a_mean'] is not None else f'Period A ({a1}–{a2}): no readings',
+            f'Period B ({b1}–{b2}) mean: {format_number(summary["b_mean"])} {unit} over {summary["b_buckets"]} '
+            f'{filters["by"]}s' if summary['b_mean'] is not None else f'Period B ({b1}–{b2}): no readings',
+            f'Change between periods: {results["change"] or "not worked out"}',
+            f'Trend: {results["slope"] or "not worked out"} {unit} per decade (least-squares slope through the '
+            f'{filters["by"]}ly means × 10; a summary, not a forecast)',
+        ]
+        return header, out
+
+    return {'tool': 'trends', 'title': 'Trends', 'noun': f'{filters["by"]}ly mean', 'url_name': 'web:analyze_trends',
+            'label': trend_label(filters), 'provisional': provisional, 'count': len(results['series']),
+            'columns': TREND_COLUMNS + TREND_PROVENANCE, 'data_columns': TREND_COLUMNS,
+            'provenance_text': MEAN_PROVENANCE, 'rows': rows}
+
+
+EXPORTS = {'exceedances': exceedance_export, 'proximity': proximity_export, 'trends': trend_export}
 
 
 @require_http_methods(['GET', 'POST'])

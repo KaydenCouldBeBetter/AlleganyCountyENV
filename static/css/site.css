@@ -248,3 +248,14 @@ main:focus { outline: none; }
 .site-proximity-map { display: grid; gap: var(--space-2); }
 .site-ring { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 5; fill: var(--accent); fill-opacity: 0.06; }
 @media (max-width: 600px) { .site-proximity-map .site-map { height: 380px; } }
+
+/* A-04 Trends */
+.site-trend-form { align-items: flex-start; }
+.site-trend-form > .site-pick { flex: 2 1 340px; }
+.site-periods { flex: 1 1 320px; }
+.site-period-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.site-period-row .ae-input { width: 96px; }
+.site-period-row .ae-label { min-width: 0; }
+.site-by { flex: 0 1 auto; }
+.site-trend { display: grid; gap: var(--space-3); }
+#trend-table[hidden], #trend-plot[hidden] { display: none; }

@@ -124,7 +124,7 @@ The map is static/js/county-map.js with the searched area as map-ring; the table
 </div>
 {% endif %}
 
-<p class="ae-caption">Distances use PostGIS geography (straight-line, metres on the earth’s surface), shown to 0.1 km{% if filters.kind == 'town' %}, from the town’s boundary (inside the town: 0){% endif %}. {% if sources %}Sources: {{ sources|join:", " }}. {% endif %}<a href="{% url 'web:methods' %}#pressures">How proximity is measured</a></p>
+<p class="ae-caption">Distances use PostGIS geography (straight-line, metres on the earth’s surface), shown to 0.1 km{% if filters.kind == 'town' %}, from the town’s boundary (inside the town: 0){% endif %}. {% if sources %}Sources: {{ sources|join:", " }}. {% endif %}<a href="{% url 'web:methods' %}#distances">How proximity is measured</a></p>
 {% endif %}
 
 {% if map %}{% include "includes/map_data.html" %}{{ ring|json_script:"map-ring" }}{% endif %}

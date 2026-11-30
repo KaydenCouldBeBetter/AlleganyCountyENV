@@ -1,6 +1,140 @@
 {% extends "analyze/base.html" %}
-{% comment %}A-04 Trends (screens/analyst/A04-*.html). Data: web.analyze_views.trends.{% endcomment %}
+{% load static %}
+{% comment %}A-04 Trends (screens/analyst/A04-*.html). Data: web.analyze_views.trends (analysis.trend for the tiles; the
+monthly or yearly means and the least-squares line for the chart, from web.analyze; flow_condition for the flow-class
+shares, streamflow only). Only site and measure pairs with 3+ years of readings are offered (Kayden, Nov 30).
+The chart (static/js/analyze-trend-chart.js, Chart.js core) is hidden until drawn; the table is always in the page.{% endcomment %}
 {% block analyze_title %}Trends{% endblock %}
 {% block analyze_crumb %}Trends{% endblock %}
 {% block analyze_heading %}Trends{% endblock %}
 {% block analyze_description %}Compare averages between two periods and see the change per decade at one site.{% endblock %}
+
+{% block analyze_content %}
+{% if errors %}
+<div class="ae-error-summary" role="alert" tabindex="-1">
+  <h2><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>{{ errors|length }} thing{{ errors|length|pluralize }} to fix</h2>
+  <ul>{% for anchor, label, message in errors %}<li><a href="#{{ anchor }}">{{ label }}: {{ message }}</a></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form class="ae-filterbar site-tool-form site-trend-form" method="get" action="{% url 'web:analyze_trends' %}">
+  {% include "includes/spotlight_pick.html" with pick=series_pick %}
+  <fieldset class="ae-fieldset site-periods">
+    <legend>Compare two periods (whole years)</legend>
+    <div class="site-period-row">
+      <label class="ae-label" for="a_from">Period A from</label><input class="ae-input" id="a_from" name="a_from" type="number" inputmode="numeric" min="{{ first_year }}" max="{{ filters.today.year }}" value="{{ period_values.a_from }}">
+      <label class="ae-label" for="a_to">to</label><input class="ae-input" id="a_to" name="a_to" type="number" inputmode="numeric" min="{{ first_year }}" max="{{ filters.today.year }}" value="{{ period_values.a_to }}">
+    </div>
+    <div class="site-period-row">
+      <label class="ae-label" for="b_from">Period B from</label><input class="ae-input" id="b_from" name="b_from" type="number" inputmode="numeric" min="{{ first_year }}" max="{{ filters.today.year }}" value="{{ period_values.b_from }}">
+      <label class="ae-label" for="b_to">to</label><input class="ae-input" id="b_to" name="b_to" type="number" inputmode="numeric" min="{{ first_year }}" max="{{ filters.today.year }}" value="{{ period_values.b_to }}">
+    </div>
+    <p class="ae-help">Leave them empty to split the site’s complete years in two.</p>
+  </fieldset>
+  <fieldset class="ae-fieldset site-by">
+    <legend>Average by</legend>
+    <label class="ae-check"><input class="ae-radio" type="radio" name="by" value="month"{% if filters.by == 'month' %} checked{% endif %}>Month</label>
+    <label class="ae-check"><input class="ae-radio" type="radio" name="by" value="year"{% if filters.by == 'year' %} checked{% endif %}>Year</label>
+  </fieldset>
+  <div class="site-tool-actions">
+    {% if may_toggle %}
+    <label class="ae-toggle site-provisional">
+      <input type="checkbox" role="switch" name="provisional" value="1"{% if provisional %} checked{% endif %}>
+      <span class="ae-toggle-track" aria-hidden="true"></span>
+      Include provisional data
+      <span class="ae-toggle-state site-state-on" aria-hidden="true">On</span><span class="ae-toggle-state site-state-off" aria-hidden="true">Off</span>
+    </label>
+    {% endif %}
+    <button type="submit" class="ae-btn ae-btn--primary">Show trend</button>
+  </div>
+</form>
+
+{% if errors %}
+<div class="ae-empty"><h3>Fix the filters to see the trend</h3><p>The results stay hidden until the trend can be worked out.</p></div>
+{% elif not filters.pair %}
+<div class="ae-empty">
+  <svg class="ae-icon ae-icon--lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"></path></svg>
+  <h3>Choose a site and measure</h3>
+  <p>{{ filters.pairs|length }} site and measure pair{{ filters.pairs|length|pluralize }} {{ filters.pairs|length|pluralize:"has,have" }} 3 or more years of readings. Most sites in the county were sampled once or twice, so they can’t show a trend.</p>
+</div>
+{% else %}
+<div class="site-stats">
+  <div class="ae-stat"><b>{% if summary.a_mean is not None %}{{ summary.a_mean|floatformat:"-1" }}{% else %}—{% endif %}</b><span>Period A mean ({{ a_text }}), {{ pair.unit }}</span></div>
+  <div class="ae-stat"><b>{% if summary.b_mean is not None %}{{ summary.b_mean|floatformat:"-1" }}{% else %}—{% endif %}</b><span>Period B mean ({{ b_text }}), {{ pair.unit }}</span></div>
+  <div class="ae-stat"><b>{{ change|default:"—" }}</b><span>change between periods</span></div>
+  <div class="ae-stat"><b>{{ slope|default:"—" }}</b><span>trend, {{ pair.unit }} per decade</span></div>
+</div>
+{% if summary.a_mean is None or summary.b_mean is None %}
+<p class="ae-small">No readings {% if summary.a_mean is None %}in period A ({{ a_text }}){% else %}in period B ({{ b_text }}){% endif %}; pick another period. The site has readings from {{ pair.first_year }} to {{ pair.last_year }}.</p>
+{% endif %}
+{% if provisional and provisional_count %}
+<div class="ae-banner ae-banner--warning" role="status">
+  <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+  <div><strong>Includes {{ provisional_count }} provisional reading{{ provisional_count|pluralize }}.</strong> {{ provisional_count|pluralize:"It hasn’t,They haven’t" }} been checked by a data steward and may change. The means that use {{ provisional_count|pluralize:"it,them" }} are hollow on the chart and marked in the table.</div>
+</div>
+{% endif %}
+
+<section class="site-trend" aria-labelledby="trend-title">
+  <div class="ae-table-meta">
+    <h2 id="trend-title" class="site-panel-title">{{ filters.by|capfirst }}ly mean {{ pair.measure|lower }}, {{ site_name }}</h2>
+    {% if series %}<a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ export.url }}" data-export-open><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Export CSV</a>{% endif %}
+  </div>
+  {% if series %}{% include "analyze/_export_dialog.html" %}{% endif %}
+  {% if chart %}
+  <figure class="ae-chart site-chart" id="trend-chart" hidden>
+    <div class="ae-chart-head">
+      <ul class="ae-chart-legend">
+        <li><svg viewBox="0 0 28 12" aria-hidden="true"><circle class="c-s1-pt" cx="14" cy="6" r="4"></circle></svg>{{ filters.by|capfirst }}ly mean</li>
+        {% if line %}<li><svg viewBox="0 0 28 12" aria-hidden="true"><line class="c-std" x1="0" y1="6" x2="28" y2="6"></line></svg>Straight-line trend (least squares)</li>{% endif %}
+        {% if provisional and provisional_count %}<li><svg viewBox="0 0 28 12" aria-hidden="true"><circle class="c-prov-pt" cx="14" cy="6" r="4"></circle></svg>Uses provisional readings</li>{% endif %}
+      </ul>
+      <div class="ae-seg" role="group" aria-label="View">
+        <button type="button" aria-pressed="true" data-view="chart"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"></path><path d="m7 15 4-4 3 3 5-6"></path></svg>Chart</button>
+        <button type="button" aria-pressed="false" data-view="table"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1"></rect><path d="M3 10h18M3 15h18M9 4v16"></path></svg>Table</button>
+      </div>
+    </div>
+    <div class="ae-chart-plot site-chart-plot" id="trend-plot"><canvas role="img" aria-label="{{ chart_summary }}"></canvas></div>
+    <figcaption class="ae-caption">Trend = the least-squares slope through the {{ filters.by }}ly means × 10. A summary, not a forecast. Source: {{ source.name }}{% if provisional %}, validated and provisional readings{% else %}, validated readings{% endif %}.</figcaption>
+  </figure>
+  {{ chart|json_script:"trend-chart-data" }}
+  {% endif %}
+
+  <div class="ae-table-wrap" id="trend-table">
+    <table class="ae-table site-results">
+      <caption class="ae-visually-hidden">{{ filters.by|capfirst }}ly means, oldest first</caption>
+      <thead><tr><th scope="col">{{ filters.by|capfirst }}</th><th scope="col">Period</th><th scope="col" class="ae-num">Mean</th><th scope="col" class="ae-num">Readings</th></tr></thead>
+      <tbody>
+        {% for p in series %}
+        <tr><td class="ae-tnum">{{ p.label }}</td><td>{% if p.period == 'a' %}A{% elif p.period == 'b' %}B{% else %}<span class="ae-caption">between</span>{% endif %}</td><td class="ae-num">{{ p.mean|floatformat:"-3" }} <span class="ae-unit">{{ pair.unit }}</span></td><td class="ae-num">{{ p.readings }}{% if p.provisional %}<br><span class="ae-caption">{{ p.provisional }} provisional</span>{% endif %}</td></tr>
+        {% empty %}
+        <tr><td colspan="4">No readings in these periods.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if shares %}
+<section class="site-trend" aria-labelledby="shares-title">
+  <h2 id="shares-title" class="site-panel-title">Share of days in each flow class</h2>
+  <div class="ae-table-wrap">
+    <table class="ae-table site-results">
+      <thead><tr><th scope="col">Period</th><th scope="col" class="ae-num">Lower than usual (below p10)</th><th scope="col" class="ae-num">Normal (p10–p90)</th><th scope="col" class="ae-num">Higher than usual (above p90)</th></tr></thead>
+      <tbody>
+        {% for name, lower, normal, higher in shares %}
+        <tr><td>{{ name }} · {% if name == 'A' %}{{ a_text }}{% else %}{{ b_text }}{% endif %}</td><td class="ae-num">{{ lower }}</td><td class="ae-num">{{ normal }}</td><td class="ae-num">{{ higher }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="ae-caption">Each day’s flow against this gage’s own history for that time of year (validated years only, the same for everyone). <a href="{% url 'web:methods' %}#typical-ranges">How typical ranges work</a></p>
+</section>
+{% endif %}
+<p class="ae-caption">Each period’s mean is the mean of its {{ filters.by }}ly means, so {{ filters.by }}s with many readings don’t outweigh the rest. <a href="{% url 'web:methods' %}#trends">How trends are calculated</a></p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/spotlight-pick.js' %}"></script>
+<script src="{% static 'js/analyze-export.js' %}"></script>
+{% if chart %}<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/analyze-trend-chart.js' %}"></script>{% endif %}{% endblock %}

@@ -149,3 +149,83 @@ def sources_retrieved(source_ids):
         cursor.execute('SELECT data_source_id, last_retrieved FROM public.source_last_retrieved(%s::bigint[])',
                        [sorted(source_ids)])
         return dict(cursor.fetchall())
+
+
+# --- A-04 Trends -------------------------------------------------------------------------------------------------
+TREND_MIN_YEARS = 3   # Kayden, Nov 30: only site and measure pairs with at least 3 years of readings are offered
+
+# The pairs worth a trend, read as the caller (so Public counts validated years only): years with any usable reading.
+TREND_PAIRS_SQL = """
+SELECT a.site_id, a.parameter_id, s.name, s.site_type_id, l.name, p.code, p.name, un.symbol,
+       min(a.year), max(a.year), array_agg(a.year ORDER BY a.year)
+FROM analysis.annual_summary a
+JOIN public.core_site s ON s.id = a.site_id
+JOIN public.core_locality l ON l.id = s.locality_id
+JOIN public.core_parameter p ON p.id = a.parameter_id
+JOIN public.core_unit un ON un.id = p.canonical_unit_id
+WHERE l.parent_id = %(county)s
+GROUP BY a.site_id, a.parameter_id, s.name, s.site_type_id, l.name, p.code, p.name, un.symbol
+HAVING count(*) >= %(min_years)s
+ORDER BY s.name, p.name
+"""
+TREND_PAIR_FIELDS = ('site_id', 'parameter_id', 'site_name', 'site_type', 'town', 'measure_code', 'measure', 'unit',
+                     'first_year', 'last_year', 'years')
+
+TREND_SQL = """
+SELECT period_a_mean, period_a_buckets, period_b_mean, period_b_buckets, change_pct, slope_per_decade, trend_buckets
+FROM analysis.trend(%(site)s, %(parameter)s, %(a_from)s, %(a_to)s, %(b_from)s, %(b_to)s, %(by)s)
+"""
+TREND_FIELDS = ('a_mean', 'a_buckets', 'b_mean', 'b_buckets', 'change_pct', 'slope_per_decade', 'trend_buckets')
+
+# The monthly or yearly means the trend is drawn through, exactly as analysis.trend groups them (the same readings,
+# the same buckets, from the earlier period's start to the later period's end). x is the year as a number, with months
+# as twelfths (2021.5 = July 2021), as trend() uses for its slope.
+SERIES_SQL = """
+SELECT date_trunc(%(by)s, u.local_date::timestamp)::date AS bucket, avg(u.value), count(*),
+       count(*) FILTER (WHERE u.status = 'provisional')
+FROM analysis.usable_observation u
+WHERE u.site_id = %(site)s AND u.parameter_id = %(parameter)s AND u.local_date BETWEEN %(start)s AND %(end)s
+GROUP BY 1 ORDER BY 1
+"""
+
+# Share of days in each flow class, per period (streamflow only; P-05's classes, D33).
+FLOW_SHARES_SQL = """
+SELECT CASE WHEN f.local_date BETWEEN %(a_from)s AND %(a_to)s THEN 'a' ELSE 'b' END,
+       count(*) FILTER (WHERE f.flow_class = 'lower_than_usual'), count(*) FILTER (WHERE f.flow_class = 'normal'),
+       count(*) FILTER (WHERE f.flow_class = 'higher_than_usual'), count(*) FILTER (WHERE f.flow_class <> 'no_baseline')
+FROM analysis.flow_condition f
+WHERE f.site_id = %(site)s AND f.parameter_id = %(parameter)s
+  AND (f.local_date BETWEEN %(a_from)s AND %(a_to)s OR f.local_date BETWEEN %(b_from)s AND %(b_to)s)
+GROUP BY 1
+"""
+
+
+def trend_pairs(county):
+    """[{...TREND_PAIR_FIELDS}] for the county: each site and measure with readings in TREND_MIN_YEARS years or more."""
+    with connection.cursor() as cursor:
+        cursor.execute(TREND_PAIRS_SQL, {'county': county.pk, 'min_years': TREND_MIN_YEARS})
+        return [dict(zip(TREND_PAIR_FIELDS, row)) for row in cursor.fetchall()]
+
+
+def trend_summary(site, parameter, a_from, a_to, b_from, b_to, by):
+    """analysis.trend: both period means, their bucket counts, the % change and the slope per decade."""
+    with connection.cursor() as cursor:
+        cursor.execute(TREND_SQL, {'site': site, 'parameter': parameter, 'a_from': a_from, 'a_to': a_to,
+                                   'b_from': b_from, 'b_to': b_to, 'by': by})
+        return dict(zip(TREND_FIELDS, cursor.fetchone()))
+
+
+def trend_series(site, parameter, start, end, by):
+    """[{bucket, x, mean, readings, provisional}] from `start` to `end`, oldest first."""
+    with connection.cursor() as cursor:
+        cursor.execute(SERIES_SQL, {'site': site, 'parameter': parameter, 'start': start, 'end': end, 'by': by})
+        return [{'bucket': b, 'x': b.year + (b.month - 1) / 12, 'mean': mean, 'readings': n, 'provisional': prov}
+                for b, mean, n, prov in cursor.fetchall()]
+
+
+def flow_class_shares(site, parameter, a_from, a_to, b_from, b_to):
+    """{'a' or 'b': (lower, normal, higher, days with a class)} for a gage's streamflow."""
+    with connection.cursor() as cursor:
+        cursor.execute(FLOW_SHARES_SQL, {'site': site, 'parameter': parameter, 'a_from': a_from, 'a_to': a_to,
+                                         'b_from': b_from, 'b_to': b_to})
+        return {period: rest for period, *rest in cursor.fetchall()}
