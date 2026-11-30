@@ -9,12 +9,14 @@ from functools import wraps
 from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import get_object_or_404, render
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.views.decorators.http import require_http_methods
 
 from core.models import DataSource, ExportLog, Locality
 
-from . import analyze
+from . import analyze, export as csv_export
 from .display import STATUS_BADGES, censored_value, format_number, join_words, site_display_name
 from .sites import EASTERN, pager
 from .views import include_provisional, may_analyze
@@ -41,6 +43,14 @@ RECENT_EXPORTS = 5
 MAX_TOWNS = 5  # A-02: "Up to 5 towns"
 FIRST_DAY = date(2016, 1, 1)  # observations are kept from 2016 (requirements section 2); no exceedance is newer than 2024
 PAGE_SIZE = 50
+SYSTEM = 'Allegany County Environmental Data System'
+SCREENING = ('Screening comparisons with New York’s water quality standards (6 NYCRR Part 703), by each site’s water '
+             'class; not findings of a violation.')
+# A-07: the columns of each export. Provenance comes last on every tool.
+PROVENANCE_COLUMNS = ['source', 'source_record_id', 'import_run', 'retrieved']
+EXCEEDANCE_COLUMNS = ['date', 'site', 'site_id_at_source', 'town', 'town_fips', 'measure', 'measure_code', 'statistic',
+                      'readings_in_mean', 'value_flag', 'value', 'unit', 'comparator', 'limit', 'water_class',
+                      'citation', 'difference', 'ratio', 'data_status', *PROVENANCE_COLUMNS]
 MINUS = '\u2212'
 
 
@@ -124,8 +134,8 @@ def _without(request, *keys):
     return f'{request.path}?{params.urlencode()}' if params else request.path
 
 
-def _date(request, key, default, label, anchor, errors):
-    text = request.GET.get(key, '').strip()
+def _date(params, key, default, label, anchor, errors):
+    text = params.get(key, '').strip()
     if not text:
         return default
     try:
@@ -182,25 +192,26 @@ def exceedance_display(row, today):
     }
 
 
-def exceedance_filters(request, county):
-    """The A-02 filters from the URL, checked. Returns (filters, errors); errors are (anchor, label, message)."""
+def exceedance_filters(params, county):
+    """The A-02 filters from `params` (the URL, or an export's POST), checked. Returns (filters, errors); errors are
+    (anchor, label, message)."""
     errors = []
     towns = {t.fips: t for t in Locality.objects.filter(level='town', parent=county).order_by('name')}
-    asked = list(dict.fromkeys(request.GET.getlist('town')))        # in order, each once
+    asked = list(dict.fromkeys(params.getlist('town')))             # in order, each once
     if any(fips not in towns for fips in asked):
         errors.append(('pick-town', 'Towns', 'choose towns from the list'))
     chosen = [towns[f] for f in asked if f in towns]
     if len(chosen) > MAX_TOWNS:
         errors.append(('pick-town', 'Towns', f'choose up to {MAX_TOWNS} towns (you chose {len(chosen)})'))
     measures = analyze.standard_measures()
-    measure, text = None, request.GET.get('measure', '')
+    measure, text = None, params.get('measure', '')
     if text:
         measure = next((m for m in measures if str(m['id']) == text), None)
         if measure is None:
             errors.append(('measure', 'Measure', 'choose a measure from the list'))
     today = _today()
-    start = _date(request, 'from', FIRST_DAY, 'From', 'from', errors)
-    end = _date(request, 'to', today, 'To', 'to', errors)
+    start = _date(params, 'from', FIRST_DAY, 'From', 'from', errors)
+    end = _date(params, 'to', today, 'To', 'to', errors)
     if start > end:
         errors.append(('from', 'From', 'the start must be on or before the end'))
     chosen.sort(key=lambda t: t.name)
@@ -210,6 +221,18 @@ def exceedance_filters(request, county):
         'measures': measures, 'measure': measure, 'start': start, 'end': end, 'today': today,
         'period_text': period_text(start, end, today),
     }, errors
+
+
+def exceedance_label(filters):
+    """The filters in words, for the hub's "Last run" and the export log: "Chloride · Alfred and Almond, 2016–2026"."""
+    towns = filters['town_text']
+    return (f'{filters["measure"]["name"]} · ' if filters['measure'] else '') + \
+        f'{towns[0].upper()}{towns[1:]}, {filters["period_text"]}'
+
+
+def _exceedance_args(filters):
+    return (filters['town_ids'], filters['measure']['id'] if filters['measure'] else None,
+            filters['start'], filters['end'])
 
 
 def _active_filters(request, filters, provisional, county):
@@ -242,7 +265,7 @@ def exceedances(request):
     ?provisional=1 for Analysts and above (D46)."""
     county = _home_county()
     may_toggle, provisional = include_provisional(request)   # before any reading is read (D46/D52)
-    filters, errors = exceedance_filters(request, county)
+    filters, errors = exceedance_filters(request.GET, county)
     context = {
         'county': county, 'filters': filters, 'errors': errors, 'may_toggle': may_toggle, 'provisional': provisional,
         'towns': town_pick(county, {t.fips for t in filters['towns']} | set(request.GET.getlist('town'))),
@@ -250,16 +273,18 @@ def exceedances(request):
         'to_value': request.GET.get('to') or filters['end'].isoformat(),
     }
     if not errors:
-        args = (filters['town_ids'], filters['measure']['id'] if filters['measure'] else None,
-                filters['start'], filters['end'])
+        args = _exceedance_args(filters)
         summary = analyze.exceedance_summary(*args)
         pages = pager(request.GET, summary['exceedances'], PAGE_SIZE)
         rows = analyze.exceedance_rows(*args, limit=PAGE_SIZE, offset=pages['first'])
         sources = DataSource.objects.filter(pk__in={r['site_data_source_id'] for r in rows}).order_by('name')
-        label = (f'{filters["measure"]["name"]} · ' if filters['measure'] else '') + \
-            f'{filters["town_text"][0].upper()}{filters["town_text"][1:]}, {filters["period_text"]}'
-        remember_run(request, 'exceedances', label, summary['exceedances'])
+        remember_run(request, 'exceedances', exceedance_label(filters), summary['exceedances'])
         context.update({
+            'export': {'url': export_url(request, 'exceedances'), 'count': summary['exceedances'],
+                       'action': reverse('web:analyze_export', args=['exceedances']),
+                       'noun': 'exceedance', 'label': exceedance_label(filters), 'provisional': provisional,
+                       'columns': ', '.join(EXCEEDANCE_COLUMNS[:-len(PROVENANCE_COLUMNS)]),
+                       'hidden': export_hidden(request.GET)},
             'summary': summary, 'pager': pages, 'sources': [s.name for s in sources],
             'rows': [exceedance_display(r, filters['today']) for r in rows],
             'active': _active_filters(request, filters, provisional, county),
@@ -277,3 +302,96 @@ def proximity(request):
 def trends(request):
     """A-04 Trends."""
     return _render(request, 'analyze/trends.html', 'web:analyze_trends')
+
+
+# --- A-07 CSV export -------------------------------------------------------------------------------------------------
+def export_url(request, tool):
+    """The no-JS confirmation page for this tool's export, with the page's filters (not its page number)."""
+    params = request.GET.copy()
+    params.pop('page', None)
+    url = reverse('web:analyze_export', args=[tool])
+    return f'{url}?{params.urlencode()}' if params else url
+
+
+def export_hidden(params):
+    """The filters as (name, value) pairs, for the hidden inputs of the export's POST form."""
+    return [(key, value) for key in params for value in params.getlist(key)
+            if key not in ('page', 'csrfmiddlewaretoken')]
+
+
+def _export_header(title, label, provisional, now, sources):
+    lines = [f'{SYSTEM}: {title}', f'Filters: {label}',
+             'Data: validated and provisional readings (provisional rows say so in data_status; they may change)'
+             if provisional else 'Data: validated readings only',
+             f'Exported: {now:%Y-%m-%d %H:%M} (America/New_York)']
+    return lines + [f'Source: {source.name}. {source.attribution}' for source in sources]
+
+
+def exceedance_export(request, params):
+    """A-02's export: every row the filters give (not only the page shown), as on the page. None if the filters are
+    not valid (the export page then sends the user back to the form)."""
+    county = _home_county()
+    _may, provisional = include_provisional(request, params)
+    filters, errors = exceedance_filters(params, county)
+    if errors:
+        return None
+    args = _exceedance_args(filters)
+
+    def rows():
+        found = analyze.exceedance_rows(*args)
+        sources = {s.pk: s for s in DataSource.objects.filter(
+            pk__in={r['data_source_id'] or r['site_data_source_id'] for r in found})}
+        retrieved = csv_export.import_run_dates(r['import_run_id'] for r in found)
+        out = []
+        for r in found:
+            source = sources[r['data_source_id'] or r['site_data_source_id']]
+            out.append([
+                str(r['period_start'].year) if r['statistic'] == 'annual_mean' else r['period_end'],
+                site_display_name(r['site_name']), r['source_site_id'], r['town'], r['fips'], r['measure'],
+                r['measure_code'], r['statistic'], r['n_readings'], r['censored'], r['value'], r['unit'],
+                r['comparator'], r['limit'], r['water_class'], r['citation'], r['difference'], r['ratio'], r['status'],
+                source.name, r['source_record_id'], r['import_run_id'], retrieved.get(r['import_run_id']),
+            ])
+        header = _export_header('exceedances', exceedance_label(filters), provisional, datetime.now(EASTERN),
+                                sorted(sources.values(), key=lambda s: s.name)) + [SCREENING]
+        return header, out
+
+    return {'tool': 'exceedances', 'title': 'Exceedances', 'noun': 'exceedance', 'url_name': 'web:analyze_exceedances',
+            'label': exceedance_label(filters), 'provisional': provisional,
+            'count': analyze.exceedance_summary(*args)['exceedances'], 'columns': EXCEEDANCE_COLUMNS, 'rows': rows}
+
+
+EXPORTS = {'exceedances': exceedance_export}
+
+
+@require_http_methods(['GET', 'POST'])
+@analyst_required
+def export(request, tool):
+    """A-07. GET: the confirmation page (what the dialog says, for browsers without JavaScript). POST: the file, with
+    its core_exportlog row written first in the same transaction; a GET never downloads or logs anything."""
+    if tool not in EXPORTS:
+        raise Http404
+    params = (request.POST if request.method == 'POST' else request.GET).copy()
+    for key in ('csrfmiddlewaretoken', 'page'):
+        params.pop(key, None)
+    spec = EXPORTS[tool](request, params)
+    if spec is None:
+        back = reverse(f'web:analyze_{tool}')
+        return redirect(f'{back}?{params.urlencode()}' if params else back)
+    if request.method == 'GET':
+        back = reverse(spec['url_name'])
+        return _render(request, 'analyze/export_confirm.html', spec['url_name'], {
+            'export': {'action': request.path, 'count': spec['count'], 'noun': spec['noun'], 'label': spec['label'],
+                       'provisional': spec['provisional'], 'hidden': export_hidden(params),
+                       'columns': ', '.join(spec['columns'][:-len(PROVENANCE_COLUMNS)]),
+                       'back': f'{back}?{params.urlencode()}' if params else back},
+            'title': spec['title']})
+    header, rows = spec['rows']()
+    content = csv_export.build_csv(header, spec['columns'], rows)
+    csv_export.log_export(request.user, tool, {'label': spec['label'], 'provisional': spec['provisional'],
+                                               'params': {key: params.getlist(key) for key in params}},
+                          len(rows), content)
+    response = HttpResponse(content, content_type='text/csv; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="allegany-{tool}-{_today().isoformat()}.csv"'
+    response['Cache-Control'] = 'no-store'
+    return response

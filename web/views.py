@@ -203,13 +203,14 @@ def may_analyze(user):
             and user.groups.filter(name__in=ROLE_ORDER).exists())
 
 
-def include_provisional(request):
+def include_provisional(request, params=None):
     """D46/D52: provisional readings are used only when the URL says ?provisional=1 and the user may ask for them.
     Never saved: the next visit without the parameter is off. Sets the transaction-local app.include_provisional,
     which analysis.usable_observation reads, so every query on the page agrees. Always set, 'on' or empty, like
-    app.user_id in the identity middleware: never rely on it being unset. Returns (may_ask, on)."""
+    app.user_id in the identity middleware: never rely on it being unset. `params` is where to look (default the
+    URL; a CSV export's POST carries the same filters). Returns (may_ask, on)."""
     may_ask = may_analyze(request.user)
-    on = may_ask and request.GET.get('provisional') == '1'
+    on = may_ask and (request.GET if params is None else params).get('provisional') == '1'
     with connection.cursor() as cursor:
         cursor.execute("SELECT set_config('app.include_provisional', %s, true)", ['on' if on else ''])
     return may_ask, on

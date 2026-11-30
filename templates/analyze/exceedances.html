@@ -83,7 +83,9 @@ user). A GET form: the filters live in the URL. Errors hide the results, as on A
 
 <div class="ae-table-meta">
   <span role="status" class="site-table-count">{{ summary.exceedances }} result{{ summary.exceedances|pluralize }}, newest first</span>
+  <a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ export.url }}" data-export-open><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Export CSV</a>
 </div>
+{% include "analyze/_export_dialog.html" %}
 <div class="ae-table-wrap">
   <table class="ae-table ae-table--rich site-results">
     <caption class="ae-visually-hidden">Exceedances in {{ filters.town_text }}, {{ filters.period_text }}, newest first</caption>
@@ -148,4 +150,5 @@ user). A GET form: the filters live in the URL. Errors hide the results, as on A
 {% endif %}
 {% endblock %}
 
-{% block scripts %}<script src="{% static 'js/spotlight-pick.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/spotlight-pick.js' %}"></script>
+<script src="{% static 'js/analyze-export.js' %}"></script>{% endblock %}

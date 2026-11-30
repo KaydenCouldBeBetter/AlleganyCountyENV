@@ -1,0 +1,17 @@
+{% comment %}A-07 Export confirmation (screens/analyst/A07-*.html): the body shared by the dialog on each tool's page and
+the no-JS confirmation page (export_confirm.html), so both say the same. Context: export = {action, count, noun, label,
+provisional, columns, hidden}, title_id; `cancel` is drawn by the caller. Download is a POST (web.analyze_views.export).{% endcomment %}
+<div class="ae-modal-body">
+  <p>The file will contain every row your current filters give{% if export.count > 50 %}, not only the page shown{% endif %}:</p>
+  <ul class="ae-small site-export-list">
+    <li><b>Filters:</b> {{ export.label }} · {% if export.provisional %}validated and provisional data{% else %}validated data only{% endif %}</li>
+    <li><b>Columns:</b> {{ export.columns }}</li>
+    <li><b>Provenance:</b> source, source record ID, import run and the date it was retrieved, for every reading (a daily or annual mean has no single record)</li>
+    <li><b>Attribution:</b> each source’s required credit line in the file header</li>
+  </ul>
+  {% if export.provisional %}<p class="ae-small">Provisional readings are marked in the data_status column; they haven’t been checked by a data steward and may change.</p>{% endif %}
+  <div class="ae-banner ae-banner--info" role="status">
+    <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>
+    <div><strong>Exports are logged.</strong> Your name, the time, the tool, the filters and the row count are recorded, and Admins can see that log.</div>
+  </div>
+</div>
