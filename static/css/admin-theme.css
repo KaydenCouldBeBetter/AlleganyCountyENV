@@ -35,3 +35,20 @@ html:not([data-theme]) {
   --delete-button-bg: var(--danger);
   --font-family-primary: var(--font-sans);
 }
+
+/* Phone: the pencil, plus and eye links beside a dropdown wrap under it instead of pushing the form wider than the screen. */
+@media (max-width: 767px) {
+  .related-widget-wrapper { flex-wrap: wrap; max-width: 100%; }
+  .related-widget-wrapper select, .aligned .form-row select, .aligned .form-row input[type=text], .aligned .form-row textarea { max-width: 100%; min-width: 0; box-sizing: border-box; }
+}
+@media (max-width: 767px) {
+  #content-main, fieldset.module, #content-main form, .form-row { min-width: 0; }
+}
+@media (max-width: 767px) {
+  .aligned .form-row select, .aligned .form-row input[type=text], .aligned .form-row input[type=number], .aligned .form-row input[type=date], .aligned .form-row input[type=url], .aligned .form-row textarea { width: 100%; box-sizing: border-box; }
+  .related-widget-wrapper select { flex: 1 1 100%; }
+}
+@media (max-width: 767px) {
+  .aligned .form-row { box-sizing: border-box; width: auto; max-width: 100%; }
+  .aligned .form-row .flex-container { width: auto; max-width: 100%; }
+}
