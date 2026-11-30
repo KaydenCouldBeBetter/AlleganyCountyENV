@@ -28,8 +28,7 @@ class StaffPageCase(SecurityTestCase):
         connections['default'] = self._orig
 
     # --- helpers -----------------------------------------------------------------------------------------
-    def get(self, who, path=None, **params):
-        path = path or self.url
+    def client_for(self, who):
         c = Client()
         if who:
             connections[DB].cursor().execute('RESET ROLE')  # the fixture writer gives an Admin their second step
@@ -37,7 +36,13 @@ class StaffPageCase(SecurityTestCase):
             c.force_login(user)
             pass_second_step(c, user)
         connections[DB].cursor().execute('SET LOCAL ROLE envdb_web')
-        return c.get(path, params)
+        return c
+
+    def get(self, who, path=None, **params):
+        return self.client_for(who).get(path or self.url, params)
+
+    def post(self, who, path, data):
+        return self.client_for(who).post(path, data)
 
     @staticmethod
     def rows(response):

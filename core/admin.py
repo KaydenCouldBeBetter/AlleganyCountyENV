@@ -9,7 +9,8 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from .audit_display import AUDITED_TABLES, diff_table_html, short, side_html
-from .models import AuditLog, DataSource, ExportLog, ImportRun, Locality
+from .models import (AuditLog, DataSource, ExportLog, ImportRun, Locality, Parameter, Qualifier, SiteType, Unit,
+                     WaterClass)
 from .staff_access import RoleModelAdmin
 
 DISPLAY_TZ = ZoneInfo('America/New_York')  # the S-16 column reads "When (ET)"
@@ -285,3 +286,54 @@ class LocalityAdmin(RoleModelAdmin):
     @admin.display(description='Towns', ordering='towns')
     def town_count(self, obj):
         return obj.towns if obj.level == 'county' else '—'
+
+
+class ReferenceAdmin(RoleModelAdmin):
+    """The shared pattern for reference data (S-14, US-20): Admins list, add and change; nobody deletes. Rows are
+    referenced by readings, sites and standards, so a delete would nearly always be refused by a foreign key; with no
+    delete button there is nothing that fails. Form errors for a duplicate code or a bad range come from the model's
+    own constraints (Django checks them before it writes), so they read as ordinary field errors, never a 500."""
+    view_roles = ('admin',)
+    add_roles = ('admin',)
+    change_roles = ('admin',)
+    list_per_page = 50
+    show_full_result_count = False
+    actions = None
+
+
+@admin.register(Unit)
+class UnitAdmin(ReferenceAdmin):
+    list_display = ('name', 'symbol')
+    search_fields = ('name', 'symbol')
+
+
+@admin.register(WaterClass)
+class WaterClassAdmin(ReferenceAdmin):
+    list_display = ('code', 'description', 'citation')
+    search_fields = ('code', 'description')
+
+
+@admin.register(SiteType)
+class SiteTypeAdmin(ReferenceAdmin):
+    list_display = ('code', 'name', 'kind')
+    list_filter = ('kind',)
+    search_fields = ('code', 'name')
+
+
+@admin.register(Qualifier)
+class QualifierAdmin(ReferenceAdmin):
+    list_display = ('code', 'meaning')
+    search_fields = ('code', 'meaning')
+
+
+@admin.register(Parameter)
+class ParameterAdmin(ReferenceAdmin):
+    list_display = ('code', 'name', 'canonical_unit', 'plausible_min', 'plausible_max')
+    list_select_related = ('canonical_unit',)
+    search_fields = ('code', 'name')
+
+
+@admin.register(DataSource)
+class DataSourceAdmin(ReferenceAdmin):
+    list_display = ('name', 'home_url', 'terms_url')
+    search_fields = ('name', 'attribution')

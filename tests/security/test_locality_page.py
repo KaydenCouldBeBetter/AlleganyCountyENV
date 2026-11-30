@@ -25,7 +25,7 @@ class LocalityPageTests(StaffPageCase):
 
     def test_nothing_can_be_added_changed_or_deleted(self):
         r = self.get('kayden')
-        self.assertNotContains(r, 'addlink')
+        self.assertNotContains(r, '/staff/core/locality/add/')
         self.assertContains(r, 'manage.py add_locality')           # says how a county is added instead
         self.assertEqual(self.get('kayden', f'{URL}add/').status_code, 403)
         self.assertEqual(self.get('kayden', f'{URL}{self.county}/delete/').status_code, 403)
