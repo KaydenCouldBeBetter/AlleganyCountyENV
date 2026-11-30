@@ -361,6 +361,11 @@ class StandardForm(forms.ModelForm):
         data = super().clean()
         if self.errors or not data.get('effective_from'):
             return data
+        if data.get('effective_to') and data['effective_to'] < data['effective_from']:
+            # Said here because the overlap check below builds a date range, which the database refuses when it ends
+            # before it starts. A field with an error is left out of the constraint checks, so none of them runs.
+            self.add_error('effective_to', 'The end date cannot be before the start date.')
+            return data
         others = Standard.objects.select_related('parameter', 'water_class').filter(
             parameter=data['parameter'], water_class=data.get('water_class'), comparator=data['comparator'],
             averaging_period=data['averaging_period'], effective_from__lte=data['effective_to'] or date.max)

@@ -102,9 +102,10 @@ class StandardPageTests(StaffPageCase):
 
     # --- other form errors --------------------------------------------------------------------------------
     def test_an_end_before_the_start_is_a_form_error(self):
-        r = self.post('kayden', f'{URL}add/', self.form(effective_from='2030-06-01', effective_to='2030-01-01'))
+        # Another class, so nothing overlaps: the dates alone are wrong. (The database cannot even build such a range.)
+        r = self.post('kayden', f'{URL}add/', self.form(water_class=self.class_a, effective_from='2030-06-01', effective_to='2030-01-01'))
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, 'errornote')
+        self.assertContains(r, 'The end date cannot be before the start date.')
         self.assertEqual(self.count(), 1)
 
     def test_a_missing_citation_is_a_form_error(self):
