@@ -15,7 +15,7 @@ data-keep-q: spotlight.js keeps the live filter's ?q= in the link. Still to come
       <thead>
         <tr>
           {% for column in columns %}
-          <th scope="col"{% if column.number %} class="ae-num"{% endif %}{% if column.aria_sort %} aria-sort="{{ column.aria_sort }}"{% endif %}><a class="ae-sort" href="{{ column.sort_url }}" data-keep-q>{{ column.label }}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true">{% if column.aria_sort == 'ascending' %}<path d="M12 5v14M6 13l6 6 6-6"></path>{% elif column.aria_sort == 'descending' %}<path d="M12 19V5M6 11l6-6 6 6"></path>{% else %}<path d="m7 15 5 5 5-5M7 9l5-5 5 5"></path>{% endif %}</svg></a></th>
+          <th scope="col"{% if column.number %} class="ae-num"{% endif %}{% if column.aria_sort %} aria-sort="{{ column.aria_sort }}"{% endif %}><a class="ae-sort" href="{{ column.sort_url }}" data-keep-q>{{ column.label }}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true">{% if column.aria_sort == 'ascending' %}<path d="M12 19V5M6 11l6-6 6 6"></path>{% elif column.aria_sort == 'descending' %}<path d="M12 5v14M6 13l6 6 6-6"></path>{% else %}<path d="m7 15 5 5 5-5M7 9l5-5 5 5"></path>{% endif %}</svg></a></th>
           {% endfor %}
         </tr>
       </thead>

@@ -13,7 +13,7 @@ from web.views import _parse_sort, _sort_value
 from .base import DB, PageTestCase
 from .test_home import table_rows
 
-ICONS = {'ascending': 'M12 5v14M6 13l6 6 6-6', 'descending': 'M12 19V5M6 11l6-6 6 6', '': 'm7 15 5 5 5-5M7 9l5-5 5 5'}
+ICONS = {'ascending': 'M12 19V5M6 11l6-6 6 6', 'descending': 'M12 5v14M6 13l6 6 6-6', '': 'm7 15 5 5 5-5M7 9l5-5 5 5'}
 
 
 def headers(html):
