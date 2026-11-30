@@ -75,7 +75,8 @@ class SourceStateTests(TestCase):
         """Rule a: recent success, latest run succeeded: no flag, correct date and '5 days ago'."""
         _make_run(self.source, started_days=5, finished_days=5, status='succeeded',
                   rows_added=120, rows_updated=3)
-        _make_run(self.source, started_days=1, status='succeeded', rows_added=10, rows_updated=1)
+        # finished_days too: by default a run finishes an hour after it starts, which is today in the day's last hour.
+        _make_run(self.source, started_days=1, finished_days=1, status='succeeded', rows_added=10, rows_updated=1)
 
         state = _source_state(self.source, stale_days=7)
         self.assertFalse(state['is_stale'])
