@@ -1,9 +1,10 @@
 {% comment %}
 G-01 site header (design-system SiteHeader). Nav order is fixed on every page: Map, Towns, (Analyze), Methods (WCAG 3.2.3).
 The current item comes from the matched URL name, so views pass nothing.
-Signed out: Sign in (back to this page afterwards; not on the sign-in page itself). Signed in: the account menu, a
-<details> disclosure (works without JS) with Sign out as a POST form. Not drawn until they exist: Analyze (Analyst+),
-Register (step 6), My account (step 10) and the notification bell.
+Signed out: Sign in (back to this page afterwards; not on the sign-in page itself) and Register (no ?next=, as
+registering doesn't sign anyone in; not on the register page itself). Signed in: the account menu, a <details>
+disclosure (works without JS) with My account and Sign out as a POST form. Not drawn until they exist: Analyze
+(Analyst+) and the notification bell.
 staff_role and account_name are display only (core and accounts context processors); the database decides access.
 {% endcomment %}
 {% with current=request.resolver_match.url_name %}
@@ -30,8 +31,13 @@ staff_role and account_name are display only (core and accounts context processo
           </div>
         </div>
       </details>
-      {% elif current != 'login' %}
+      {% else %}
+      {% if current != 'login' %}
       <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}" class="ae-hide-sm">Sign in</a>
+      {% endif %}
+      {% if current != 'register' %}
+      <a href="{% url 'accounts:register' %}" class="ae-btn ae-btn--onbrand ae-btn--sm ae-hide-sm">Register</a>
+      {% endif %}
       {% endif %}
       <button type="button" class="ae-menu-btn" aria-expanded="false" aria-controls="mobile-nav"><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>Menu</button>
     </div>
@@ -46,8 +52,13 @@ staff_role and account_name are display only (core and accounts context processo
   <a href="{% url 'accounts:profile' %}">My account</a>
   <p class="site-mobile-account">Signed in as {{ account_name }}{% if staff_role %} ({{ staff_role }}){% endif %}</p>
   <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="site-mobile-signout">Sign out</button></form>
-  {% elif current != 'login' %}
+  {% else %}
+  {% if current != 'login' %}
   <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}">Sign in</a>
+  {% endif %}
+  {% if current != 'register' %}
+  <a href="{% url 'accounts:register' %}">Register</a>
+  {% endif %}
   {% endif %}
 </nav>
 {% endwith %}

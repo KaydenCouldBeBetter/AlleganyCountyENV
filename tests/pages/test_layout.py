@@ -15,6 +15,8 @@ from .base import DB, PageTestCase
 ALFRED = '/towns/9900101000/'
 # Every page in this batch and the nav item it marks as current.
 PAGES = {'/': 'Map', '/towns/': 'Towns', ALFRED: 'Towns', '/methods/': 'Methods'}
+# The header bar's Register button, exactly as rendered.
+REGISTER_BUTTON = '<a href="/accounts/register/" class="ae-btn ae-btn--onbrand ae-btn--sm ae-hide-sm">Register</a>'
 
 
 def nav_links(html, nav_class):
@@ -36,8 +38,9 @@ class HeaderTests(PageTestCase):
 
     def test_nav_order_is_fixed_and_marks_the_current_page(self):
         # WCAG 3.2.3: same order on every page, in the bar and in the phone menu. The phone menu ends with the
-        # account item, which for Public is Sign in (the bar shows it among the tools instead).
-        expected = {'ae-nav': ['Map', 'Towns', 'Methods'], 'ae-mobile-nav': ['Map', 'Towns', 'Methods', 'Sign in']}
+        # account items, which for Public are Sign in and Register (the bar shows them among the tools instead).
+        expected = {'ae-nav': ['Map', 'Towns', 'Methods'],
+                    'ae-mobile-nav': ['Map', 'Towns', 'Methods', 'Sign in', 'Register']}
         for path, current in PAGES.items():
             html = self.get(path).content.decode()
             for nav_class in ('ae-nav', 'ae-mobile-nav'):
@@ -64,6 +67,27 @@ class HeaderTests(PageTestCase):
                 html = self.get('/', who).content.decode()
                 self.assertEqual('class="ae-staff-link' in html, shown)         # header bar
                 self.assertEqual('<a href="/staff/">Staff</a>' in html, shown)  # phone menu
+
+    def test_register_link_only_for_signed_out_visitors(self):
+        html = self.get('/').content.decode()
+        self.assertIn(REGISTER_BUTTON, html)
+        mobile = nav_links(html, 'ae-mobile-nav')
+        self.assertIn(('Register', False), mobile)
+        for who in ('jordan', 'sam'):
+            with self.subTest(who=who):
+                html = self.get('/', who).content.decode()
+                self.assertNotIn('/accounts/register/', html.split('<main', 1)[0])
+
+    def test_the_sign_in_and_register_pages_hide_only_their_own_link(self):
+        register_html = self.get('/accounts/register/').content.decode()
+        before_main = register_html.split('<main', 1)[0]
+        self.assertIn('href="/accounts/login/?next=', before_main)
+        # The whole href, in the bar and the phone menu: Sign in's ?next= also contains /accounts/register/ here.
+        self.assertNotIn('href="/accounts/register/"', before_main)
+        login_html = self.get('/accounts/login/').content.decode()
+        before_main = login_html.split('<main', 1)[0]
+        self.assertIn(REGISTER_BUTTON, before_main)
+        self.assertNotIn('href="/accounts/login/?next=', before_main)
 
 
 class FooterTests(PageTestCase):

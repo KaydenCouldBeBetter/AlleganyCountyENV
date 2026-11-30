@@ -121,6 +121,9 @@ body { margin: 0; }
 .site-map--town { height: 360px; }
 .site-map-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); margin: 0; }
 .site-cell-name { font-size: 16px; line-height: 22px; font-weight: 600; }
+/* A Provisional badge that wraps under the verdict badge (status_table.html): 3px plus the line's own 1px makes the
+   same 4px gap as .site-flow-class. */
+.ae-table--rich .ae-badge + .ae-badge--provisional { margin-top: 3px; }
 .site-date-cell { white-space: nowrap; }
 .site-date-cell .ae-badge { margin-left: var(--space-2); }
 
