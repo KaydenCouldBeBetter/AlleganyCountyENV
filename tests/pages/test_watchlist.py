@@ -98,6 +98,14 @@ class FollowTests(WatchCase):
                 self.assertIn('Choose a town or a monitoring site from the list.', response.content.decode())
         self.assertEqual(self.watches(), [])
 
+    def test_a_nul_in_the_form_is_not_a_server_error(self):
+        for target in ('town-\x00', f'town-{ALFRED}\x00', 'site-1\x00', '\x00'):
+            with self.subTest(target=repr(target)):
+                self.assertIn('Choose a town or a monitoring site from the list.', self.follow(target).content.decode())
+        self.assertEqual(self.watches(), [])
+        response = self.post(FOLLOW, {'target': f'town-{ALFRED}', 'next': '/towns/\x00'}, follow=False)
+        self.assertEqual((response.status_code, response['Location']), (302, LIST))
+
     def test_it_returns_to_the_page_it_came_from_but_never_off_the_site(self):
         response = self.follow(f'town-{ALFRED}', next=f'/towns/{ALFRED}/')
         self.assertEqual(response.redirect_chain, [(f'/towns/{ALFRED}/', 302)])

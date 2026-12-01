@@ -33,6 +33,8 @@ def _sites():
 
 def _target(value):
     """{'locality': town} or {'site': site} for "town-<fips>" or "site-<id>", or None."""
+    if '\x00' in value:   # the database refuses a NUL (%00) outright
+        return None
     kind, _, key = value.partition('-')
     if kind == 'town':
         town = _towns().filter(fips=key).first()
@@ -51,7 +53,7 @@ def _said(target):
 def _back(request):
     """The page the button was on, if it is one of ours; else the watchlist."""
     url = request.POST.get('next', '')
-    if url and url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()},
+    if url and '\x00' not in url and url_has_allowed_host_and_scheme(url, allowed_hosts={request.get_host()},
                                                require_https=request.is_secure()):
         return url
     return reverse('web:watchlist')
