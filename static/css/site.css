@@ -91,9 +91,10 @@ body { margin: 0; }
 .site-type-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .site-type-line svg { width: 14px; height: 14px; }
 .site-detail-grid { display: flex; flex-wrap: wrap; gap: var(--space-5); align-items: flex-start; }
-.site-detail-main { flex: 999 1 560px; min-width: 0; display: grid; gap: var(--space-4); }
+/* minmax(0, 1fr): a wide table scrolls inside its own box; an automatic column would grow to fit it and widen the page. */
+.site-detail-main { flex: 999 1 560px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .site-detail-aside { flex: 1 1 280px; min-width: 0; display: grid; gap: var(--space-4); }
-.site-detail-panel { display: grid; gap: var(--space-3); padding: var(--space-5); }
+.site-detail-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); padding: var(--space-5); }
 .site-near-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 /* Measure and period (P-04 mockup): fields side by side, wrapping on phones; the button lines up with the selects. */
 .site-controls { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; }
