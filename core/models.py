@@ -9,7 +9,7 @@ from django.contrib.gis.db import models
 from django.contrib.postgres.constraints import ExclusionConstraint
 from django.contrib.postgres.fields import DateRangeField, RangeOperators
 from django.db.models import F, Func, Q, Value
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Now
 
 
 # --- Places -----------------------------------------------------------------
@@ -289,6 +289,54 @@ class ImportRun(models.Model):
 
     def __str__(self):
         return f'Import #{self.pk}'
+
+
+class ImportRequest(models.Model):
+    """Someone asked for an import in the staff site (S-09); the worker (run_import_requests) runs it. The web role may
+    only insert the importer, county and who asked; only the worker can change a request; nobody deletes one (0034)."""
+    IMPORTERS = [
+        ('usgs', 'USGS daily values'), ('wqp', 'Water Quality Portal results'), ('dec_wells', 'DEC oil and gas wells'),
+        ('dec_remediation', 'DEC cleanup sites'), ('dec_spills', 'DEC spill incidents'),
+    ]
+    WAITING, RUNNING, SUCCEEDED, FAILED = 'waiting', 'running', 'succeeded', 'failed'
+    STATUSES = [(WAITING, 'Waiting'), (RUNNING, 'Running'), (SUCCEEDED, 'Succeeded'), (FAILED, 'Failed')]
+
+    importer = models.CharField(max_length=20, choices=IMPORTERS)
+    locality = models.ForeignKey(Locality, on_delete=models.PROTECT, related_name='import_requests',
+                                 help_text='The county to import.')
+    requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='import_requests')
+    requested_at = models.DateTimeField(db_default=Now())
+    status = models.CharField(max_length=10, choices=STATUSES, default=WAITING, db_default=WAITING)
+    started_at = models.DateTimeField(null=True, blank=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    # Linked in the same transaction that creates the run, so a crash can't leave them apart.
+    import_run = models.OneToOneField(ImportRun, null=True, blank=True, on_delete=models.PROTECT, related_name='request')
+    error_message = models.TextField(blank=True, default='', db_default='')
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(importer__in=['usgs', 'wqp', 'dec_wells', 'dec_remediation', 'dec_spills']),
+                name='import_request_importer_valid'),
+            models.CheckConstraint(
+                condition=(Q(status='waiting', started_at__isnull=True, finished_at__isnull=True,
+                             import_run__isnull=True, error_message='')
+                           | Q(status='running', started_at__isnull=False, finished_at__isnull=True, error_message='')
+                           | Q(status='succeeded', started_at__isnull=False, finished_at__isnull=False,
+                               import_run__isnull=False, error_message='')
+                           | Q(status='failed', started_at__isnull=False, finished_at__isnull=False)),
+                name='import_request_status_consistent'),
+            models.CheckConstraint(
+                condition=Q(finished_at__isnull=True) | Q(finished_at__gte=F('started_at')),
+                name='import_request_times_ordered'),
+            # The second of two identical requests is refused while the first is waiting or running.
+            models.UniqueConstraint(fields=['importer', 'locality'], condition=Q(status__in=['waiting', 'running']),
+                                    name='import_request_one_at_a_time'),
+        ]
+        indexes = [models.Index(fields=['-requested_at'], name='import_request_asked_idx')]
+
+    def __str__(self):
+        return f'Import request #{self.pk}'
 
 
 class Observation(models.Model):
