@@ -416,3 +416,7 @@ class StandardAdmin(ReferenceAdmin):
     def limit_text(self, obj):
         word = {'max': 'Max', 'min': 'Min'}[obj.comparator]
         return f'{word} {obj.limit_value.normalize():f} {obj.parameter.canonical_unit.symbol}'
+
+
+# One module per area (docs/session-11-plan.md); each registers its own models.
+from . import admin_users  # noqa: E402, F401
