@@ -6,7 +6,7 @@ from django.db import connection
 from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 
-from core.models import DataSource, Observation, Site
+from core.models import DataSource, Observation, Site, Watch
 
 from .display import MAP_LAYERS, site_display_name
 
@@ -26,6 +26,12 @@ def sources_shown():
         ~Q(name=DataSource.MANUAL)
         | Exists(Site.objects.filter(data_source=OuterRef('pk')))
         | Exists(Observation.objects.filter(data_source=OuterRef('pk')))).order_by('name')
+
+
+def follow_button(target_value, **target):
+    """What includes/follow.html needs (A-08): the target, and the user's watch of it if there is one. Row-level
+    security leaves only your own watches."""
+    return {'target': target_value, 'watch': Watch.objects.filter(**target).values_list('pk', flat=True).first()}
 
 
 TOWN_OUTLINES_SQL = """

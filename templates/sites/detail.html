@@ -24,6 +24,7 @@ The chart, the table and the measure and period controls are added in later step
       {% if site.water_class %}<span>Water class {{ site.water_class.code }} · {{ site.water_class_citation }}</span>{% else %}<span>No water class</span>{% endif %}
       <span>Source: {{ site.data_source.name }}{% if header.retrieved %} · retrieved {{ header.retrieved|date:"Y-m-d" }}{% endif %}</span>
     </p>
+    {% if follow %}{% include "includes/follow.html" with noun="this site" %}{% endif %}
   </div>
   <div class="ae-disclaimer">
     <svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
