@@ -44,4 +44,4 @@ In `core/admin_sites.py`: a site list, and forms to add and change a site, for S
 Follow `docs/session-10-analyst-plan.md`, sections 1 and 2 and steps 1–3. Kayden's answers are at the top of that file. Their tables and access rules exist (0009), so neither needs a migration. If that turns out to be wrong, stop.
 
 ## Later
-S-01/S-11 wait for S-02 and S-18 to be merged. A-08 and the climate import come after that. Read `docs/session-11-plan.md` on an up-to-date `main` before starting each one.
+S-01/S-11 wait for S-02 to be merged. S-18 backups are on hold (Dec 1), so S-11 has no backup panel: don't show one with no backups behind it. A-08 and the climate import come after that. Read `docs/session-11-plan.md` on an up-to-date `main` before starting each one.
