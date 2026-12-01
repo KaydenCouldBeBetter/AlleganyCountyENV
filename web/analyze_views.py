@@ -995,6 +995,9 @@ def export(request, tool):
     params = (request.POST if request.method == 'POST' else request.GET).copy()
     for key in ('csrfmiddlewaretoken', 'page'):
         params.pop(key, None)
+    # The filters are logged as JSON, which can't hold a NUL (%00): no form of ours sends one.
+    if any('\x00' in text for key in params for text in (key, *params.getlist(key))):
+        return redirect(f'web:analyze_{tool}')
     spec = EXPORTS[tool](request, params)
     if spec is None:
         back = reverse(f'web:analyze_{tool}')

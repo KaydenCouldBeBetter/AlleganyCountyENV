@@ -27,6 +27,8 @@ FILTER_KEYS = ('town', 'measure', 'basis', 'from', 'to')
 def _name(request):
     """(name, error) from the form."""
     name = ' '.join(request.POST.get('name', '').split())
+    if '\x00' in name:   # the database can't store it, and Django only checks this in a forms.CharField
+        return name.replace('\x00', ''), 'The name contains a character that can’t be saved.'
     if not name:
         return name, 'Give the comparison a name.'
     if len(name) > NAME_LENGTH:

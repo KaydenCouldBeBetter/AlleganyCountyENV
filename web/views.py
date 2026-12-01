@@ -5,7 +5,7 @@ from collections import Counter
 
 from django.conf import settings
 from django.db import connection
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -17,7 +17,7 @@ from core.models import Locality, Site
 from .analyze import site_trend_measures
 from .display import MAP_LAYERS, format_number, join_words, site_display_name, status_display
 from .export import cell as csv_cell
-from .queries import map_sites, sources_shown, town_nearest, town_outlines, town_pressures, town_status
+from .queries import follow_button, map_sites, sources_shown, town_nearest, town_outlines, town_pressures, town_status
 from .sources import source_rows
 from .search import search, towns_matching
 from .sites import LABELS as SITE_LABELS
@@ -243,6 +243,8 @@ def town_detail(request, fips):
 
     Latest readings are the town's own sites', or, for a town without one, the nearest site's (no-site state).
     """
+    if not (fips.isascii() and fips.isdigit()):   # a FIPS is digits; the database refuses a NUL (%00) outright
+        raise Http404
     town = get_object_or_404(Locality.objects.select_related('parent'), level='town', fips=fips)
     county = town.parent
     nearest = town_nearest(town)
@@ -269,7 +271,13 @@ def town_detail(request, fips):
         'towns_geojson': town_outlines(county),
         'sites_geojson': sites,
         'layers_json': _layers(props, None),
+        'follow': _follow(request, f'town-{town.fips}', locality=town),
     })
+
+
+def _follow(request, target_value, **target):
+    """The Follow button (A-08) for Analysts and above, or None."""
+    return follow_button(target_value, **target) if may_analyze(request.user) else None
 
 
 def may_analyze(user):
@@ -324,6 +332,7 @@ def site_detail(request, pk):
         'any_live': any(r['live'] for r in latest),
         'any_newer': any(r['newer_hidden'] for r in latest),
         'analyze_links': analyze_links,                                    # "Analyze this site" (Analysts and above)
+        'follow': _follow(request, f'site-{site.pk}', site=site),
     })
 
 
