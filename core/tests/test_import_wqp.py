@@ -291,6 +291,19 @@ class RerunTests(WqpLoaderTestCase):
         self.assertEqual((result.skipped, result.updated), (1, 0))
         self.assertIn('kept 74.1, WQP now 80', ' '.join(result.notes))
 
+    def test_a_corrected_value_is_kept_and_reported(self):
+        """0032, as for USGS: the status and reviewer don't change, so nothing else protects a correction."""
+        self.load([dec()])
+        o = self.obs('21NYDECA_WQX-1:chloride')
+        self.as_steward("UPDATE core_observation SET value = 7.41, correction_reason = 'Lab report shows 7.41 mg/L' "
+                        "WHERE id = %s", [o.pk])
+        for value in ('74100', '80000'):
+            _, result = self.load([dec(value=value)])
+            kept = self.obs('21NYDECA_WQX-1:chloride')
+            self.assertEqual((kept.value, kept.status, self.flags(kept)), (Decimal('7.41'), o.status, self.flags(o)))
+            self.assertEqual((result.skipped, result.updated), (1, 0))
+            self.assertIn('kept 7.41, WQP now', ' '.join(result.notes))
+
     def test_a_class_set_by_a_steward_is_never_overwritten(self):
         """D73, US-16."""
         self.load([dec()])

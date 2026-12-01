@@ -45,6 +45,16 @@ html:not([data-theme]) {
 /* An inline row's own name only repeats its first column. */
 .ae-admin .inline-group .tabular td.original p { display: none; }
 .ae-admin .inline-group .tabular tr.has_original td { padding-top: var(--space-2); }
+/* Page numbers: Django sets the background and bundle.css the text colour, and together they were blue on blue. Django
+   marks the current page with aria-current, not the mockups' .this-page. */
+.ae-admin .paginator a:not(.showall) { background: var(--surface); color: var(--accent); }
+.ae-admin .paginator a:not([aria-current="page"], .showall):hover,
+.ae-admin .paginator a:not([aria-current="page"], .showall):focus { background: var(--accent-tint); color: var(--accent-hover); }
+.ae-admin .paginator a[aria-current="page"]:not(.showall) { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
+/* Help text stays inside its row (on a phone its padding pushed it past the edge). */
+.ae-admin .form-row .help { box-sizing: border-box; max-width: 100%; }
+/* Filter headings open and close their list: at least 24 px tall (WCAG 2.5.8). */
+.ae-admin #changelist-filter details > summary { min-height: 24px; padding-block: 4px; box-sizing: border-box; }
 /* The page's subtitle can be a long email address. */
 .ae-admin #content .titles { min-width: 0; }
 .ae-admin #content .titles h2 { overflow-wrap: anywhere; }

@@ -65,12 +65,10 @@ Port 8000 runs from a third worktree, `AlleganyCountyENV-preview`, which only ev
 3. **Stewards can't read the audit log,** which S-06 shows them. They need a function limited to readings in their towns.
 4. **Importers cover a whole county,** but Stewards may be assigned single towns. The import role is meant to be out of reach of web users.
 
-## Open questions (asked Nov 30, not answered: don't assume)
-| # | Before | Question | Recommended |
-|---|---|---|---|
-| 9 | S-09 | Does a separate worker run imports, with the web app only saving a request? | Yes, so web requests never use the import login |
+## Answers from Kayden
+**Answered Nov 30:** 10 is in `docs/session-11-staff-users.md` (U1–U3); Admins may reset each other's 2FA there, as A-4 says. 6: a correction needs a reason, which the database requires and saves; re-imports can't overwrite it; its status doesn't change, so a corrected validated reading stays public. 7 (Dec 1): a Steward sees a reading's full history, with staff names but no emails, for sites in their assigned towns only. 8 (Dec 1): Admins and Stewards assigned the whole county may run imports. 9 (Dec 1): a separate worker runs them, and the web app only saves a request, so web requests never use the import login.
 
-**Answered Nov 30:** 10 is in `docs/session-11-staff-users.md` (U1–U3); Admins may reset each other's 2FA there, as A-4 says. 6: a correction needs a reason, which the database requires and saves; re-imports can't overwrite it; its status doesn't change, so a corrected validated reading stays public. 7 (Dec 1): a Steward sees a reading's full history, with staff names but no emails, for sites in their assigned towns only. 8 (Dec 1): Admins and Stewards assigned the whole county may run imports.
+**Order (Kayden, Dec 1):** S-02 to S-06, then S-09 (Opus). Until S-02 is merged, Sonnet fixes the phone layout of the monitoring site page and starts the Phase 6 checks; then it builds S-01/S-11. After that no more features: testing, deployment, demo. A-09, then climate data, only if there is time; A-10 and RSS will probably be skipped.
 
 **Backups are on hold (Kayden, Dec 1):** S-18, the backup and restore scripts and the off-machine copy may be left out of the graded version, and come back only if there is time. US-23 and NFR R1 are in the approved requirements (US-23 is a Must), so if they are left out, the README and the cover page must say so.
 

@@ -308,6 +308,12 @@ class Observation(models.Model):
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
                                     related_name='reviewed_observations')
     reviewed_at = models.DateTimeField(null=True, blank=True)
+    # The latest correction of the value by a person (0032). observation_stamp_correction sets who and when, and an
+    # import never changes a corrected reading. Earlier values and reasons are in the audit log.
+    correction_reason = models.TextField(blank=True, default='', db_default='')
+    corrected_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT,
+                                     related_name='corrected_observations')
+    corrected_at = models.DateTimeField(null=True, blank=True)
     qualifiers = models.ManyToManyField('Qualifier', through='ObservationQualifier', related_name='observations')
 
     class Meta:
@@ -321,6 +327,11 @@ class Observation(models.Model):
             ),
             models.CheckConstraint(
                 condition=Q(import_run__isnull=False) | Q(entered_by__isnull=False), name='observation_has_provenance',
+            ),
+            models.CheckConstraint(
+                condition=(Q(correction_reason='', corrected_by__isnull=True, corrected_at__isnull=True)
+                           | (~Q(correction_reason='') & Q(corrected_by__isnull=False, corrected_at__isnull=False))),
+                name='observation_correction_complete',
             ),
         ]
         indexes = [

@@ -19,7 +19,7 @@ class AuditPageTests(StaffPageCase):
 
     def audit_ids_marker(self):
         """Create two distinguishable audit entries: Sam corrects an observation, Kayden edits a parameter."""
-        self.q('sam', 'UPDATE core_observation SET value = 9 WHERE id = %s', [self.obs['alfred_V']])
+        self.q('sam', "UPDATE core_observation SET value = 9, correction_reason = 'Field sheet shows 9' WHERE id = %s", [self.obs['alfred_V']])
         self.q('kayden', 'UPDATE core_parameter SET plausible_max = 30')
 
     # --- access ------------------------------------------------------------------------------------------
@@ -74,7 +74,7 @@ class AuditPageTests(StaffPageCase):
         cur = connections[DB].cursor()
         cur.execute('RESET ROLE')
         cur.execute("UPDATE core_parameter SET plausible_max = 31")     # superuser: no app user, so user_id is NULL
-        self.q('sam', 'UPDATE core_observation SET value = 9 WHERE id = %s', [self.obs['alfred_V']])
+        self.q('sam', "UPDATE core_observation SET value = 9, correction_reason = 'Field sheet shows 9' WHERE id = %s", [self.obs['alfred_V']])
         who = self.col(self.get('kayden', user='system'), 'who')
         self.assertTrue(who)
         self.assertTrue(all(w.startswith('system (') for w in who), who)
@@ -121,7 +121,7 @@ class AuditPageTests(StaffPageCase):
 
     # --- content -----------------------------------------------------------------------------------------
     def test_update_shows_old_and_new_value(self):
-        self.q('sam', 'UPDATE core_observation SET value = 9 WHERE id = %s', [self.obs['alfred_V']])
+        self.q('sam', "UPDATE core_observation SET value = 9, correction_reason = 'Field sheet shows 9' WHERE id = %s", [self.obs['alfred_V']])
         r = self.get('kayden', table='core_observation', action='UPDATE')
         self.assertInRows('value: 5.0', r)
         self.assertInRows('value: 9.0', r)
