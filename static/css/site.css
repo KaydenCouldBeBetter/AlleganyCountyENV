@@ -280,3 +280,8 @@ main:focus { outline: none; }
 td.site-saved-actions { display: table-cell; white-space: nowrap; }
 td.site-saved-actions .ae-btn { margin-right: var(--space-1); }
 .site-saved .site-nowrap { white-space: nowrap; }
+
+/* A-08: the Follow button under a town's or site's title, and the watchlist table. */
+.site-follow { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.site-watch-wrap { position: relative; }  /* keeps hidden button text inside the scroll box */
+.site-watch form { margin: var(--space-1) 0 0; }

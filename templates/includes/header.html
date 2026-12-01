@@ -28,7 +28,8 @@ staff_role and account_name are display only (core and accounts context processo
         <div class="ae-dropdown site-account-panel">
           <div class="ae-dropdown-head"><strong>{{ account_name }}</strong><span class="ae-caption">{{ user.email }}</span></div>
           <a class="ae-dropdown-item" href="{% url 'accounts:profile' %}">My account</a>
-          {% if staff_role %}<a class="ae-dropdown-item" href="{% url 'web:saved' %}">Saved comparisons</a>{% endif %}
+          {% if staff_role %}<a class="ae-dropdown-item" href="{% url 'web:saved' %}">Saved comparisons</a>
+          <a class="ae-dropdown-item" href="{% url 'web:watchlist' %}">Watchlist</a>{% endif %}
           <div class="ae-dropdown-foot">
             <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="ae-btn ae-btn--secondary ae-btn--sm">Sign out</button></form>
           </div>
@@ -54,7 +55,8 @@ staff_role and account_name are display only (core and accounts context processo
   {% if staff_role == 'Steward' or staff_role == 'Admin' %}<a href="{% url 'admin:index' %}">Staff</a>{% endif %}
   {% if user.is_authenticated %}
   <a href="{% url 'accounts:profile' %}">My account</a>
-  {% if staff_role %}<a href="{% url 'web:saved' %}">Saved comparisons</a>{% endif %}
+  {% if staff_role %}<a href="{% url 'web:saved' %}">Saved comparisons</a>
+  <a href="{% url 'web:watchlist' %}">Watchlist</a>{% endif %}
   <p class="site-mobile-account">Signed in as {{ account_name }}{% if staff_role %} ({{ staff_role }}){% endif %}</p>
   <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="site-mobile-signout">Sign out</button></form>
   {% else %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}A-08 Watchlist (screens/analyst/A08-*.html). Data: web.watch_views.watchlist (only your own, by row-level
+security). The sentence "Alerts aren’t switched on yet" goes when A-09 creates alerts (D133).{% endcomment %}
+{% block title %}Watchlist — Allegany Env Data{% endblock %}
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol><li><a href="{% url 'web:home' %}">Home</a></li><li><a href="{% url 'accounts:profile' %}">My account</a></li><li><span aria-current="page">Watchlist</span></li></ol>
+  </nav>
+  <div class="site-intro">
+    <h1>Watchlist</h1>
+    <p class="ae-muted">Towns and sites you follow.{% if rows %} {{ rows|length }} followed.{% endif %}</p>
+  </div>
+
+  <form class="ae-filterbar site-tool-form" method="post" action="{% url 'web:follow' %}">
+    {% csrf_token %}
+    {% include "includes/spotlight_pick.html" %}
+    <div class="site-tool-actions"><button type="submit" class="ae-btn ae-btn--primary">Follow</button></div>
+  </form>
+
+  <p class="ae-small ae-muted">Alerts aren’t switched on yet, so nothing appears under “Last alert”.</p>
+
+  {% if rows %}
+  <div class="ae-table-wrap site-watch-wrap" role="region" aria-labelledby="watch-caption" tabindex="0">
+    <table class="ae-table site-watch">
+      <caption class="ae-visually-hidden" id="watch-caption">Followed towns and sites, newest first</caption>
+      <thead><tr><th scope="col">Following</th><th scope="col">Latest status</th><th scope="col">Last alert</th><th scope="col">Actions</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><strong><a href="{{ row.url }}">{{ row.name }}</a></strong><br><span class="ae-caption">{% if row.is_town %}Town · {% if row.sites %}{{ row.sites }} monitoring site{{ row.sites|pluralize }}{% else %}no monitoring site{% endif %}{% else %}{{ row.caption }}{% endif %}</span></td>
+          <td>{{ row.status }}</td>
+          <td>
+            {% if row.is_town and not row.sites %}
+              No monitoring site, so no alerts.
+              {% if row.nearest %}
+              <br><span class="ae-caption">Nearest: <a href="{% url 'web:site_detail' row.nearest.site_id %}">{{ row.nearest.site_name }}</a>, Town of {{ row.nearest.town_name }}</span>
+              {% if row.nearest_followed %}<br><span class="ae-caption">You follow it.</span>{% else %}
+              <form method="post" action="{% url 'web:follow' %}">{% csrf_token %}<input type="hidden" name="target" value="site-{{ row.nearest.site_id }}"><button type="submit" class="ae-btn ae-btn--secondary ae-btn--sm">Follow it<span class="ae-visually-hidden">: {{ row.nearest.site_name }}</span></button></form>
+              {% endif %}
+              {% endif %}
+            {% else %}{{ row.alert|default:"No alerts yet" }}{% endif %}
+          </td>
+          <td><form method="post" action="{% url 'web:unfollow' row.pk %}">{% csrf_token %}<button type="submit" class="ae-btn ae-btn--secondary ae-btn--sm">Unfollow<span class="ae-visually-hidden"> {{ row.name }}</span></button></form></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="ae-empty">
+    <h2>You’re not following anything yet</h2>
+    <p>Follow a town or a monitoring site to see its latest status here. Search above, or use “Follow” on any town or monitoring site page.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/spotlight-pick.js' %}"></script>{% endblock %}

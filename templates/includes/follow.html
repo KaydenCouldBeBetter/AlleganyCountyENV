@@ -1,0 +1,14 @@
+{% comment %}Follow / Following for a town or monitoring site (A-08), on P-03, P-04 and P-05, for Analysts and above.
+Context: follow = {target, watch} (web.watch_views.follow_button). Both are POST forms, so they work without JavaScript.{% endcomment %}
+{% if follow.watch %}
+<form class="site-follow" method="post" action="{% url 'web:unfollow' follow.watch %}">
+  {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <span class="ae-badge ae-badge--neutral">Following</span>
+  <button type="submit" class="ae-btn ae-btn--secondary ae-btn--sm">Unfollow</button>
+</form>
+{% else %}
+<form class="site-follow" method="post" action="{% url 'web:follow' %}">
+  {% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="target" value="{{ follow.target }}">
+  <button type="submit" class="ae-btn ae-btn--secondary ae-btn--sm">Follow {{ noun }}</button>
+</form>
+{% endif %}
