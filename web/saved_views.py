@@ -49,13 +49,13 @@ def _filters_only(params):
 
 
 def _create(user, name, filters):
-    exceedances = filters['measure'] == 'exceedances'
     with transaction.atomic():
         saved = SavedComparison.objects.create(
             user=user, name=name, measure=filters['measure'], basis=filters['basis'],
-            # A date left at its default is stored empty, so reopening later still runs up to that day.
-            period_start=filters['start'] if exceedances and filters['start'] != FIRST_DAY else None,
-            period_end=filters['end'] if exceedances and filters['end'] != filters['today'] else None)
+            # A date left at its default is stored empty, so reopening later still runs up to that day. compare_filters
+            # gives the defaults for every measure but exceedances, so only they store dates.
+            period_start=filters['start'] if filters['start'] != FIRST_DAY else None,
+            period_end=filters['end'] if filters['end'] != filters['today'] else None)
         for town in filters['towns']:   # one at a time: the order of the ids is the order picked
             SavedComparisonLocality.objects.create(saved_comparison=saved, locality=town)
 
