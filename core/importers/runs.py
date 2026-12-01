@@ -14,6 +14,7 @@ from django.utils import timezone
 from core.models import ImportRequest, ImportRun
 
 MAX_MESSAGE = 4000  # characters kept in ImportRun.error_message
+INTERRUPTED = 'The import was stopped before it finished. Nothing was changed.'
 
 
 @dataclass
@@ -68,13 +69,23 @@ def execute_run(alias, run, work):
     return result
 
 
+def describe(exc):
+    """An error as stored. PostgreSQL text can't hold a NUL character, so one in a message would lose the record."""
+    if isinstance(exc, KeyboardInterrupt):
+        return INTERRUPTED
+    text = f'{type(exc).__name__}: {exc}' if str(exc) else type(exc).__name__
+    return text.replace('\x00', '')[:MAX_MESSAGE]
+
+
 def mark_failed(alias, run, exc):
+    """Only while the run is still 'running': an interruption or a lost connection can come just after the data and
+    'succeeded' were saved. If a commit is still finishing, the update waits for it, then checks again."""
     run.status = 'failed'
     run.finished_at = timezone.now()
-    run.error_message = (f'{type(exc).__name__}: {exc}' if str(exc) else type(exc).__name__)[:MAX_MESSAGE]
+    run.error_message = describe(exc)
     try:
         with transaction.atomic(using=alias):
-            ImportRun.objects.using(alias).filter(pk=run.pk).update(
+            ImportRun.objects.using(alias).filter(pk=run.pk, status='running').update(
                 status=run.status, finished_at=run.finished_at, error_message=run.error_message)
     except DatabaseError as db_exc:
         exc.add_note(f'Could not mark import run #{run.pk} as failed: {db_exc}')
