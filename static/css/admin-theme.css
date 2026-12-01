@@ -52,3 +52,28 @@ html:not([data-theme]) {
   .aligned .form-row { box-sizing: border-box; width: auto; max-width: 100%; }
   .aligned .form-row .flex-container { width: auto; max-width: 100%; }
 }
+
+/* Named form sections: bundle.css gives their heading a light background but not a text color, which left Django's
+   header color (white) on it. */
+.ae-admin fieldset.module > h2, .ae-admin fieldset.module h2.fieldset-heading, .ae-admin .inline-group > h2 { color: var(--ink); }
+
+/* Lists: bundle.css's grid expects the filter beside the table as a child of #changelist; Django puts both inside
+   .changelist-form-container and lays them out itself, so the grid only left an empty column. */
+.ae-admin #changelist { display: block; }
+/* Keep a wide table scrolling inside its box: without this the content column grows to the table and the page
+   scrolls sideways. */
+.ae-admin #content { grid-template-columns: minmax(0, 1fr); }
+/* Names in the list wrap: kept on one line, a long name pushed the other columns out of sight, and on a phone the
+   pinned first column covered the whole table. */
+.ae-admin #result_list tbody th { white-space: normal; }
+@media (max-width: 767px) { .ae-admin #result_list tbody th { min-width: 140px; max-width: 180px; overflow-wrap: anywhere; } }
+
+/* Search bar: the icon keeps its size (it grew to fill the bar on a phone) and the input takes the room. */
+.ae-admin #toolbar form { flex: 1 1 auto; min-width: 0; }
+.ae-admin #changelist-search img { width: 18px; height: 18px; }
+@media (max-width: 767px) {
+  .ae-admin #changelist-search > div { flex-wrap: wrap; align-items: center; row-gap: var(--space-2); }
+  .ae-admin #changelist-search label { flex: 0 0 auto; }
+  .ae-admin #toolbar form #searchbar { flex: 1 1 0; min-width: 0; height: var(--control-h-touch); }
+  .ae-admin #changelist-search .quiet { flex: 1 0 100%; width: auto; margin: 0; }
+}
