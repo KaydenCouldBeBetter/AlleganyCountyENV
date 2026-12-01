@@ -20,5 +20,9 @@
 ## Files
 `web/analyze.py`, `web/analyze_views.py`, `web/urls.py`, `templates/analyze/compare.html`, the hub, `templates/includes/spotlight_pick.html` and `static/js/spotlight-pick.js` (ordered picking), `static/js/analyze-compare-chart.js`, `static/css/site.css`, `tests/pages/test_analyze_compare.py`.
 
-## Checks
-Recorded before the PR.
+## Checked (Dec 1)
+- All 1,104 tests pass on `envdb_sonnet_test`.
+- Broken on purpose, each caught: who may open it, the picked order (view and picker), the 2-town minimum, dates for other measures, the period reaching the counts, the provisional switch, the Census attribution, the chart's basis, and the County row counting only picked towns (two breaks first survived because every test picked all towns; a test was added).
+- Real data, read only, as Public: 0.11 s for five towns; County 2,690 wells and 18 exceedances.
+- Headless Chrome at 1440 and 390 px, with and without JavaScript, on pages rendered by a rolled-back test: no sideways page scroll or script errors; picking keeps the order; the period shows only for exceedances; Chart/Table switches. Fixed from this: date fields cut off at 1440 px, and half steps on a count axis.
+- Not checked: the export dialog and download in a browser (tests post it); the chart with real county data; Firefox, Edge, Safari; a screen reader.
