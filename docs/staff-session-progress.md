@@ -47,8 +47,8 @@ Each step was one commit: tested in full, then broken on purpose.
 - **Headless Chrome** (puppeteer-core in the scratchpad, not a project dependency) on the rendered pages with the test database's rows, at 1440 and 390 px: no sideways scroll on any list or form after `b647b56`. Before it, the Standards and Parameters forms were 18 px too wide on a phone, from a grid item that would not shrink below its dropdown.
 
 ## Open items found
-- **Wide lists at 1440 px scroll inside their frame.** With the left menu (275 px) and the filter column, the table gets about 540 px; on the export log, Rows and Checksum need a sideways scroll. The audit log does the same. A theme change in `admin-theme.css` (collapse the left menu by default, or move the filters above the table).
-- **On a phone the filters sit above the table,** and the search box's button renders oddly. Same theme file.
+- **Improved in session 11 (PRs #15 and #16; lists get about 260 px more, and the widest still scroll): wide lists at 1440 px scroll inside their frame.** With the left menu (275 px) and the filter column, the table gets about 540 px; on the export log, Rows and Checksum need a sideways scroll. The audit log does the same. A theme change in `admin-theme.css` (collapse the left menu by default, or move the filters above the table).
+- **On a phone the filters sit above the table,** and the search box's button rendered oddly (the search bar was fixed in PR #15; the filters are still above the table). Same theme file.
 - **Fixed in session 11 (D105): a concurrent overlap was a 500.** If two Admins save overlapping standards at the same instant, the second reaches the database's exclusion constraint after passing the form. Rare enough to leave; catching SQLSTATE 23P01 in `save_model` would close it.
 - **Not built, as planned:** S-02 to S-06 (the review queue), S-07/S-08, S-09, S-12, S-18, and the staff homes S-01/S-11. The review queue is the next session.
 

@@ -48,6 +48,16 @@ Opus reviews each Sonnet branch before Kayden merges it.
 - Both checkouts passed all 1,047 tests while running at the same time, twice.
 - `feature/analyst-trends` (tip `28bac17`) is not merged, because `main` has its own Trends page. The one thing worth keeping, its caption, is in Sonnet's brief.
 
+## Merged so far
+| PR | What | Notes |
+|---|---|---|
+| #13 | The 2FA QR code was cropped, so no app could scan it | Scanned with Microsoft Authenticator (Kayden) |
+| #14 | G-12 Data sources and the Trends caption | `docs/session-11-data-sources.md` |
+| #15 | S-07/S-08 Sites, and staff theme fixes | `docs/session-11-sites.md` |
+| #16 | S-12 Users and migration 0031 | `docs/session-11-staff-users.md` |
+
+Port 8000 runs from a third worktree, `AlleganyCountyENV-preview`, which only ever has code from `main`: a branch's code may need a column `envdb` doesn't have yet. Update it after the migrations, not before.
+
 ## Found while planning
 1. **A re-import can undo a correction.** The importer may change any provisional reading, and USGS-approved ones nobody has reviewed. Correcting a value doesn't count as a review, so S-05 needs a database rule.
 2. **A correction reason has nowhere to go.** Readings only have `reject_reason`.
@@ -57,10 +67,9 @@ Opus reviews each Sonnet branch before Kayden merges it.
 ## Open questions (asked Nov 30, not answered: don't assume)
 | # | Before | Question | Recommended |
 |---|---|---|---|
-| 7 | S-06 | What may a Steward see in a reading's history? | All of it, with staff names but no emails, for sites in their towns |
 | 8 | S-09 | Who may run imports? | Admins, and Stewards assigned the whole county |
 | 9 | S-09, S-18 | Where does the off-machine backup go, and does a separate worker run imports and backups? | Kayden chooses the place. Yes to the worker: the web app only saves a request |
 
-**Answered Nov 30:** 10 is in `docs/session-11-staff-users.md` (U1–U3); Admins may reset each other's 2FA there, as A-4 says. 6: a correction needs a reason, which the database requires and saves; re-imports can't overwrite it; its status doesn't change, so a corrected validated reading stays public.
+**Answered Nov 30:** 10 is in `docs/session-11-staff-users.md` (U1–U3); Admins may reset each other's 2FA there, as A-4 says. 6: a correction needs a reason, which the database requires and saves; re-imports can't overwrite it; its status doesn't change, so a corrected validated reading stays public. 7 (Dec 1): a Steward sees a reading's full history, with staff names but no emails, for sites in their assigned towns only.
 
 Also unanswered: the due date, and whether Prof. Enke approved Phase 4 and the 3 quiz answers.
