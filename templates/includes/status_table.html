@@ -3,7 +3,7 @@ and the site page's "Latest results" (docs/session-7-site-pages-plan.md, Kayden 
 Rows: web.queries.town_status + web.display.status_display (web.views._status_rows).
 Inputs: rows; caption (visually hidden table caption); site_page (true: the page is the site, so the first column
 names only the measure; otherwise the site's name links to its page).{% endcomment %}
-<div class="ae-table-wrap">
+<div class="ae-table-wrap" role="region" aria-label="{{ caption }}" tabindex="0">
   <table class="ae-table ae-table--rich">
     <caption class="ae-visually-hidden">{{ caption }}</caption>
     <thead>

@@ -9,7 +9,7 @@ data-keep-q: spotlight.js keeps the live filter's ?q= in the link. Still to come
     <span id="town-table-meta" class="ae-caption" role="status" data-total="{{ town_total }}" data-sorted="{{ sorted_by }}">{% if q %}{{ town_shown }} of {{ town_total }} towns match “{{ q }}”{% else %}{{ town_total }} towns{% endif %} · sorted by {{ sorted_by }}</span>
     <a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ csv_url }}" data-keep-q><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Download CSV</a>
   </div>
-  <div class="ae-table-wrap">
+  <div class="ae-table-wrap" role="region" aria-label="Towns in {{ county.name }}" tabindex="0">
     <table class="ae-table ae-table--rich">
       <caption class="ae-visually-hidden">Towns in {{ county.name }} and the sites in each</caption>
       <thead>

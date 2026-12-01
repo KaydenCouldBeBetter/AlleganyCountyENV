@@ -94,7 +94,7 @@ The chart (static/js/analyze-compare-chart.js, Chart.js core) is hidden until dr
 </figure>
 {{ chart|json_script:"compare-chart-data" }}
 
-<div class="ae-table-wrap" id="compare-table">
+<div class="ae-table-wrap" id="compare-table" role="region" aria-label="Towns compared" tabindex="0">
   <table class="ae-table ae-table--rich site-results">
     <caption class="ae-visually-hidden">Towns compared: {{ filters.label }}</caption>
     <thead>
