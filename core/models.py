@@ -354,6 +354,9 @@ class Account(models.Model):
     full_name = models.CharField(max_length=150)
     organization = models.CharField(max_length=200, blank=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
+    # django-otp's tables hold secrets and are not audited; this table is, so a reset still shows who and when (0031).
+    two_step_reset_at = models.DateTimeField(null=True, blank=True,
+                                             help_text='When two-step sign-in was last reset (staff site or reset_2fa).')
 
     class Meta:
         constraints = [models.CheckConstraint(condition=~Q(full_name=''), name='account_full_name_present')]
@@ -394,6 +397,9 @@ class StewardAssignment(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['user', 'locality'], name='steward_assignment_uniq')]
+
+    def __str__(self):
+        return self.locality.name
 
 
 class SavedComparison(models.Model):

@@ -1,0 +1,20 @@
+{% extends "admin/base_site.html" %}
+{% comment %}S-12: confirm removing someone else's two-step sign-in (A-4, U2).{% endcomment %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+<li><a href="{% url 'admin:index' %}">Home</a></li>
+<li><a href="{% url 'admin:auth_user_changelist' %}">Users</a></li>
+<li><a href="{% url 'admin:auth_user_change' person.pk %}">{{ person.email|default:person.username }}</a></li>
+<li aria-current="page">Reset two-step sign-in</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+<p>This removes the authenticator and recovery codes of <strong>{{ person.email|default:person.username }}</strong>. If they are an Admin, they are signed out at their next request and must set up two-step sign-in again.</p>
+<p><strong>First make sure it is really them asking.</strong> Until they set it up again, their password is enough to do so. The audit log records who reset it and when.</p>
+<form method="post">{% csrf_token %}
+<input type="submit" value="Reset two-step sign-in">
+<a role="button" class="button cancel-link" href="{% url 'admin:auth_user_change' person.pk %}">Cancel</a>
+</form>
+{% endblock %}

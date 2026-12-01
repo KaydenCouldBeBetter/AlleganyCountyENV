@@ -63,6 +63,18 @@ class AuthUserGroupsTests(SecurityTestCase):
         self.q('kayden', INS, [self.jordan, self.groups['Admin']])
         self.assertEqual(self.q('kayden', "UPDATE auth_user SET is_active = false WHERE id = %s", [self.kayden]), 1)
 
+    def test_removing_an_admin_waits_for_any_other_removal(self):
+        """0031: without this lock, two Admins demoting each other at once each still count the other, and nobody is
+        left. It can't be shown on one connection; docs/session-11-staff-users.md records the two-connection check."""
+        def locks():
+            return self.scalar('kayden', "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()")
+
+        self.q('kayden', INS, [self.jordan, self.groups['Admin']])
+        self.q('kayden', 'DELETE FROM auth_user_groups WHERE user_id = %s', [self.sam])  # not an Admin: no need to wait
+        self.assertEqual(locks(), 0)
+        self.q('kayden', 'UPDATE auth_user SET is_active = false WHERE id = %s', [self.jordan])
+        self.assertEqual(locks(), 1)
+
     def test_deactivated_user_loses_all_access_immediately(self):
         self.q('kayden', INS, [self.jordan, self.groups['Admin']])
         self.q('kayden', "UPDATE auth_user SET is_active = false WHERE id = %s", [self.kayden])

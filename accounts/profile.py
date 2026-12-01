@@ -19,14 +19,9 @@ from django.utils import timezone
 from core.models import Account, AccountToken
 
 from . import emails, tokens
-from .registration import _lock
+from .registration import _lock, lock_user
 
 User = get_user_model()
-
-
-def lock_user(user_id):
-    """Wait for any password change in progress for this user, and hold off the next one until the request ends."""
-    return User.objects.select_for_update(no_key=True).get(pk=user_id)
 
 
 def cancel_email_change(user):
