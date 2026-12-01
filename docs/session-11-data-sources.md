@@ -49,7 +49,7 @@ No new ones. The page is read as `envdb_web` under row-level security. Public ge
 All tests; break the Manual entry rule, the date rule and the escaping on purpose; 1440 and 390 px, keyboard, no JavaScript.
 
 ## Also on this branch
-The Trends caption (A-04), as its own commit, from the brief.
+The Trends caption (A-04), as its own commit, from the brief: the flow-class table says how many days it leaves out because they have no typical range, and only when there are some. A validated day always counts towards its own range, so these are only ever provisional days, seen with the provisional switch on.
 
 ## Kayden's answers (Nov 30)
 1. Standards and OpenStreetMap go in a short "Also used" list under the table: fixed text, no date.
@@ -63,3 +63,9 @@ The Trends caption (A-04), as its own commit, from the brief.
 | D122 | "What we use" is text in `web/sources.py`, keyed by source name; a source without it shows "Not described" |
 
 "In use" means registered and credited. On a new installation it also shows for a source whose first import hasn't run; its date then reads "Not recorded".
+
+## Checked (Nov 30)
+- All 1,058 tests pass on `envdb_sonnet_test`.
+- Broken on purpose, each caught by a test: listing every source (Manual entry shown unused), inventing a date, unescaped attribution, the Planned row never going; removing the caption sentence, counting unclassed days in the shares.
+- `/sources/` as Public in headless Chrome, 1440 and 390 px, and at 390 px without JavaScript: no sideways page scroll (the table scrolls in its own box), no script errors, tab order with a visible outline. The first 390 px check found the page 45 px too wide from the hidden "of <source>" link text; fixed.
+- Not checked: `/sources/` signed in, in a browser (tests cover every role); the Trends caption in a browser (it needs a signed-in Analyst); Firefox, Edge, Safari; a screen reader.
