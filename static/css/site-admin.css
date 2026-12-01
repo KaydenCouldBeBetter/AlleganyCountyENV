@@ -1,0 +1,5 @@
+/* S-08 location map (templates/admin/core/site/change_form.html). Tokens only. */
+.site-pin { padding: var(--space-3); }
+.site-pin-map { height: 320px; max-width: 720px; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); z-index: 0; }
+.site-pin-town { fill: none; stroke: var(--brand); stroke-width: 1.5; }
+@media (max-width: 767px) { .site-pin { padding-inline: 0; } .site-pin-map { height: 260px; } }

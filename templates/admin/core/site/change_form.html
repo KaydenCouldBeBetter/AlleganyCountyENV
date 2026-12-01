@@ -1,0 +1,24 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+{% comment %}S-08 (screens/staff/S08-*.html): Django's change form, plus a map in the Location section (core/admin_sites.py,
+static/js/site-pin.js). The latitude and longitude fields do everything without it. Town-only sites get no map.{% endcomment %}
+
+{% block extrastyle %}{{ block.super }}
+{% if pin_towns %}
+<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.css' %}">
+<link rel="stylesheet" href="{% static 'css/site-admin.css' %}">
+{% endif %}
+{% endblock %}
+
+{% block after_field_sets %}{{ block.super }}
+{% if pin_towns %}
+<div class="site-pin" id="site-pin" hidden>
+  <div class="site-pin-map" id="site-pin-map" aria-label="Map of the site’s location"></div>
+  <p class="help" id="site-pin-help">{% if pin_point %}The site’s location.{% else %}Click or drag the pin, or type the coordinates below. Both stay in sync.{% endif %}</p>
+</div>
+{{ pin_towns|json_script:"site-pin-towns" }}
+{% if pin_point %}{{ pin_point|json_script:"site-pin-point" }}{% endif %}
+<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/site-pin.js' %}"></script>
+{% endif %}
+{% endblock %}
