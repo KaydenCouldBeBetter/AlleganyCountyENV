@@ -3,61 +3,19 @@
 Same harness as test_middleware: requests run on the rolled-back superuser connection acting as envdb_web,
 so RLS applies exactly as in production.
 """
-import re
 
 from django.contrib.auth import get_user_model
 from django.db import connections
-from django.test import Client, override_settings
+from django.test import Client
 
-from .base import DB, SecurityTestCase, pass_second_step
+from .base import DB, pass_second_step
+from .staff_page import StaffPageCase
 
 URL = '/staff/core/auditlog/'
 
 
-@override_settings(ALLOWED_HOSTS=['testserver'])
-class AuditPageTests(SecurityTestCase):
-    def setUp(self):
-        self._orig = connections['default']
-        connections['default'] = connections[DB]
-        cur = connections[DB].cursor()
-        cur.execute('RESET ROLE')
-        # No is_staff anywhere: the staff site admits by database role (accounts/staff.py), and what a user may do is
-        # decided by groups and RLS.
-        cur.execute("DELETE FROM audit.audit_log WHERE false")  # no-op: documents that the log is never cleaned here
-
-    def tearDown(self):
-        connections[DB].cursor().execute('RESET ROLE')
-        connections['default'] = self._orig
-
-    # --- helpers -----------------------------------------------------------------------------------------
-    def get(self, who, path=URL, **params):
-        c = Client()
-        if who:
-            connections[DB].cursor().execute('RESET ROLE')  # the fixture writer gives an Admin their second step
-            user = get_user_model().objects.using(DB).get(pk=self.users[who])
-            c.force_login(user)
-            pass_second_step(c, user)
-        connections[DB].cursor().execute('SET LOCAL ROLE envdb_web')
-        return c.get(path, params)
-
-    @staticmethod
-    def rows(response):
-        """Just the results table: the filter sidebar lists every table and user name, so whole-page checks prove nothing."""
-        html = response.content.decode()
-        start = html.find('id="result_list"')
-        return html[start:html.find('</table>', start)] if start != -1 else ''
-
-    def col(self, response, name):
-        """Text of one column (e.g. 'who', 'action_code', 'table_code') for every result row."""
-        cells = re.findall(rf'class="field-{name}[^"]*"[^>]*>(.*?)</t[dh]>', self.rows(response), re.S)
-        return [re.sub(r'<[^>]+>', '', c).strip() for c in cells]
-
-    def assertInRows(self, text, response):
-        self.assertIn(text, self.rows(response))
-
-    def assertNotInRows(self, text, response):
-        self.assertTrue(self.rows(response), 'no results table on the page')
-        self.assertNotIn(text, self.rows(response))
+class AuditPageTests(StaffPageCase):
+    url = URL
 
     def audit_ids_marker(self):
         """Create two distinguishable audit entries: Sam corrects an observation, Kayden edits a parameter."""

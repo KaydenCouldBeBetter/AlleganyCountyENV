@@ -24,7 +24,7 @@ Phase 5 (implementation) is in progress. Built and tested (961 tests):
 - accounts: register with email confirmation, sign in with a lockout, password reset, two-step sign-in for Admins, staff access by role with a 30-minute idle sign-out, and My account (signed-in Analysts can include provisional data on the site pages);
 - Analyze, for signed-in Analysts, Stewards and Admins at `/analyze/`: exceedances, proximity and trends, each with a logged CSV export.
 
-Not built yet: climate data, compare towns and saved comparisons, the watchlist and notifications, the other staff screens. Air data is left out by decision (D78). See `docs/session-9-progress.md` (latest), the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
+Not built yet: climate data, compare towns and saved comparisons, the watchlist and notifications, the Steward's review queue and the other staff screens (the staff site has the audit log, export log, import runs, localities, reference data and standards; see `docs/staff-session-progress.md`). Air data is left out by decision (D78). See `docs/session-9-progress.md` (latest), the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
 
 ## Set up from a clean checkout
 Needs Docker with Compose, Python 3, and the GDAL, GEOS and PROJ system libraries (required by `django.contrib.gis`).

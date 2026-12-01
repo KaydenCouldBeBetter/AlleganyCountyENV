@@ -1,0 +1,7 @@
+{% extends "admin/change_list.html" %}
+
+{% block object-tools %}
+{{ block.super }}
+<p class="ae-caption">Counties are added from the command line, because their boundaries are downloaded from Census TIGER/Line:
+<code>manage.py add_locality 36003 --name "Allegany County"</code> (the 5-digit state and county FIPS code). The command loads the county and all its towns.</p>
+{% endblock %}

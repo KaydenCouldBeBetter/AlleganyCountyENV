@@ -163,7 +163,7 @@ Stewards sign in with a password only (A-4).
 - Signed in without a staff role: 403. Signed out: the one sign-in page, `/accounts/login/?next=…`.
 - **`/staff/login/` never signs anyone in** (review finding 1): every request, POST included, is redirected without reading a password, so the stock admin login (which would call `login()` after a password alone) is closed. Tested with an Admin's correct password and `is_staff` set.
 - **Idle sign-out (NFR S3):** `StaffIdleTimeoutMiddleware` keeps the time of a Steward's or Admin's last request in the session; after 30 minutes the next request signs them out and goes to `/accounts/login/?expired=1&next=…`, with the email waiting in the new session (never in the URL). Both account middlewares must follow the identity middleware, because they ask `app_role()`; a test pins that order.
-- What each role may do inside the staff site (Django model permissions) comes with the staff screens.
+- **What each role may do to a model** is named on its admin class (`core/staff_access.py`, `RoleModelAdmin`: `view_roles`, `add_roles`, `change_roles`, `delete_roles`) and answered by `app_role()`, not by Django's permission rows (groups sit under row-level security, permission rows do not). Built so far: the audit log, export log, localities and the reference tables and standards (Admin only; reference data and standards have no delete), and import runs (Steward and Admin, read-only; row-level security decides which runs a Steward sees). See `docs/staff-session-progress.md`.
 
 ## 13. Analyze and CSV exports (session 9, D94–D98)
 - **Who gets in:** `web.analyze_views.analyst_required`: signed out, to the sign-in page with `next` (the filters kept);
