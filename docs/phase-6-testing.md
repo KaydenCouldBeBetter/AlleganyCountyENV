@@ -88,7 +88,8 @@ F1 to F3 are marked passed only after they have been retested on `main`.
 | US-19 | Promote, demote, assign, deactivate; last Admin kept; audited | Passed | `test_users_form::each_change_leaves_exactly_one_role_and_is_audited`, `a_steward_gets_towns_and_loses_them`, `deactivating_ends_access…`, `test_groups::last_active_admin_cannot_be_removed`, `last_active_admin_cannot_be_deactivated` |
 | US-20 | Standards with all fields and no overlap | Passed | `test_standard_page::admin_adds_a_standard_for_other_dates…`, `overlapping_dates_are_refused…`, `test_standard_overlap::same_class_overlap_is_refused` |
 | | Sources with terms and attribution | Passed | On `envdb`, none of the 7 sources lacks terms or attribution; `test_reference_pages::admin_adds_a_row_and_it_is_audited`. `test_seed_reference_data::sources_carry_terms_and_attribution` covers two sources only |
-| US-21 | Command loads towns from TIGER | Passed | `test_add_locality::creates_county_and_towns`, `rerun_updates_in_place…` (from a test file in TIGER’s layout, not a download) |
+| US-21 | Command saves a county and its towns, and a re-run updates them | Passed | `test_add_locality::creates_county_and_towns`, `rerun_updates_in_place…` |
+| | Reading them from a TIGER file | Not checked | The tests pass in towns already read; the only file tests are for a missing or unreadable one |
 | US-21b | Appears in all pickers | **Failed** (F8) | `web.analyze_views.town_pick` and `web.views` use `HOME_COUNTY_FIPS`; staff pickers list every locality |
 | US-22 | Filter by user, action, table, date; append-only | Passed | `test_audit_page::filter_by_user`, `filter_by_action_and_table`, `filter_by_date`, `test_audit::nobody_updates_deletes_or_truncates_audit_rows` |
 | US-23 | Backups | Not checked: on hold | |
