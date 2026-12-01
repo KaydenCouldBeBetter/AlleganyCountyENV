@@ -33,9 +33,17 @@ def _lock(email):
         cur.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', [f'accounts.register:{email}'])
 
 
+def lock_user(user_id):
+    """Lock this user until the request ends and return them as they are now: a password change, a deactivation (S-12)
+    or a link in progress finishes first. Read anything the decision depends on after this."""
+    return User.objects.select_for_update(no_key=True).get(pk=user_id)
+
+
 def _find(email):
-    """The user with this email and its account row (None when it has none, as for fixtures made outside here)."""
+    """The user with this email, locked, and its account row (None when it has none, as for fixtures made outside
+    here). Locked so that staff can't deactivate an account (S-12) between _waiting() and sending it a new link."""
     user = User.objects.filter(email__iexact=email).first()
+    user = user and lock_user(user.pk)
     account = Account.objects.filter(user=user).first() if user else None
     return user, account
 
@@ -115,9 +123,12 @@ def confirm(token, now=None):
     row = tokens.find(token, AccountToken.VERIFY)
     if row is None:
         return 'invalid', None
+    user = lock_user(row.user_id)
+    row = tokens.find(token, AccountToken.VERIFY)  # again: staff may have just deactivated the account (S-12)
+    if row is None:
+        return 'invalid', None
     if tokens.expired(row, now):
-        return 'expired', row.user.email
-    user = row.user
+        return 'expired', user.email
     user.is_active = True
     user.save(update_fields=['is_active'])
     Account.objects.filter(user=user, email_verified_at__isnull=True).update(email_verified_at=now)
