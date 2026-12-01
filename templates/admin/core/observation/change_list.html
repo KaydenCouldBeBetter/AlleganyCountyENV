@@ -3,8 +3,8 @@
 true while USGS provisional readings are hidden (R1), so this says only what is. Context from
 core.admin_observations: unfiltered_queue, usgs_hidden, show_usgs, no_towns.{% endcomment %}
 
-{% block object-tools %}
-{{ block.super }}
+{% block content %}
+{# Above the list, not in object-tools: that sits beside the title and squeezed it. #}
 {% if no_towns %}
 <p class="ae-caption">You have no assigned towns yet, so there are no readings to show. Ask an Admin to assign them.</p>
 {% else %}
@@ -16,4 +16,5 @@ core.admin_observations: unfiltered_queue, usgs_hidden, show_usgs, no_towns.{% e
 <p class="ae-caption">USGS provisional readings are hidden. USGS normally approves or revises them itself, and stops updating one that a person has reviewed. <a href="{{ show_usgs }}">Show them</a></p>
 {% endif %}
 {% endif %}
+{{ block.super }}
 {% endblock %}

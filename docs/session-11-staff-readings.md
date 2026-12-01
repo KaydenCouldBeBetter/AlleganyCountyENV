@@ -1,6 +1,6 @@
 # S-02 to S-06 Readings: plan (US-14, US-15, US-17)
 
-**Branch:** `feature/staff-readings`, from `main` at `cc49b5d` · **Session:** Opus · **Status:** planned and answered Dec 1, 2026; being built.
+**Branch:** `feature/staff-readings`, from `main` at `cc49b5d` · **Session:** Opus · **Status:** built Dec 1, 2026; in review.
 
 Stewards (in their towns) and Admins review provisional readings, reject them with a reason, enter readings by hand, correct values and see each reading's history.
 
@@ -45,7 +45,7 @@ Stewards (in their towns) and Admins review provisional readings, reject them wi
 - **S-02 queue:** it opens on provisional readings that aren't from USGS (R1). Stewards list only readings in their towns (the database lets any signed-in role read provisional readings everywhere); Admins list all. Columns and filters follow the mockup, plus source. "Provenance" is "Import #12", "Manual · name" or "Submitted by name".
 - **Validate and Reject (S-02, S-03)** each open a page that lists every reading, up to 200 at a time, and carries what it showed (value and status). On save, the readings are locked in id order and compared with that. If any has changed or can't be changed, nothing is saved, and the page says which. Validating clears an old rejection reason; the audit log keeps it.
 - **Reject reasons:** a choice plus details of at least 10 characters, saved as "Instrument fault: …". The mockup names only "Instrument fault"; the others will be "Sampling or handling error", "Wrong site, time or unit", "Implausible value", "Duplicate" and "Other".
-- **S-04 add:** monitoring sites only, and only the Steward's towns; any measure with a plausible range; Eastern date and time, not in the future; the value checked against the range, with its unit; optional `<`, `>` and `e` flags (the rest are USGS's), but not `<` and `>` together. It is provisional, entered by you, from Manual entry. The same site, measure and time from Manual entry, unless that one was rejected, is refused as a duplicate.
+- **S-04 add:** monitoring sites only, and only the Steward's towns, in a plain list (54 sites on Fedora; the mockup's search box would also find wells and spills, and needs a script); readings from 2016 on; any measure with a plausible range; Eastern date and time, not in the future; the value checked against the range, with its unit; optional `<`, `>` and `e` flags (the rest are USGS's), but not `<` and `>` together. It is provisional, entered by you, from Manual entry. The same site, measure and time from Manual entry, unless that one was rejected, is refused as a duplicate.
 - **S-05 change:** only the value can be corrected, with an empty box for the reason. Flags can't be changed; a reading with a wrong flag is rejected and entered again. The status stays the same (answer 6). The row is locked first, a form opened before another change is refused, and only `value` and `correction_reason` are written. Validate and Reject… open the pages above. A reading in another town is view-only, with S05-refused's explanation.
 - **S-06 history:** `observation_history`, oldest first, instead of Django's log. Old values are struck through and new ones bold. Text is escaped.
 - **URL filters:** only the list's own filters are allowed, as on the users list.
@@ -73,3 +73,32 @@ Stewards (in their towns) and Admins review provisional readings, reject them wi
 5. S-04 add.
 6. S-05 change, then S-06 history.
 7. Browser checks, real-data timing, docs (D112 onward), PR.
+
+## Decisions (D106–D119; D106–D111 were S-12)
+| # | Decision |
+|---|---|
+| D112 | When a person changes a reading's value, the database requires a new reason of at least 10 characters and records who and when (0032). The status doesn't change, so a corrected validated reading is public at once. Imports never change a corrected reading or its flags, and reviewed or corrected readings no longer stretch the USGS import window |
+| D113 | The web role may change only a reading's value, status, reject reason and correction reason. A reading it adds must be provisional, entered by the person signed in, with no import run or source record id. `envdb_readonly` doesn't see the correction columns (0032) |
+| D114 | S-06 reads `public.observation_history` (0033): any reading for an Admin, readings at sites now in their towns for a Steward. It gives names and never emails. It finds the site in the audit log and adds no rights on readings, because the Live badge relies on the definer's one policy there. It has no flag index: row-level security stops PostgreSQL searching by `->>` |
+| D115 | The review queue leaves out USGS provisional readings unless asked for (R1). `review_queue(request)` is the one definition, shared with the staff home pages |
+| D116 | Validate and Reject always ask first. They save up to 200 readings, all or none, and only if each still has the value, time, status and flags the page showed, checked under a lock. They say when imports will stop updating a reading, and when you are validating one you entered yourself (R2) |
+| D117 | S-04 takes Eastern times, refuses the hour skipped in spring and asks which when an hour repeats in fall. A lock on the site, measure and time stops the same form sent twice from adding two readings. S-05 corrects only the value; a reading with a wrong flag is rejected and entered again |
+
+## Found while building
+- **Reproduced before the fix:** after a Steward corrected 281 to 28.1, the next USGS import put 281 back, whether the reading was provisional or approved.
+- **Sonnet's Phase 6 findings F1–F3** were reproduced in Chrome, fixed here and measured again: page numbers went from 1.00:1 to 6.44:1 (7.77:1 on hover, with a 3 px outline when reached by Tab) and the current page is 10.75:1; filter headings went from 20 to 28 px; both delete boxes now name their town; the role field no longer points at missing help text. `tests/security/test_staff_labels.py` checks the labels and descriptions on ten staff pages.
+
+## Checked (Dec 1)
+- **Tests:** the full suite passes (the count is in the PR).
+- **Broken on purpose:** 153 breaks, all caught: 0032 19, 0033 17, queue 24, Validate and Reject 30, add 25, correct and history 34, labels 4. Each round began with the same tests passing unbroken. Some breaks were missed at first and led to better tests; the most serious would have let a reading a colleague had just rejected be published.
+- **Migrations:** 0032 and 0033 were each undone and reapplied in a throwaway database, with no difference left. Both also ran on a copy of Fedora's `envdb`.
+- **Speed** on that copy (15,612 readings, 39,809 audit rows), server time, worst of three, as an Admin, a county Steward and a town Steward: queue 64 ms, all readings 98 ms, the last page of them 176 ms, search 97 ms, one reading 27 ms, its history 19 ms.
+- **Headless Chrome on a live server,** made-up data in a throwaway database, 1440 and 390 px: 13 staff readings pages and states. No sideways page scroll or script errors, apart from the missing favicon. Fixed after looking at screenshots: the note about USGS readings squeezed the queue's title, and the Reject page was 3 px too wide on a phone.
+- **A Steward's journey** there, with the real forms (filled in and submitted by script): a value that is too high, then saved (10:20 AM Eastern stored as 14:20 UTC), validated, corrected (refused without a reason first), rejected (the same) and shown in the history.
+- **Not checked:** overlapping saves with two real connections (tests imitate them on one); the readings pages without JavaScript; axe on them; using each whole form by keyboard alone; Firefox, Edge, Safari; a screen reader.
+- **Known:** on a phone every staff list has its filters above the list, so it takes a long scroll to reach (already in `docs/staff-session-progress.md`). At 1440 px with long site names, the queue table scrolls sideways by about 40 px inside its box and can cut off the status badge.
+
+## When this is merged
+- Back up `envdb`, apply 0032 and 0033, then update the preview, in that order: the code needs the new columns.
+- Update `docs/security.md`: the matrix (readings: columns, the insert rule, imports and corrections, readonly), section 3 (the new trigger and function), section 6 (the correction message) and section 12 (readings). Add D112–D117 to the project record, with Sonnet's newest decisions, and update the README.
+- Sonnet: retest F1–F3, add the new URLs to `test_phase6.py`, and start S-01/S-11 with `review_queue(request)`.
