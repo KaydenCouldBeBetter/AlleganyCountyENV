@@ -14,7 +14,7 @@ importer chooses its own) and no choice of towns (imports cover the whole county
 {% block content %}
 {% if form %}
 {% if form.errors %}
-<div class="errornote" role="alert"><div><p>Nothing was saved.{% if not form.non_field_errors %} Please correct the {{ form.errors|length|pluralize:"error,errors" }} below.{% endif %}</p>{{ form.non_field_errors }}</div></div>
+<div class="errornote" role="alert"><div><p>Nothing was saved.{% if not form.non_field_errors %} Please correct the {{ form.errors|length|pluralize:"error,errors" }} below.{% endif %}</p>{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div></div>
 {% endif %}
 <p>Fetch the latest data from a source. If anything goes wrong, nothing is changed. Your request waits its turn, and its page shows the result.</p>
 <form method="post" novalidate>{% csrf_token %}
@@ -49,9 +49,9 @@ importer chooses its own) and no choice of towns (imports cover the whole county
 <h2 id="recent-requests">Latest requests</h2>
 <div class="results" role="region" aria-labelledby="recent-requests" tabindex="0">
 <table>
-<thead><tr><th scope="col">Request</th><th scope="col">Source</th><th scope="col">Area</th><th scope="col">Asked for (ET)</th><th scope="col">By</th><th scope="col">Status</th></tr></thead>
+<thead><tr><th scope="col">Request</th><th scope="col">Status</th><th scope="col">Source</th><th scope="col">Area</th><th scope="col">Asked for (ET)</th><th scope="col">By</th></tr></thead>
 <tbody>{% for row in recent %}
-<tr><th scope="row"><a href="{% url 'staff_import_request' row.pk %}">#{{ row.pk|unlocalize }}</a></th><td>{{ row.label }}</td><td>{{ row.county }}</td><td>{{ row.asked }}</td><td>{{ row.by }}</td><td><span class="ae-badge ae-badge--{{ row.badge }}">{{ row.status }}</span></td></tr>{% endfor %}
+<tr><th scope="row"><a href="{% url 'staff_import_request' row.pk %}">#{{ row.pk|unlocalize }}</a></th><td><span class="ae-badge ae-badge--{{ row.badge }}">{{ row.status }}</span></td><td>{{ row.label }}</td><td>{{ row.county }}</td><td>{{ row.asked }}</td><td>{{ row.by }}</td></tr>{% endfor %}
 </tbody>
 </table>
 </div>
