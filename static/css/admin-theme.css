@@ -36,6 +36,18 @@ html:not([data-theme]) {
   --font-family-primary: var(--font-sans);
 }
 
+/* bundle.css styles .form-row as the mockups use it; Django uses it differently. */
+/* One wrapper holds a row's label and field, so a 200px label column squeezed both. */
+.ae-admin .form-row { grid-template-columns: minmax(0, 1fr); }
+/* The rows of an inline table have the class too, and so does its blank template row, which must stay hidden. */
+.ae-admin tr.form-row { display: table-row; }
+.ae-admin tr.form-row.empty-form { display: none; }
+/* An inline row's own name only repeats its first column. */
+.ae-admin .inline-group .tabular td.original p { display: none; }
+.ae-admin .inline-group .tabular tr.has_original td { padding-top: var(--space-2); }
+/* The page's subtitle can be a long email address. */
+.ae-admin #content > h2 { overflow-wrap: anywhere; }
+
 /* Phone: the pencil, plus and eye links beside a dropdown wrap under it instead of pushing the form wider than the screen. */
 @media (max-width: 767px) {
   .related-widget-wrapper { flex-wrap: wrap; max-width: 100%; }

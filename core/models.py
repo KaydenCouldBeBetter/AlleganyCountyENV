@@ -398,6 +398,9 @@ class StewardAssignment(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=['user', 'locality'], name='steward_assignment_uniq')]
 
+    def __str__(self):
+        return self.locality.name
+
 
 class SavedComparison(models.Model):
     BASES = [('raw', 'Raw counts'), ('per_km2', 'Per km²')]
