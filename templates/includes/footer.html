@@ -1,6 +1,6 @@
 {% comment %}
 G-01 site footer (design-system SiteFooter). Sources come from core.DataSource (web.context_processors.footer_sources),
-so the list grows as importers seed their sources. Links to G-12 Data sources are added when that page exists.
+so the list grows as importers seed their sources. G-12 (/sources/) gives their terms and attribution.
 {% endcomment %}
 <footer class="ae-footer">
   <div class="ae-footer-inner">
@@ -15,12 +15,14 @@ so the list grows as importers seed their sources. Links to G-12 Data sources ar
         {% for source in footer_sources %}
         <li>{% if source.home_url %}<a href="{{ source.home_url }}">{{ source.name }}</a>{% else %}{{ source.name }}{% endif %}</li>
         {% endfor %}
+        <li><a href="{% url 'web:sources' %}">All sources, terms and attribution</a></li>
       </ul>
     </div>
     <div>
       <h2>Help</h2>
       <ul>
         <li><a href="{% url 'web:methods' %}">Methods</a></li>
+        <li><a href="{% url 'web:sources' %}">Data sources</a></li>
         <li><a href="{% url 'web:town_list' %}">Towns list</a></li>
       </ul>
     </div>

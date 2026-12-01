@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% comment %}G-12 Data sources and attribution (screens/public-account/G12-*.html). Rows are core.DataSource
+(web.sources.source_rows); the attribution is shown exactly as stored. The "Also used" list and the Planned row are
+fixed text (D120, D121).{% endcomment %}
+
+{% block title %}Data sources and attribution — Allegany Env Data{% endblock %}
+
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol><li><a href="{% url 'web:home' %}">Home</a></li><li><span aria-current="page">Data sources</span></li></ol>
+  </nav>
+  <div class="site-intro">
+    <h1>Data sources and attribution</h1>
+    <p class="ae-muted">The data on this site comes from the sources below. Site pages and exports say when their source was last retrieved. Sources don’t endorse this site.</p>
+  </div>
+
+  <div class="ae-table-wrap site-sources-wrap" role="region" aria-labelledby="sources-caption" tabindex="0">
+    <table class="ae-table site-sources">
+      <caption class="ae-visually-hidden" id="sources-caption">Data sources</caption>
+      <thead><tr><th scope="col">Source</th><th scope="col">What we use</th><th scope="col">Terms</th><th scope="col">Attribution shown with its data</th><th scope="col">Last retrieved</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>{% if row.source.home_url %}<a href="{{ row.source.home_url }}">{{ row.source.name }}</a>{% else %}{{ row.source.name }}{% endif %}</td>
+          <td>{{ row.provides|default:"Not described" }}</td>
+          <td>{{ row.source.terms|default:"Not recorded" }}{% if row.source.terms_url %} <a href="{{ row.source.terms_url }}">Full terms<span class="ae-visually-hidden"> of {{ row.source.name }}</span></a>{% endif %}</td>
+          <td>{{ row.source.attribution }}</td>
+          <td class="ae-tnum">{{ row.retrieved|date:"Y-m-d"|default:"Not recorded" }}</td>
+          <td><span class="ae-badge ae-badge--validated"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8.5 12 2.5 2.5 4.5-5"></path></svg>In use</span></td>
+        </tr>
+        {% endfor %}
+        {% if climate_planned %}
+        <tr>
+          <td>NOAA NCEI — GHCN-Daily</td>
+          <td>Daily temperature and precipitation</td>
+          <td>—</td>
+          <td>—</td>
+          <td>—</td>
+          <td><span class="ae-badge ae-badge--neutral"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Planned</span></td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+
+  <section aria-labelledby="also-used">
+    <h2 id="also-used">Also used</h2>
+    <ul>
+      <li><b>6 NYCRR Parts 701, 703 and 800–941</b>: New York’s water classes and water-quality standards, cited by section where they are used.</li>
+      <li><b>OpenStreetMap</b>: background map tiles, <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, under the Open Database License.</li>
+    </ul>
+  </section>
+
+  <p class="ae-caption">We filter every source by county code or map location, never by name, so places like Allegheny County, PA are never mixed in. <a href="{% url 'web:methods' %}#standards">How we compare readings</a></p>
+</div>
+{% endblock %}

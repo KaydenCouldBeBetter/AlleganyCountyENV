@@ -18,6 +18,7 @@ from .analyze import site_trend_measures
 from .display import MAP_LAYERS, format_number, join_words, site_display_name, status_display
 from .export import cell as csv_cell
 from .queries import map_sites, sources_shown, town_nearest, town_outlines, town_pressures, town_status
+from .sources import source_rows
 from .search import search, towns_matching
 from .sites import LABELS as SITE_LABELS
 from .sites import (latest_flow, nearest_monitoring, pressure_facts, pressures_near, readings_table, site_header,
@@ -369,3 +370,11 @@ def _pressure_detail(request, site):
 def methods(request):
     """G-11 Methods and disclaimer."""
     return render(request, 'pages/methods.html')
+
+
+def sources(request):
+    """G-12 Data sources and attribution (US-20)."""
+    rows = source_rows()
+    # The one planned row goes once the climate import has seeded its source (D121).
+    climate_planned = not any('NOAA' in row['source'].name for row in rows)
+    return render(request, 'pages/sources.html', {'rows': rows, 'climate_planned': climate_planned})
