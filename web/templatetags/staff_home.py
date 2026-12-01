@@ -4,6 +4,7 @@ from django import template
 from django.contrib.auth import get_user_model
 
 from accounts.staff import database_role
+from core.admin_imports import import_counties
 from core.admin_observations import review_queue
 from core.models import AuditLog, ImportRun, StewardAssignment
 from web.display import site_display_name
@@ -57,7 +58,7 @@ def _audit():
 def staff_home(context):
     request = context['request']
     role = database_role(request)
-    cards = {'role': role, 'queue': _queue(request)}
+    cards = {'role': role, 'queue': _queue(request), 'can_import': import_counties(request).exists()}
     if role == 'steward':
         cards.update(towns=_towns(), run=_latest_import())
     elif role == 'admin':

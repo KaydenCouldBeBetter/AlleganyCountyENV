@@ -148,3 +148,17 @@ class AdminCardTests(HomeCase):
 
     def test_no_backup_card(self):
         self.assertNotIn('ackup', self.get('kayden').content.decode())
+
+
+class ImportLinkTests(HomeCase):
+    LINK = 'href="/staff/imports/run/"'
+
+    def test_only_those_who_may_ask_are_offered_the_form(self):
+        """The county's Steward and an Admin may; a Steward of one town may not, so the page would only refuse them."""
+        for who, shown in (('kayden', 1), ('casey', 1), ('sam', 0)):
+            with self.subTest(who=who):
+                self.assertEqual(self.get(who).content.decode().count(self.LINK), shown)
+
+    def test_the_link_is_in_the_import_card_for_a_steward_and_its_own_card_for_an_admin(self):
+        self.assertIn(self.LINK, self.raw_card('casey', 'home-import'))
+        self.assertIn(self.LINK, self.raw_card('kayden', 'home-run-import'))
