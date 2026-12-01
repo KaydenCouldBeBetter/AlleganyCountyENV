@@ -99,7 +99,7 @@ The chart (static/js/analyze-trend-chart.js, Chart.js core) is hidden until draw
   {{ chart|json_script:"trend-chart-data" }}
   {% endif %}
 
-  <div class="ae-table-wrap" id="trend-table">
+  <div class="ae-table-wrap" id="trend-table" role="region" aria-label="Means by period" tabindex="0">
     <table class="ae-table site-results">
       <caption class="ae-visually-hidden">{{ filters.by|capfirst }}ly means, oldest first</caption>
       <thead><tr><th scope="col">{{ filters.by|capfirst }}</th><th scope="col">Period</th><th scope="col" class="ae-num">Mean</th><th scope="col" class="ae-num">Readings</th></tr></thead>
@@ -117,7 +117,7 @@ The chart (static/js/analyze-trend-chart.js, Chart.js core) is hidden until draw
 {% if shares %}
 <section class="site-trend" aria-labelledby="shares-title">
   <h2 id="shares-title" class="site-panel-title">Share of days in each flow class</h2>
-  <div class="ae-table-wrap">
+  <div class="ae-table-wrap" role="region" aria-label="Share of days in each flow class" tabindex="0">
     <table class="ae-table site-results">
       <thead><tr><th scope="col">Period</th><th scope="col" class="ae-num">Lower than usual (below p10)</th><th scope="col" class="ae-num">Normal (p10–p90)</th><th scope="col" class="ae-num">Higher than usual (above p90)</th></tr></thead>
       <tbody>

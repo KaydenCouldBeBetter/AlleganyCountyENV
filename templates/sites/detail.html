@@ -153,7 +153,7 @@ The chart, the table and the measure and period controls are added in later step
         {% endif %}
 
         <div id="site-table">
-        <div class="ae-table-wrap">
+        <div class="ae-table-wrap" role="region" aria-label="{{ selection.measure.name }} readings" tabindex="0">
           <table class="ae-table">
             <caption class="ae-visually-hidden">{{ selection.measure.name }} readings, newest first</caption>
             <thead>

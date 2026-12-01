@@ -52,7 +52,7 @@ body { margin: 0; }
 .site-marker { background: none; border: 0; }
 /* 20 px with a surface-colored halo so markers read over busy OSM tiles (forest, roads, place labels).
    Panel and legend icons stay 16 px. Keep the size in step with iconSize in county-map.js. */
-.site-marker svg { display: block; width: 20px; height: 20px; filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface)); }
+.site-marker svg { display: block; width: 20px; height: 20px; margin: 2px; filter: drop-shadow(0 0 1px var(--surface)) drop-shadow(0 0 1px var(--surface)); }
 .site-marker:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); border-radius: var(--radius-sm); }
 
 .site-map .leaflet-bar { border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: none; overflow: hidden; }

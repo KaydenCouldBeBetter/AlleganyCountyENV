@@ -148,8 +148,9 @@
     const layer = layerByCode[props.type];
     if (!layer) continue;
     const [lon, lat] = f.geometry.coordinates;
-    // 20 px, matching .site-marker svg in site.css; Leaflet centres the icon on the point from this size.
-    const icon = L.divIcon({ className: 'site-marker', html: markerSvg(props.type), iconSize: [20, 20] });
+    // A 24 px target (WCAG 2.5.8) around the 20 px symbol of .site-marker svg in site.css; Leaflet centres the icon on
+    // the point from this size.
+    const icon = L.divIcon({ className: 'site-marker', html: markerSvg(props.type), iconSize: [24, 24] });
     const marker = L.marker([lat, lon], { icon, keyboard: true, riseOnHover: true });
     marker.bindPopup(() => sitePopup(props, layer), popupOptions);
     marker.on('add', () => {  // Leaflet builds a new element each time the layer is shown

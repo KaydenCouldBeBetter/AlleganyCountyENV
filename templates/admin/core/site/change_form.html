@@ -13,7 +13,7 @@ static/js/site-pin.js). The latitude and longitude fields do everything without 
 {% block after_field_sets %}{{ block.super }}
 {% if pin_towns %}
 <div class="site-pin" id="site-pin" hidden>
-  <div class="site-pin-map" id="site-pin-map" aria-label="Map of the site’s location"></div>
+  <div class="site-pin-map" id="site-pin-map" role="region" aria-label="Map of the site’s location"></div>
   <p class="help" id="site-pin-help">{% if pin_point %}The site’s location.{% else %}Click or drag the pin, or type the coordinates below. Both stay in sync.{% endif %}</p>
 </div>
 {{ pin_towns|json_script:"site-pin-towns" }}
