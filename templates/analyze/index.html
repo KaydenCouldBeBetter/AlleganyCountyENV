@@ -20,6 +20,7 @@ the session, Q2; the user's 5 latest core_exportlog rows).{% endcomment %}
     </div>
     <p>{{ card.description }}</p>
     <p class="ae-caption">{% if card.last_run %}<a href="{{ card.last_run_url }}">Last run: {{ card.last_run }}</a>{% else %}Not run yet{% endif %}</p>
+    {% if card.key == 'compare' %}<p class="ae-caption"><a href="{% url 'web:saved' %}">{% if saved %}{{ saved }} saved comparison{{ saved|pluralize }}{% else %}No saved comparisons{% endif %}</a></p>{% endif %}
     <div><a class="ae-btn ae-btn--primary" href="{{ card.url }}">Open {{ card.title|lower }}</a></div>
   </section>
   {% endfor %}
