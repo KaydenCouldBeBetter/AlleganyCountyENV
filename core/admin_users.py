@@ -109,6 +109,7 @@ ROLE_CHOICES = [
     ('Steward', 'Steward — imports, entry and review in assigned localities'),
     ('Admin', 'Admin — everything, every locality; two-step sign-in required'),
 ]
+ROLE_HELP = 'Promoting to Steward gives access to the staff site.'
 OWN_ACCOUNT = 'This is your own account. Another Admin has to change its role, status or localities.'
 UNCONFIRMED = ('This person has not confirmed their email, so this account can’t be switched on, promoted or given '
                'localities. To stop it being confirmed, choose “Deactivate selected users” in the users list.')
@@ -117,8 +118,8 @@ STALE = ('Someone else changed this account while you had it open. Nothing was s
 
 
 class UserForm(forms.ModelForm):
-    role = forms.ChoiceField(label='Role', choices=ROLE_CHOICES, widget=forms.RadioSelect,
-                             help_text='Promoting to Steward gives access to the staff site.')
+    # No help_text: for radio buttons Django points aria-describedby at an id it never adds. ROLE_HELP says it instead.
+    role = forms.ChoiceField(label='Role', choices=ROLE_CHOICES, widget=forms.RadioSelect)
     opened = forms.CharField(widget=forms.HiddenInput, required=False)
 
     class Meta:
@@ -140,6 +141,12 @@ class UserForm(forms.ModelForm):
 
 
 class AssignmentFormSet(BaseInlineFormSet):
+    def add_fields(self, form, index):
+        """Django's delete box has only its column heading, so a screen reader can't tell which town it removes."""
+        super().add_fields(form, index)
+        if 'DELETE' in form.fields and form.instance.pk:
+            form.fields['DELETE'].widget.attrs['aria-label'] = f'Remove {form.instance.locality.name}'
+
     def clean(self):
         super().clean()
         adding = any(form.has_changed() and not self._should_delete_form(form) for form in self.extra_forms)
@@ -229,7 +236,7 @@ class UserAdmin(RoleModelAdmin):
         # A fieldset's description is not escaped: fixed text only, never a name.
         person = ('Person', {'fields': ('email_text', 'full_name', 'organization', 'two_step', 'status_badge', 'last_sign_in')})
         if self.has_change_permission(request, obj):
-            return [person, ('Role and access', {'fields': ('role', 'is_active', 'opened')})]
+            return [person, ('Role and access', {'fields': ('role', 'is_active', 'opened'), 'description': ROLE_HELP})]
         return [person, ('Role and access', {
             'fields': ('role_text',),
             'description': OWN_ACCOUNT if obj and obj.pk == request.user.pk else UNCONFIRMED})]
