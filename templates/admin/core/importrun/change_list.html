@@ -1,0 +1,6 @@
+{% extends "admin/change_list.html" %}
+{% comment %}S-10. Runs can't be added here, so Django's own tools are never shown; this links to S-09.{% endcomment %}
+
+{% block object-tools %}
+{% if may_import %}<ul class="object-tools"><li><a class="addlink" href="{% url 'staff_import_run' %}">Run an import</a></li></ul>{% endif %}
+{% endblock %}

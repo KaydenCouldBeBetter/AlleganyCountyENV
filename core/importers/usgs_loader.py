@@ -35,13 +35,13 @@ SIX_PLACES = Decimal('0.000001')       # Observation.value has 6 decimal places
 MAX_EXAMPLES = 5                       # example days listed per warning or note
 
 
-def import_usgs(alias, county, client, *, start=None, end=None, sites=None, today=None):
+def import_usgs(alias, county, client, *, start=None, end=None, sites=None, today=None, request=None):
     """Import every live USGS daily series in `county` (a county Locality). Returns (ImportRun, ImportResult).
     start/end override the window (D59); sites limits the run to these monitoring location ids."""
     source = DataSource.objects.using(alias).filter(name=SOURCE_NAME).first()
     if source is None:
         raise ImproperlyConfigured(f'Data source {SOURCE_NAME!r} is missing; run the migrations (0010).')
-    run = start_run(alias, source, locality=county)
+    run = start_run(alias, source, locality=county, request=request)
     loader = _Loader(alias, county, client, source, start, end, sites, today or datetime.now(LOCAL_TZ).date())
     return run, execute_run(alias, run, loader.load)
 

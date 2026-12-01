@@ -1,0 +1,65 @@
+{% extends "admin/base_site.html" %}
+{% load l10n %}
+{% comment %}S-09 (screens/staff/S09-form.html), from core.admin_imports. Unlike the mockup, it has no "From" date (each
+importer chooses its own) and no choice of towns (imports cover the whole county). Times are Eastern.{% endcomment %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+<li><a href="{% url 'admin:index' %}">Home</a></li>
+<li><a href="{% url 'admin:core_importrun_changelist' %}">Import runs</a></li>
+<li aria-current="page">Run an import</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+{% if form %}
+{% if form.errors %}
+<div class="errornote" role="alert"><div><p>Nothing was saved.{% if not form.non_field_errors %} Please correct the {{ form.errors|length|pluralize:"error,errors" }} below.{% endif %}</p>{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div></div>
+{% endif %}
+<p>Fetch the latest data from a source. If anything goes wrong, nothing is changed. Your request waits its turn, and its page shows the result.</p>
+<form method="post" novalidate>{% csrf_token %}
+<fieldset class="module aligned">
+<h2>Import</h2>
+{% for field in form %}
+<div class="form-row{% if field.errors %} errors{% endif %}">
+{{ field.errors }}
+<label for="{{ field.id_for_label }}" class="required">{{ field.label }}:</label>
+{{ field }}
+{% if field.help_text %}<div class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
+</div>
+{% endfor %}
+</fieldset>
+<div class="submit-row">
+<input type="submit" class="default" value="Run import">
+<a role="button" class="button cancel-link" href="{% url 'admin:core_importrun_changelist' %}">Cancel</a>
+</div>
+</form>
+
+<h2 id="last-imports">Last successful imports</h2>
+<div class="results" role="region" aria-labelledby="last-imports" tabindex="0">
+<table>
+<thead><tr><th scope="col">Source</th><th scope="col">Area</th><th scope="col">Finished (ET)</th></tr></thead>
+<tbody>{% for row in last %}
+<tr><th scope="row">{{ row.label }}</th><td>{{ row.county }}</td><td>{{ row.when }}</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+
+{% if recent %}
+<h2 id="recent-requests">Latest requests</h2>
+<div class="results" role="region" aria-labelledby="recent-requests" tabindex="0">
+<table>
+<thead><tr><th scope="col">Request</th><th scope="col">Status</th><th scope="col">Source</th><th scope="col">Area</th><th scope="col">Asked for (ET)</th><th scope="col">By</th></tr></thead>
+<tbody>{% for row in recent %}
+<tr><th scope="row"><a href="{% url 'staff_import_request' row.pk %}">#{{ row.pk|unlocalize }}</a></th><td><span class="ae-badge ae-badge--{{ row.badge }}">{{ row.status }}</span></td><td>{{ row.label }}</td><td>{{ row.county }}</td><td>{{ row.asked }}</td><td>{{ row.by }}</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+{% endif %}
+{% elif no_county %}
+<p>No county is loaded yet. Add one from the command line first: <code>manage.py add_locality</code>.</p>
+{% else %}
+<p>Only Admins and Stewards assigned the whole county can run imports, because each import covers the whole county. If you need newer data, ask an Admin.</p>
+<p><a href="{% url 'admin:index' %}">Back to the staff home page</a></p>
+{% endif %}
+{% endblock %}

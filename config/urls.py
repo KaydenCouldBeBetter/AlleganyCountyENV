@@ -17,10 +17,15 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import include, path
 
+from core import admin_imports
+
 # The staff site is Django admin restyled (accounts.staff.StaffSite: who gets in, and no admin login page); every
 # mockup route starts with /staff/ (docs/screen-index.md).
 # Public and Analyst pages (web app) are mounted at the root, after staff/ so /staff/… always reaches the admin.
 urlpatterns = [
+    # S-09 has no list of its own, so it isn't a ModelAdmin. admin_view gives it the staff site's own access rules.
+    path('staff/imports/run/', admin.site.admin_view(admin_imports.run_import), name='staff_import_run'),
+    path('staff/imports/<int:pk>/', admin.site.admin_view(admin_imports.import_request), name='staff_import_request'),
     path('staff/', admin.site.urls),
     path('accounts/', include('accounts.urls')),  # sign in, register, reset (docs/session-8-accounts-plan.md)
     path('', include('web.urls')),

@@ -11,9 +11,10 @@ from dataclasses import dataclass, field
 from django.db import DatabaseError, transaction
 from django.utils import timezone
 
-from core.models import ImportRun
+from core.models import ImportRequest, ImportRun
 
 MAX_MESSAGE = 4000  # characters kept in ImportRun.error_message
+INTERRUPTED = 'The import was stopped before it finished. Nothing was changed.'
 
 
 @dataclass
@@ -29,10 +30,24 @@ class ImportResult:
     size_bytes: int | None = None
 
 
-def start_run(alias, data_source, locality=None, run_by=None):
+def link_request(alias, request, run):
+    """Link a claimed request (S-09) to its new run. Raises if it isn't running or already has one."""
+    linked = ImportRequest.objects.using(alias).filter(
+        pk=request.pk, status=ImportRequest.RUNNING, import_run__isnull=True).update(import_run=run)
+    if linked != 1:
+        raise RuntimeError(f'Import request #{request.pk} is not ready to start.')
+
+
+def start_run(alias, data_source, locality=None, request=None):
+    """`request` is the ImportRequest being run, or None for a command. The run and its link to the request are one
+    transaction, so if the worker is killed later, it's always clear which run was which request's."""
     with transaction.atomic(using=alias):
-        return ImportRun.objects.using(alias).create(
-            data_source=data_source, locality=locality, run_by=run_by, started_at=timezone.now(), status='running')
+        run = ImportRun.objects.using(alias).create(
+            data_source=data_source, locality=locality, run_by_id=request.requested_by_id if request else None,
+            started_at=timezone.now(), status='running')
+        if request:
+            link_request(alias, request, run)
+        return run
 
 
 def execute_run(alias, run, work):
@@ -54,13 +69,23 @@ def execute_run(alias, run, work):
     return result
 
 
+def describe(exc):
+    """An error as stored. PostgreSQL text can't hold a NUL character, so one in a message would lose the record."""
+    if isinstance(exc, KeyboardInterrupt):
+        return INTERRUPTED
+    text = f'{type(exc).__name__}: {exc}' if str(exc) else type(exc).__name__
+    return text.replace('\x00', '')[:MAX_MESSAGE]
+
+
 def mark_failed(alias, run, exc):
+    """Only while the run is still 'running': an interruption or a lost connection can come just after the data and
+    'succeeded' were saved. If a commit is still finishing, the update waits for it, then checks again."""
     run.status = 'failed'
     run.finished_at = timezone.now()
-    run.error_message = (f'{type(exc).__name__}: {exc}' if str(exc) else type(exc).__name__)[:MAX_MESSAGE]
+    run.error_message = describe(exc)
     try:
         with transaction.atomic(using=alias):
-            ImportRun.objects.using(alias).filter(pk=run.pk).update(
+            ImportRun.objects.using(alias).filter(pk=run.pk, status='running').update(
                 status=run.status, finished_at=run.finished_at, error_message=run.error_message)
     except DatabaseError as db_exc:
         exc.add_note(f'Could not mark import run #{run.pk} as failed: {db_exc}')

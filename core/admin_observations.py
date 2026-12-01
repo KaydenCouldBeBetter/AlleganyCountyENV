@@ -22,7 +22,7 @@ from accounts.staff import STAFF_ROLES, database_role
 from web.display import censored_value, format_number, in_sentence
 
 from .admin_sites import staff_towns
-from .admin_text import DISPLAY_TZ, eastern_minute
+from .admin_text import DISPLAY_TZ, eastern_minute, person_name
 from .importers.usgs_loader import SOURCE_NAME as USGS, owned_by_importer
 from .models import DataSource, Locality, Observation, ObservationQualifier, Parameter, Qualifier, Site
 from .staff_access import RoleModelAdmin
@@ -266,12 +266,6 @@ def lock_readings(readings):
 
 def save_review(readings, **values):
     return readings.update(**values)
-
-
-def person_name(user):
-    """Their name, never their email (a username is an email)."""
-    account = getattr(user, 'account', None)
-    return account.full_name if account else f'User #{user.pk}'
 
 
 def _id(value):

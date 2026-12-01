@@ -10,6 +10,8 @@ from django.db.models import Count, OuterRef, Q, Subquery
 from django.utils import timezone
 from django.utils.html import format_html
 
+from .admin_imports import import_counties
+from .admin_text import person_name
 from .audit_display import AUDITED_TABLES, diff_table_html, short, side_html
 from .models import (AuditLog, DataSource, ExportLog, ImportRun, Locality, Parameter, Qualifier, SiteType, Standard,
                      Unit, WaterClass)
@@ -218,10 +220,11 @@ class ImportRunAdmin(RoleModelAdmin):
     view_roles = ('steward', 'admin')
 
     def get_queryset(self, request):
-        return super().get_queryset(request).select_related('data_source', 'locality', 'run_by').order_by('-started_at', '-id')
+        return super().get_queryset(request).select_related('data_source', 'locality', 'run_by__account').order_by('-started_at', '-id')
 
     def changelist_view(self, request, extra_context=None):
-        return super().changelist_view(request, {'title': 'Import runs', **(extra_context or {})})
+        return super().changelist_view(request, {'title': 'Import runs', 'may_import': import_counties(request).exists(),
+                                                 **(extra_context or {})})
 
     @admin.display(description='Run', ordering='id')
     def run(self, obj):
@@ -249,7 +252,7 @@ class ImportRunAdmin(RoleModelAdmin):
 
     @admin.display(description='By')
     def by(self, obj):
-        return obj.run_by.username if obj.run_by_id else 'scheduled'
+        return person_name(obj.run_by) if obj.run_by_id else 'scheduled'
 
     @admin.display(description='Status', ordering='status')
     def status_badge(self, obj):

@@ -62,6 +62,11 @@ class StaffFormTests(ReviewCase):
                 self.assertTrue(page.fields)
                 self.assertEqual((page.unnamed(), page.dangling()), ([], []))
 
+    def test_no_theme_button(self):
+        """The staff site is light only, so it did nothing, and on a phone it covered the title (F10)."""
+        for who in ('kayden', 'sam'):
+            self.assertNotContains(self.get(who, '/staff/'), 'theme-toggle')
+
     def test_a_delete_box_names_its_town(self):
         page = self.get('kayden', f'/staff/auth/user/{self.sam}/change/')
         self.assertContains(page, 'aria-label="Remove Alfred"', count=1)

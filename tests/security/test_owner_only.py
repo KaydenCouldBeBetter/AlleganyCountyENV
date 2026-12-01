@@ -89,11 +89,13 @@ class OtherTableTests(SecurityTestCase):
 
     def test_import_run_and_backup_log(self):
         ins = "INSERT INTO core_importrun (data_source_id, run_by_id, started_at, status, rows_added, rows_updated, rows_rejected, rows_skipped, file_sha256, error_message) VALUES (%s,%s,now(),'running',0,0,0,0,'','')"
-        self.assertEqual(self.q('sam', ins, [self.source, self.sam]), 1)
-        with self.assertDbError('42501'):
-            self.q('sam', ins, [self.source, self.casey])   # cannot attribute a run to someone else
-        with self.assertDbError('42501'):
-            self.q('jordan', ins, [self.source, self.jordan])
+        self.assertEqual(self.q(None, ins, [self.source, self.sam], role='envdb_import'), 1)
+        # The web app only reads runs (0034), even for an Admin: the import worker and commands write them.
+        for who in ('kayden', 'casey', 'sam', 'jordan', 'public'):
+            with self.subTest(who=who), self.assertDbError('42501', 'permission denied'):
+                self.q(who, ins, [self.source, self.users[who]])
+            with self.subTest(who=who), self.assertDbError('42501', 'permission denied'):
+                self.q(who, "UPDATE core_importrun SET status = 'succeeded', finished_at = now()")
         self.assertEqual(self.scalar('sam', 'SELECT count(*) FROM core_importrun'), 1)
         self.assertEqual(self.scalar('casey', 'SELECT count(*) FROM core_importrun'), 0)
         self.assertEqual(self.scalar('kayden', 'SELECT count(*) FROM core_importrun'), 1)
