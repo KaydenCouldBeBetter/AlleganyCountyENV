@@ -29,7 +29,7 @@ Opus reviews each Sonnet branch before Kayden merges it.
 | Dev server port | 8000 | 8001 |
 | Files | `accounts/`, `core/models.py`, migrations and SQL, `config/`, `core/staff_access.py`, `core/refusals.py`, other staff modules | `web/`, its templates, styles and scripts; `core/admin_sites.py`; then the staff home templates |
 | Migrations | the next free number (0031 onward) | none |
-| Decisions | D106–D119 (the prep used D103–D105) | D120–D139 |
+| Decisions | D106–D119, then D140 onward (the prep used D103–D105) | D120–D139 |
 
 - **Branches:** one per feature, from an up-to-date `main`. Each session pushes its branch and opens a PR; Kayden merges.
 - **Commits:** short, with no co-author line; none in PR descriptions either.
@@ -60,6 +60,13 @@ Opus reviews each Sonnet branch before Kayden merges it.
 | #22 to #24 | Server errors from NUL characters, the site page on a phone, accessibility fixes | |
 | #25, #26 | Phase 6 results | `docs/phase-6-testing.md` |
 | #27 | S-02 to S-06 Readings, migrations 0032 and 0033, staff accessibility fixes | `docs/session-11-staff-readings.md` |
+| #28 | Shared docs through #27 | |
+| #29 | S-01/S-11 Staff home pages | `docs/session-11-staff-home.md` |
+| #30 | Cleanup sites listed on each town page (F5) | `docs/session-11-cleanup-list.md` |
+| #31 | Phase 6 results: readings | `docs/phase-6-testing.md` |
+| #32 | S-09 Run an import, its worker and migration 0034; F9, F10 and Log out on phones | `docs/session-11-staff-imports.md` |
+
+Every feature in the agreed order is merged. **Next:** Sonnet retests the fixes, runs the Phase 6 checks for S-01, S-09 and S-11, and links S-09 from the staff home page. After that: the rest of testing, deployment and the demo.
 
 Port 8000 runs from a third worktree, `AlleganyCountyENV-preview`, which only ever has code from `main`: a branch's code may need a column `envdb` doesn't have yet. Update it after the migrations, not before.
 

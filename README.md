@@ -14,18 +14,18 @@ web app for environmental data in Allegany County, NY. Compares pressures (oil a
 PostgreSQL 18 + PostGIS (row-level security, triggers and audit log in SQL) · Django 6.1 (server-rendered) · Leaflet maps and Chart.js charts (both vendored in `static/vendor/`) · Docker Compose for the database. All open source.
 
 ## Status
-Phase 5 (implementation) is in progress. Built and tested (1,337 tests):
+Phase 5 (implementation) is in progress. Built and tested (1,450 tests):
 - the database, security layer and audit log;
 - reference data, including New York's water classes and numeric water-quality standards;
 - town boundaries;
 - the analysis views;
-- the public pages (home map, towns, town summary, a page for every site with its latest results, readings and chart, search, Methods, Data sources);
-- the staff site at `/staff/`: the review queue (validate, reject, add and correct readings, and see their history), users and their roles and towns, sites, import runs, localities, reference data, standards, the audit log and the export log;
+- the public pages (home map, towns, town summary with its cleanup sites, a page for every site with its latest results, readings and chart, search, Methods, Data sources);
+- the staff site at `/staff/`: a home page for Stewards and for Admins, the review queue (validate, reject, add and correct readings, and see their history), users and their roles and towns, sites, running an import, import runs, localities, reference data, standards, the audit log and the export log;
 - importers for USGS daily values, DEC oil and gas wells, DEC cleanup sites, DEC spills and Water Quality Portal samples;
 - accounts: register with email confirmation, sign in with a lockout, password reset, two-step sign-in for Admins, staff access by role with a 30-minute idle sign-out, and My account (signed-in Analysts can include provisional data on the site pages);
 - Analyze, for signed-in Analysts, Stewards and Admins at `/analyze/`: exceedances, proximity, trends and compare towns, each with a logged CSV export, plus saved comparisons and a watchlist.
 
-Not built yet: running an import from the staff site (the commands below work), the staff home page, alerts and climate data. **Backups (US-23) are on hold and not built.** The database is ready for more counties, but the public and Analyst pages show one county, Allegany. That was accepted for this submission (US-21b). Phase 6 test results so far are in `docs/phase-6-testing.md`. Air data is left out by decision (D78). See `docs/session-11-plan.md` (current work), the other `docs/session-11-*.md` files (one per feature), `docs/session-9-progress.md` and `docs/staff-session-progress.md`, the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
+Not built: alerts, climate data and letting Analysts submit readings. The first two will be added only if there is time. **Backups (US-23) are on hold and not built.** The database is ready for more counties, but the public and Analyst pages show one county, Allegany. That was accepted for this submission (US-21b). Phase 6 test results so far are in `docs/phase-6-testing.md`. Air data is left out by decision (D78). See `docs/session-11-plan.md` (current work), the other `docs/session-11-*.md` files (one per feature), `docs/session-9-progress.md` and `docs/staff-session-progress.md`, the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
 
 ## Set up from a clean checkout
 Needs Docker with Compose, Python 3, and the GDAL, GEOS and PROJ system libraries (required by `django.contrib.gis`).
@@ -55,6 +55,12 @@ docker compose up -d --wait                # PostgreSQL/PostGIS: creates roles, 
 ```
 Each import is recorded as an import run. A failed run changes nothing and is recorded as failed. Imports never delete, and never change a value a Steward or Admin has reviewed.
 
+Admins, and Stewards assigned the whole county, can also ask for an import at `/staff/imports/run/`. The web app only saves the request, and a separate worker runs it. **Requests wait until the worker is running:**
+```bash
+.venv/bin/python manage.py run_import_requests          # runs until stopped (Ctrl-C); only one can run at a time
+.venv/bin/python manage.py run_import_requests --once   # runs what is waiting, then stops
+```
+
 ```bash
 # The first Admin (asks for the password twice; refused while an active Admin exists). Two-step sign-in is set up at
 # their first sign-in, with an authenticator app. Everyone else registers at /accounts/register/ as an Analyst.
@@ -74,7 +80,7 @@ Tests run in a separate database (`envdb_test`) and never touch real data. If th
 ## Layout
 | Path | What |
 |---|---|
-| `core/` | Django app: 22 models, hand-written SQL migrations (`core/sql/`), identity middleware, `add_locality` and the `import_*` commands, importers (`core/importers/`) |
+| `core/` | Django app: 25 models plus the audit log, hand-written SQL migrations (`core/sql/`), identity middleware, `add_locality` and the `import_*` commands, importers and the import worker (`core/importers/`) |
 | `web/` | Public pages (home map, towns, town summary, site pages, search, Methods, Data sources) and Analyze (`analyze*.py`, `export.py`) |
 | `config/` | Django settings, URLs, test runner |
 | `db/` | Docker init scripts (`db/init`), bootstrap scripts for existing volumes (`db/bootstrap`), role checks (`db/tests`) |
