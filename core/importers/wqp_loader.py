@@ -26,13 +26,13 @@ FLAG_CODES = ('<', 'e')                # the qualifiers this importer sets (seed
 MAX_EXAMPLES = 5
 
 
-def import_wqp(alias, county, client, *, since=None):
+def import_wqp(alias, county, client, *, since=None, request=None):
     """Import the county's water-quality results since `since` (default 2016-01-01: the whole history, every run).
     Returns (ImportRun, ImportResult)."""
     source = DataSource.objects.using(alias).filter(name=SOURCE_NAME).first()
     if source is None:
         raise ImproperlyConfigured(f'Data source {SOURCE_NAME!r} is missing; run the migrations (0020).')
-    run = start_run(alias, source, locality=county)
+    run = start_run(alias, source, locality=county, request=request)
     loader = _Loader(alias, county, client, source, since or HISTORY_START)
     return run, execute_run(alias, run, loader.load)
 

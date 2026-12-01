@@ -18,12 +18,12 @@ SITE_TYPE = 'spill'
 MAX_EXAMPLES = 5
 
 
-def import_dec_spills(alias, county, client):
+def import_dec_spills(alias, county, client, *, request=None):
     """Import the DEC spills of `county` (a county Locality). Returns (ImportRun, ImportResult)."""
     source = DataSource.objects.using(alias).filter(name=SOURCE_NAME).first()
     if source is None:
         raise ImproperlyConfigured(f'Data source {SOURCE_NAME!r} is missing; run the migrations (0019).')
-    run = start_run(alias, source, locality=county)
+    run = start_run(alias, source, locality=county, request=request)
     return run, execute_run(alias, run, _Loader(alias, county, client, source).load)
 
 
