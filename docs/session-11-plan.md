@@ -44,6 +44,8 @@ Opus reviews each Sonnet branch before Kayden merges it.
 - `POSTGRES_TEST_DB`, so each checkout has its own test database.
 - D104: the Manual entry source (0030).
 - D105: database refusals shown as form errors in the staff site.
+- Fedora's `envdb` was backed up, then migrated through 0030. The unused Alpha, Beta and Zulu sources were removed (audited).
+- Both checkouts passed all 1,047 tests while running at the same time, twice.
 - `feature/analyst-trends` (tip `28bac17`) is not merged, because `main` has its own Trends page. The one thing worth keeping, its caption, is in Sonnet's brief.
 
 ## Found while planning

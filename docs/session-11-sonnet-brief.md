@@ -26,7 +26,6 @@ Report only what you checked. **No migrations.** If a feature seems to need one,
 - Use `web.queries.sources_shown()`, so Manual entry appears only once it is used (D104).
 - Public can't read import runs. `public.source_last_retrieved` (0025, D81) gives only the date of a source's latest successful run; see how the site pages use it. A source with no recorded run, which may include the Census boundaries, must not get an invented date.
 - The mockup's rows are sample data. Air sources are left out (D78). Check what the mockup's "Planned" rows and its standards and OpenStreetMap rows should become, and ask Kayden if it isn't clear. "What we use" has no database column: plan where that text lives, and what a source without any shows.
-- `envdb` may still hold leftover Alpha, Beta and Zulu sources; Opus is dealing with them. Don't filter them out in code.
 
 **Also, as its own commit: the Trends caption.** The flow-class table on A-04 (`web/analyze.py` `FLOW_SHARES_SQL`, `web/analyze_views.py`, `templates/analyze/trends.html`) already leaves out days whose class is `no_baseline`. Say how many, and only when there are some: "3 days had no typical range yet and are not counted." ("1 day had … and is not counted."). Kayden chose this on Nov 30. Test none, one and several, and that the shares still add up to 100%.
 
