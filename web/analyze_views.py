@@ -606,15 +606,17 @@ def trend_results(filters):
         slope, intercept = least_squares([(p['x'], float(p['mean'])) for p in series])
         x0, x1 = series[0]['x'], series[-1]['x']
         line = [[x0, slope * x0 + intercept], [x1, slope * x1 + intercept]]
-    shares = None
+    shares, unclassed = None, 0
     if pair['measure_code'] == 'streamflow':
         found = analyze.flow_class_shares(pair['site_id'], pair['parameter_id'], a_from, a_to, b_from, b_to)
         shares = []
         for key, name in (('a', 'A'), ('b', 'B')):
             if key in found:
-                lower, normal, higher, days = found[key]
+                lower, normal, higher, days, without = found[key]
+                unclassed += without
                 shares.append((name, *(f'{100 * n / days:.1f}%' if days else '—' for n in (lower, normal, higher))))
     return {'summary': summary, 'series': series, 'line': line, 'shares': shares,
+            'unclassed': unclassed,
             'change': None if summary['change_pct'] is None else _signed_pct(summary['change_pct']),
             'slope': None if summary['slope_per_decade'] is None else _slope_text(summary['slope_per_decade'])}
 
