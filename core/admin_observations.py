@@ -4,13 +4,13 @@ docs/session-11-staff-readings.md.
 Row-level security lets any signed-in role read provisional readings in every town, so a Steward's list is limited to
 their towns here. Who may change a reading, and what, is the database's decision (0009, 0032).
 """
-from datetime import datetime, time, timedelta
+from datetime import datetime, time, timedelta, timezone as datetime_timezone
 
 from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.models import CHANGE, LogEntry
-from django.core.exceptions import PermissionDenied
-from django.db import DatabaseError, transaction
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import DatabaseError, connection, transaction
 from django.db.models import Q
 from django.http import Http404, HttpResponseRedirect, QueryDict
 from django.template.response import TemplateResponse
@@ -19,12 +19,12 @@ from django.utils import timezone
 from django.utils.html import format_html
 
 from accounts.staff import STAFF_ROLES, database_role
-from web.display import censored_value
+from web.display import censored_value, format_number, in_sentence
 
 from .admin_sites import staff_towns
 from .admin_text import DISPLAY_TZ, eastern_minute
 from .importers.usgs_loader import SOURCE_NAME as USGS, owned_by_importer
-from .models import DataSource, Locality, Observation, Parameter
+from .models import DataSource, Locality, Observation, ObservationQualifier, Parameter, Qualifier, Site
 from .staff_access import RoleModelAdmin
 
 PROVISIONAL, VALIDATED, REJECTED = 'provisional', 'validated', 'rejected'
@@ -69,6 +69,131 @@ class RejectForm(forms.Form):
         'required': 'Explain why in a sentence or two (at least 10 characters).',
         'min_length': 'Explain why in a sentence or two (at least 10 characters).'},
         help_text='Shown in the audit log and in the reading’s history. At least 10 characters.')
+
+
+FIRST_YEAR = 2016  # readings are kept from 2016 on (requirements, section 2)
+FIRST, SECOND = 'first', 'second'
+# The flags a person may set. The others are USGS's own.
+FLAGS = [('<', '< The actual value is less than the value shown (below the detection limit)'),
+         ('>', '> The actual value is greater than the value shown'), ('e', 'e Estimated value')]
+
+
+def staff_sites(request):
+    """The monitoring sites this person may add readings at. Wells, spills and cleanup sites have none."""
+    sites = Site.objects.filter(site_type__kind='monitoring').select_related('locality').order_by('name', 'pk')
+    role = database_role(request)
+    if role == 'admin':
+        return sites
+    return sites.filter(locality__in=staff_towns(request)) if role == 'steward' else sites.none()
+
+
+def eastern_to_utc(day, at, repeated_hour):
+    """The moment a date and time typed in Eastern time means. settings.TIME_ZONE is UTC, so Django would take it as
+    UTC. Call it only with a date that has been checked: near year 9999 the conversion overflows."""
+    typed = datetime.combine(day, at)
+    first, second = (typed.replace(tzinfo=DISPLAY_TZ, fold=fold).astimezone(datetime_timezone.utc) for fold in (0, 1))
+    if first.astimezone(DISPLAY_TZ).replace(tzinfo=None) != typed:
+        raise ValidationError('This time doesn’t exist: the clocks went forward an hour that night.')
+    if first != second and not repeated_hour:
+        raise ValidationError('This time happened twice, because the clocks went back that night. Choose which one below.')
+    return second if repeated_hour == SECOND else first
+
+
+def lock_reading_slot(site_id, parameter_id, observed_at):
+    """One person at a time may add a reading for this site, measure and moment, until their request ends. Without it,
+    the same form sent twice at once would pass the duplicate check twice."""
+    with connection.cursor() as cursor:
+        cursor.execute('SELECT pg_advisory_xact_lock(hashtext(%s))',
+                       [f'reading:{site_id}:{parameter_id}:{observed_at.isoformat()}'])
+
+
+class SiteChoice(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        return f'{obj.name} · {obj.locality.name}'
+
+
+class MeasureChoice(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        low, high = format_number(obj.plausible_min), format_number(obj.plausible_max)
+        return f'{obj.name} ({obj.canonical_unit.symbol}, {low}–{high})'
+
+
+class AddForm(forms.ModelForm):
+    """S-04. The site list, range and duplicate check come first here; row-level security, the range trigger and 0032's
+    insert rule have the last word."""
+    site = SiteChoice(Site.objects.none(), label='Monitoring site', error_messages={
+        'required': 'Choose a monitoring site.', 'invalid_choice': 'Choose a monitoring site from the list.'})
+    parameter = MeasureChoice(Parameter.objects.select_related('canonical_unit').order_by('name'), label='Measure',
+                              help_text='With its unit and plausible range.')
+    day = forms.DateField(label='Date observed', widget=forms.DateInput(attrs={'type': 'date'}))
+    time = forms.TimeField(label='Time observed', widget=forms.TimeInput(attrs={'type': 'time'}),
+                           help_text='Eastern time, as on a clock in New York.')
+    repeated_hour = forms.ChoiceField(
+        label='If that time happened twice', required=False,
+        choices=[('', 'It didn’t'), (FIRST, 'The first time (daylight time)'), (SECOND, 'The second time (standard time)')],
+        help_text='Only for 1:00 to 1:59 AM on the day the clocks go back.')
+    value = forms.DecimalField(label='Value', max_digits=20, decimal_places=6,
+                               widget=forms.NumberInput(attrs={'step': 'any'}), help_text='In the measure’s unit.')
+    flags = forms.MultipleChoiceField(label='Flags', required=False, choices=FLAGS, widget=forms.CheckboxSelectMultiple)
+    request = None  # set by ObservationAdmin.get_form
+
+    class Meta:
+        model = Observation
+        fields = ['site', 'parameter', 'value']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['site'].queryset = sites = staff_sites(self.request)
+        if database_role(self.request) == 'steward' and not sites.exists():
+            self.fields['site'].help_text = 'There are no monitoring sites in your assigned towns.'
+
+    def clean_flags(self):
+        flags = self.cleaned_data['flags']
+        if '<' in flags and '>' in flags:
+            raise ValidationError('A value can’t be both less than and greater than the one shown.')
+        return flags
+
+    def clean(self):
+        cleaned = super().clean()
+        self.check_value(cleaned.get('parameter'), cleaned.get('value'))
+        if cleaned.get('day') and cleaned.get('time') is not None and 'repeated_hour' in cleaned:
+            try:
+                cleaned['observed_at'] = self.moment(cleaned)
+            except ValidationError as error:
+                self.add_error('time', error)
+        if cleaned.get('site') and cleaned.get('parameter') and cleaned.get('observed_at'):
+            self.check_duplicate(cleaned)
+        return cleaned
+
+    def check_value(self, measure, value):
+        if measure and value is not None and not measure.plausible_min <= value <= measure.plausible_max:
+            unit = measure.canonical_unit.symbol
+            self.add_error('value', f'{format_number(value)} {unit} is outside the plausible range for '
+                                    f'{in_sentence(measure.name)} ({format_number(measure.plausible_min)}–'
+                                    f'{format_number(measure.plausible_max)} {unit}). Check the decimal point or the unit.')
+
+    @staticmethod
+    def moment(cleaned):
+        now = timezone.now()
+        if cleaned['day'].year < FIRST_YEAR:
+            raise ValidationError(f'Readings are kept from {FIRST_YEAR} on.')
+        future = ValidationError('The time can’t be in the future.')
+        if cleaned['day'] > now.astimezone(DISPLAY_TZ).date():
+            raise future
+        moment = eastern_to_utc(cleaned['day'], cleaned['time'], cleaned['repeated_hour'])
+        if moment > now:
+            raise future
+        return moment
+
+    def check_duplicate(self, cleaned):
+        site, measure, moment = cleaned['site'], cleaned['parameter'], cleaned['observed_at']
+        lock_reading_slot(site.pk, measure.pk, moment)
+        same = Observation.objects.filter(
+            site=site, parameter=measure, observed_at=moment, data_source__name=DataSource.MANUAL,
+        ).exclude(status=REJECTED).values_list('pk', flat=True).first()
+        if same:
+            self.add_error(None, f'This site already has a reading entered by hand for this measure and time (#{same}). '
+                                 'Nothing was saved. To change that reading, correct it or reject it.')
 
 
 def flag_codes(reading):
@@ -196,14 +321,45 @@ class ObservationAdmin(RoleModelAdmin):
     list_per_page = 50
     show_full_result_count = False
     actions = ['validate_selected', 'reject_selected']
-    fields = readonly_fields = ('site_text', 'town_text', 'measure', 'observed', 'value_text', 'status_badge',
-                                'provenance')
+    readonly_fields = ('site_text', 'town_text', 'measure', 'observed', 'value_text', 'status_badge', 'provenance')
 
     view_roles = ('steward', 'admin')
+    add_roles = ('steward', 'admin')
 
     def lookup_allowed(self, lookup, value, request=None):
         """Only the filters above: no reading other fields (or people's) through the URL."""
         return lookup in {f.parameter_name for f in self.list_filter}
+
+    # --- add (S-04) -------------------------------------------------------------------------------------
+    def get_fieldsets(self, request, obj=None):
+        if obj is not None:
+            return [(None, {'fields': self.readonly_fields})]
+        # A description isn't escaped, so format_html escapes the name.
+        about = format_html('Entered by {} (manual entry), from the source Manual entry. The reading is provisional until '
+                            'someone reviews it.', person_name(request.user))
+        return [('Where and what', {'fields': ('site', 'parameter')}),
+                ('Reading', {'fields': ('day', 'time', 'repeated_hour', 'value', 'flags'), 'description': about})]
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        if obj is None:
+            kwargs['form'] = AddForm
+        form = super().get_form(request, obj, change=change, **kwargs)
+        form.request = request
+        return form
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        return db_field.formfield(**kwargs)  # no "add another" or "view" links beside the lists
+
+    def save_model(self, request, obj, form, change):
+        if change:
+            raise PermissionDenied
+        obj.observed_at = form.cleaned_data['observed_at']
+        obj.entered_by, obj.status = request.user, PROVISIONAL
+        obj.data_source = DataSource.objects.get(name=DataSource.MANUAL)
+        obj.save(force_insert=True)
+        for flag in Qualifier.objects.filter(code__in=form.cleaned_data['flags']):
+            ObservationQualifier.objects.create(observation=obj, qualifier=flag)
+        messages.info(request, 'It is provisional until someone reviews it.')
 
     def has_review_permission(self, request):
         return self._role_in(request, STAFF_ROLES)
