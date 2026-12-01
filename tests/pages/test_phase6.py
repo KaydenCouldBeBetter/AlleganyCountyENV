@@ -54,13 +54,38 @@ class RoleMatrixTests(Phase6Case):
                 self.assertRegex(self.get(path, None)['Location'], r'^/(accounts|staff)/login/')
 
 
+class ReadingPageTests(Phase6Case):
+    """S-02 to S-06. The security fixtures: sam is Alfred's Steward; alfred_* readings are in Alfred and almond_* are
+    not, with one validated (V), provisional (P) and rejected (R) each."""
+    LIST = '/staff/core/observation/'
+
+    def test_the_reading_pages_by_every_role(self):
+        mine = self.obs['alfred_P']
+        for path in (self.LIST, f'{self.LIST}add/', f'{self.LIST}{mine}/change/', f'{self.LIST}{mine}/history/'):
+            for who, wanted in zip(ROLES, (302, 403, 200, 200)):
+                with self.subTest(path=path, who=who or 'public'):
+                    self.assertEqual(self.status(who, path), wanted)
+
+    def test_another_towns_reading_for_a_steward(self):
+        for key in ('almond_V', 'almond_P'):          # Sam may read these, not change them
+            with self.subTest(reading=key):
+                page = self.get(f'{self.LIST}{self.obs[key]}/change/', 'sam')
+                self.assertEqual(page.status_code, 200)
+                self.assertNotIn('name="_save"', page.content.decode())
+                self.assertEqual(self.status('sam', f'{self.LIST}{self.obs[key]}/history/'), 403)
+        self.assertEqual(self.status('sam', f'{self.LIST}{self.obs["almond_R"]}/change/'), 302)   # may not read it
+        self.assertEqual(self.status('kayden', f'{self.LIST}{self.obs["almond_R"]}/change/'), 200)
+
+
 class CsrfTests(Phase6Case):
     def test_every_form_target_refuses_a_post_without_the_token(self):
         paths = ['/accounts/login/', '/accounts/logout/', '/accounts/register/', '/accounts/password-reset/',
                  '/accounts/verify/resend/', '/accounts/profile/', '/accounts/2fa/setup/', '/accounts/2fa/verify/',
                  '/saved/new/', '/saved/1/rename/', '/saved/1/delete/', '/watchlist/follow/', '/watchlist/1/unfollow/',
                  *(f'/analyze/{t}/export/' for t in ('exceedances', 'proximity', 'trends', 'compare')),
-                 '/staff/core/site/add/', '/staff/core/unit/add/', '/staff/login/', '/staff/logout/']
+                 '/staff/core/site/add/', '/staff/core/unit/add/', '/staff/login/', '/staff/logout/',
+                 '/staff/core/observation/add/', f'/staff/core/observation/{self.obs["alfred_P"]}/change/',
+                 '/staff/core/observation/review/validate/', '/staff/core/observation/review/reject/']
         cur = connections[DB].cursor()
         cur.execute('RESET ROLE')
         client = Client(enforce_csrf_checks=True)
