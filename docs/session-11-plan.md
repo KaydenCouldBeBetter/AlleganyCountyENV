@@ -7,14 +7,15 @@
 |---|---|---|
 | Opus | S-12 users and roles (`feature/staff-users`) | Must |
 | Opus | S-02 to S-06 review, enter and correct readings | Must |
-| Opus | S-09 imports and S-18 backups: a worker, the backup and restore scripts | Must |
+| Opus | S-09 imports | Must |
+| On hold | S-18 backups, with the backup and restore scripts (below) | Must |
 | Opus | A-09 alerts | Should |
 | Opus | Deployment | Phase 7 |
 | Opus | A-10 submit a reading | Could |
 | Sonnet | G-12 data sources (`feature/data-sources`), with the small Trends caption | Supports US-20 |
 | Sonnet | S-07/S-08 sites | Must |
 | Sonnet | A-05 compare towns, then A-06 saved comparisons (`docs/session-10-analyst-plan.md`) | Should |
-| Sonnet | S-01/S-11 staff homes, once S-02 and S-18 are merged | Supports Must |
+| Sonnet | S-01/S-11 staff homes, once S-02 is merged (no backup panel while S-18 is on hold) | Supports Must |
 | Sonnet | A-08 watchlist (its last-alert column needs A-09) | Should |
 | Sonnet | R9 climate import, after Opus adds its site type and any other migration | Should |
 
@@ -67,9 +68,10 @@ Port 8000 runs from a third worktree, `AlleganyCountyENV-preview`, which only ev
 ## Open questions (asked Nov 30, not answered: don't assume)
 | # | Before | Question | Recommended |
 |---|---|---|---|
-| 8 | S-09 | Who may run imports? | Admins, and Stewards assigned the whole county |
-| 9 | S-09, S-18 | Where does the off-machine backup go, and does a separate worker run imports and backups? | Kayden chooses the place. Yes to the worker: the web app only saves a request |
+| 9 | S-09 | Does a separate worker run imports, with the web app only saving a request? | Yes, so web requests never use the import login |
 
-**Answered Nov 30:** 10 is in `docs/session-11-staff-users.md` (U1–U3); Admins may reset each other's 2FA there, as A-4 says. 6: a correction needs a reason, which the database requires and saves; re-imports can't overwrite it; its status doesn't change, so a corrected validated reading stays public. 7 (Dec 1): a Steward sees a reading's full history, with staff names but no emails, for sites in their assigned towns only.
+**Answered Nov 30:** 10 is in `docs/session-11-staff-users.md` (U1–U3); Admins may reset each other's 2FA there, as A-4 says. 6: a correction needs a reason, which the database requires and saves; re-imports can't overwrite it; its status doesn't change, so a corrected validated reading stays public. 7 (Dec 1): a Steward sees a reading's full history, with staff names but no emails, for sites in their assigned towns only. 8 (Dec 1): Admins and Stewards assigned the whole county may run imports.
+
+**Backups are on hold (Kayden, Dec 1):** S-18, the backup and restore scripts and the off-machine copy may be left out of the graded version, and come back only if there is time. US-23 and NFR R1 are in the approved requirements (US-23 is a Must), so if they are left out, the README and the cover page must say so.
 
 Also unanswered: the due date, and whether Prof. Enke approved Phase 4 and the 3 quiz answers.
