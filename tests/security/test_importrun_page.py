@@ -65,7 +65,7 @@ class ImportRunPageTests(StaffPageCase):
     def test_columns(self):
         self.seed()
         r = self.get('kayden')
-        self.assertEqual(self.col(r, 'by')[0], 'sam')
+        self.assertEqual(self.col(r, 'by')[0], f'User #{self.sam}')  # no name on file; never the username, an email
         self.assertIn('scheduled', self.col(r, 'by'))
         self.assertIn('Failed', self.col(r, 'status_badge'))
         self.assertIn('Succeeded', self.col(r, 'status_badge'))

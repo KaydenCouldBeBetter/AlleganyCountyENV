@@ -1,0 +1,58 @@
+{% extends "admin/base_site.html" %}
+{% load l10n %}
+{% comment %}S-09 (screens/staff/S09-done.html, S09-failed.html), from core.admin_imports. It never reloads itself, which
+can interrupt a screen reader (WCAG 2.2.1, 3.2.5). Times are Eastern.{% endcomment %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+<li><a href="{% url 'admin:index' %}">Home</a></li>
+<li><a href="{% url 'admin:core_importrun_changelist' %}">Import runs</a></li>
+<li><a href="{% url 'staff_import_run' %}">Run an import</a></li>
+<li aria-current="page">Request #{{ asked.pk|unlocalize }}</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+{% if asked.status == 'failed' %}
+<div class="errornote" role="alert"><div>{{ asked.error_message }}{% if not says_unchanged %}<br>Nothing was changed.{% endif %}</div></div>
+{% elif asked.status == 'waiting' %}
+<p>Your place is saved. The import starts when the import worker is free, usually within seconds. You can leave this page.</p>
+{% if no_worker %}<p><strong>The import worker may not be running.</strong> {% if is_admin %}Start it on the server with <code>manage.py run_import_requests</code>.{% else %}Ask an Admin to start it.{% endif %} This request will wait until then.</p>{% endif %}
+{% elif asked.status == 'running' %}
+<p>Fetching the data now. Nothing changes until it has all arrived. You can leave this page.</p>
+{% if slow %}<p><strong>This is taking longer than usual.</strong> If the import worker has stopped, this request will be marked failed when the worker is started again.</p>{% endif %}
+{% endif %}
+
+<fieldset class="module aligned">
+<h2>Request #{{ asked.pk|unlocalize }}</h2>
+<div class="form-row"><span class="ae-row-label">Source</span><div class="readonly">{{ about.label }}<br><span class="ae-caption">{{ source_name }}</span></div></div>
+<div class="form-row"><span class="ae-row-label">Area</span><div class="readonly">{{ about.county }}</div></div>
+<div class="form-row"><span class="ae-row-label">Status</span><div class="readonly"><span class="ae-badge ae-badge--{{ about.badge }}">{{ about.status }}</span></div></div>
+<div class="form-row"><span class="ae-row-label">Asked for</span><div class="readonly">{{ about.asked }} ET by {{ about.by }}</div></div>
+{% if asked.started_at %}<div class="form-row"><span class="ae-row-label">Started</span><div class="readonly">{{ started }} ET</div></div>{% endif %}
+{% if asked.finished_at %}<div class="form-row"><span class="ae-row-label">Finished</span><div class="readonly">{{ finished }} ET{% if took %} ({{ took }}){% endif %}</div></div>{% endif %}
+{% if run %}<div class="form-row"><span class="ae-row-label">Import run</span><div class="readonly"><a href="{% url 'admin:core_importrun_change' run.pk %}">#{{ run.pk|unlocalize }}</a></div></div>{% endif %}
+{% if results and run.file_sha256 %}<div class="form-row"><span class="ae-row-label">Retrieved data</span><div class="readonly import-checksum">{% if run.file_size_bytes %}{{ run.file_size_bytes|filesizeformat }}, {% endif %}SHA-256 <span class="ae-code">{{ run.file_sha256 }}</span></div></div>{% endif %}
+</fieldset>
+
+{% if results %}
+<div class="results" role="region" aria-label="Results" tabindex="0">
+<table>
+<thead><tr><th scope="col">Result</th><th scope="col" class="ae-num">Rows</th><th scope="col">What it means</th></tr></thead>
+<tbody>{% for row in results %}
+<tr><th scope="row">{{ row.name }}</th><td class="ae-num">{{ row.rows }}</td><td>{{ row.meaning }}</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+{% if warnings %}
+<h2>Warnings</h2>
+<ul>{% for line in warnings %}<li>{{ line }}</li>{% endfor %}</ul>
+{% endif %}
+{% endif %}
+
+<div class="submit-row">
+{% if in_progress %}<a role="button" class="button default" href="{% url 'staff_import_request' asked.pk %}">Check again</a>{% endif %}
+{% if may_ask %}<a role="button" class="button default" href="{% url 'staff_import_run' %}?importer={{ asked.importer }}">Try again</a>{% endif %}
+<a role="button" class="button cancel-link" href="{% url 'admin:core_importrun_changelist' %}">All import runs</a>
+</div>
+{% endblock %}
