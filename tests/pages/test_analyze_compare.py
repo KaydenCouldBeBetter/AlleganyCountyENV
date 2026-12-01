@@ -140,6 +140,11 @@ class ComparePageTests(CompareFixture):
         self.assertEqual(rows['Wellsville'], ['1', '&lt;0.01 /km²', '1', '1'])
         self.assertEqual(rows['County'][0], '4')
 
+    def test_the_county_row_counts_every_town_not_only_those_picked(self):
+        _, rows = self.table(self.page(towns(ALFRED, ALMOND)))
+        # Wellsville's well, monitoring site and exceedance (2020) are in the county though it isn't picked.
+        self.assertEqual(rows['County'], ['4', '0.01 /km²', '6', '4'])
+
     def test_the_measure_is_not_listed_twice(self):
         head, rows = self.table(self.page(towns(ALFRED, ALMOND) + '&measure=monitoring_sites'))
         self.assertEqual(head[1:3], ['Monitoring sites', 'Monitoring sites per km²'])
