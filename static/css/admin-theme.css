@@ -46,7 +46,8 @@ html:not([data-theme]) {
 .ae-admin .inline-group .tabular td.original p { display: none; }
 .ae-admin .inline-group .tabular tr.has_original td { padding-top: var(--space-2); }
 /* The page's subtitle can be a long email address. */
-.ae-admin #content > h2 { overflow-wrap: anywhere; }
+.ae-admin #content .titles { min-width: 0; }
+.ae-admin #content .titles h2 { overflow-wrap: anywhere; }
 
 /* Phone: the pencil, plus and eye links beside a dropdown wrap under it instead of pushing the form wider than the screen. */
 @media (max-width: 767px) {
