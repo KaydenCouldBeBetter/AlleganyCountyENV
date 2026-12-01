@@ -105,6 +105,21 @@ class SecurityTestCase(TestCase):
         return self.q(who, sql, params, role)[0][0]
 
     @contextmanager
+    def logged_in_as_migrator(self):
+        """The connection as settings.DATABASES['migrator'] opens it: logged in as envdb_migrator, acting as
+        envdb_owner. A command's SET LOCAL ROLE NONE then gives envdb_migrator, as it does for real; after only
+        SET ROLE it would give the superuser, and a missing grant or policy would go unnoticed."""
+        cur = connections[DB].cursor()
+        cur.execute('RESET ROLE')
+        cur.execute("SELECT set_config('app.user_id', '', true)")
+        cur.execute('SET LOCAL SESSION AUTHORIZATION envdb_migrator')
+        cur.execute('SET LOCAL ROLE envdb_owner')
+        try:
+            yield
+        finally:
+            cur.execute('RESET SESSION AUTHORIZATION')
+
+    @contextmanager
     def assertDbError(self, sqlstate, fragment=None):
         """The block must fail with exactly this SQLSTATE (and message fragment), not just any error."""
         with self.assertRaises(DatabaseError) as cm:

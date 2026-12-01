@@ -251,8 +251,8 @@ class AdminSessionTests(TwoStepTestCase):
         self.assertRedirects(self.sign_in_admin(), '/', fetch_redirect_response=False)
         self.assertEqual(self.visit('/staff/').status_code, 200)
         out = StringIO()
-        connections[DB].cursor().execute('RESET ROLE')
-        call_command('reset_2fa', email=' Kayden@Example.org ', database=DB, stdout=out)
+        with self.logged_in_as_migrator():
+            call_command('reset_2fa', email=' Kayden@Example.org ', database=DB, stdout=out)
         self.assertIn('Removed two-step sign-in for kayden@example.org.', out.getvalue())
         self.assertFalse(self.kayden_devices().exists() or self.kayden_devices(StaticDevice).exists())
         self.assertEqual(self.visit('/staff/').status_code, 302)  # the session ended at its next request
@@ -261,11 +261,11 @@ class AdminSessionTests(TwoStepTestCase):
         self.assertRedirects(self.sign_in('kayden@example.org'), '/accounts/2fa/setup/', fetch_redirect_response=False)
 
     def test_reset_2fa_for_an_unknown_email_or_an_account_without_it(self):
-        connections[DB].cursor().execute('RESET ROLE')
-        with self.assertRaisesMessage(CommandError, 'No account uses nobody@example.org.'):
-            call_command('reset_2fa', email='nobody@example.org', database=DB, stdout=StringIO())
         out = StringIO()
-        call_command('reset_2fa', email='sam@example.org', database=DB, stdout=out)
+        with self.logged_in_as_migrator():
+            with self.assertRaisesMessage(CommandError, 'No account uses nobody@example.org.'):
+                call_command('reset_2fa', email='nobody@example.org', database=DB, stdout=StringIO())
+            call_command('reset_2fa', email='sam@example.org', database=DB, stdout=out)
         self.assertIn('had no two-step sign-in set up; nothing changed.', out.getvalue())
 
 

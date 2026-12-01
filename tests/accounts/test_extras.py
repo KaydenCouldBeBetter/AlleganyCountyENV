@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import connections
 from django.test import Client, override_settings
 from django.utils import timezone
 
@@ -94,9 +95,16 @@ class ResendFromSignInTests(RegisterTestCase):
 class PurgeTests(RegisterTestCase):
     def purge(self, *args, **options):
         out = StringIO()
-        self.as_owner()
-        call_command('purge_unconfirmed', *args, database=DB, stdout=out, **options)
+        with self.logged_in_as_migrator():
+            call_command('purge_unconfirmed', *args, database=DB, stdout=out, **options)
         return out.getvalue()
+
+    def test_the_command_really_runs_as_the_migrator(self):
+        with self.logged_in_as_migrator():
+            cur = connections[DB].cursor()
+            cur.execute('SET LOCAL ROLE NONE')
+            cur.execute('SELECT current_user, rolsuper FROM pg_roles WHERE rolname = current_user')
+            self.assertEqual(cur.fetchone(), ('envdb_migrator', False))
 
     def emails_in_use(self):
         self.as_owner()
