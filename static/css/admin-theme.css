@@ -112,3 +112,7 @@ html:not([data-theme]) {
   .ae-admin #toolbar form #searchbar { flex: 1 1 0; min-width: 0; height: var(--control-h-touch); }
   .ae-admin #changelist-search .quiet { flex: 1 0 100%; width: auto; margin: 0; }
 }
+/* Tabbing to a sort link in the last column of a wide list left it half hidden behind the filter column: the table's frame
+   scrolls only when the link is wholly out of view, and a few pixels showed. Space kept at the edges makes it scroll
+   (WCAG 2.4.7 and 2.4.11; Phase 6 finding F12). */
+.ae-admin .results { scroll-padding-inline: 3rem; }
