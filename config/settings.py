@@ -151,12 +151,13 @@ if os.environ.get('POSTGRES_PASSWORD'):
     }
 
 # `manage.py test` runs against ${POSTGRES_DB}_test, never the working database: the tests assert exact
-# row counts and write fixtures, which cannot share a database with real data. Created by
+# row counts and write fixtures, which cannot share a database with real data. A second checkout (a git worktree)
+# sets POSTGRES_TEST_DB in its own .env, so both can run tests at the same time. Created by
 # db/init/01-roles-schemas.sh on a fresh volume and db/bootstrap/test-database.sh on an existing one.
 # config/test_runner.py refuses to run if any alias still points somewhere else.
 if sys.argv[1:2] == ['test']:
     for _db in DATABASES.values():
-        _db['NAME'] = f"{os.environ['POSTGRES_DB']}_test"
+        _db['NAME'] = os.environ.get('POSTGRES_TEST_DB') or f"{os.environ['POSTGRES_DB']}_test"
 
 
 # Password validation
