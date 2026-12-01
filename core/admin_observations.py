@@ -107,6 +107,22 @@ def lock_reading_slot(site_id, parameter_id, observed_at):
                        [f'reading:{site_id}:{parameter_id}:{observed_at.isoformat()}'])
 
 
+def check_range(form, measure, value):
+    """The database refuses these too (observation_check_range); this says it beside the value."""
+    if measure and value is not None and not measure.plausible_min <= value <= measure.plausible_max:
+        unit = measure.canonical_unit.symbol
+        form.add_error('value', f'{format_number(value)} {unit} is outside the plausible range for '
+                                f'{in_sentence(measure.name)} ({format_number(measure.plausible_min)}–'
+                                f'{format_number(measure.plausible_max)} {unit}). Check the decimal point or the unit.')
+
+
+def may_change(request, reading):
+    """Whether the pages offer this person changes to this reading. Row-level security decides for real."""
+    role = database_role(request)
+    return role == 'admin' or (role == 'steward'
+                               and staff_towns(request).filter(pk=reading.site.locality_id).exists())
+
+
 class SiteChoice(forms.ModelChoiceField):
     def label_from_instance(self, obj):
         return f'{obj.name} · {obj.locality.name}'
@@ -155,7 +171,7 @@ class AddForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        self.check_value(cleaned.get('parameter'), cleaned.get('value'))
+        check_range(self, cleaned.get('parameter'), cleaned.get('value'))
         if cleaned.get('day') and cleaned.get('time') is not None and 'repeated_hour' in cleaned:
             try:
                 cleaned['observed_at'] = self.moment(cleaned)
@@ -164,13 +180,6 @@ class AddForm(forms.ModelForm):
         if cleaned.get('site') and cleaned.get('parameter') and cleaned.get('observed_at'):
             self.check_duplicate(cleaned)
         return cleaned
-
-    def check_value(self, measure, value):
-        if measure and value is not None and not measure.plausible_min <= value <= measure.plausible_max:
-            unit = measure.canonical_unit.symbol
-            self.add_error('value', f'{format_number(value)} {unit} is outside the plausible range for '
-                                    f'{in_sentence(measure.name)} ({format_number(measure.plausible_min)}–'
-                                    f'{format_number(measure.plausible_max)} {unit}). Check the decimal point or the unit.')
 
     @staticmethod
     def moment(cleaned):
@@ -194,6 +203,50 @@ class AddForm(forms.ModelForm):
         if same:
             self.add_error(None, f'This site already has a reading entered by hand for this measure and time (#{same}). '
                                  'Nothing was saved. To change that reading, correct it or reject it.')
+
+
+NEED_REASON = 'Give a reason for the correction (at least 10 characters).'
+STALE = ('Someone else changed this reading, or an import did, while you had it open. Nothing was saved. Open the reading '
+         'again to see it as it is now.')
+
+
+class CorrectForm(forms.ModelForm):
+    """S-05. Only the value, with a new reason each time (0032). The status stays as it is (answer 6)."""
+    value = forms.DecimalField(label='Value', max_digits=20, decimal_places=6,
+                               widget=forms.NumberInput(attrs={'step': 'any'}))
+    reason = forms.CharField(
+        label='Reason for the correction', required=False, min_length=10, max_length=500,
+        widget=forms.Textarea(attrs={'rows': 3}), error_messages={'min_length': NEED_REASON},
+        help_text='Needed when the value changes: at least 10 characters. Saved in the audit log and the reading’s history.')
+    opened = forms.CharField(widget=forms.HiddenInput, required=False)
+
+    class Meta:
+        model = Observation
+        fields = ['value']
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # As they are now: a save locks the reading before reading it (ObservationAdmin.get_object).
+        self.state, self.before = snapshot(self.instance), self.instance.value
+        self.initial.update(opened=self.state, value=f'{self.before.normalize():f}')
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('opened') != self.state:
+            raise ValidationError(STALE, code='stale')
+        value, reason = cleaned.get('value'), cleaned.get('reason')
+        if value is None or 'reason' in self.errors:
+            return cleaned
+        if value == self.before:
+            if reason:
+                self.add_error('value', 'The value hasn’t changed. Change it, or clear the reason.')
+            return cleaned
+        check_range(self, self.instance.parameter, value)
+        if not reason:
+            self.add_error('reason', NEED_REASON)
+        elif reason == self.instance.correction_reason:
+            self.add_error('reason', 'This is the same as for the last correction. Say why you are changing it this time.')
+        return cleaned
 
 
 def flag_codes(reading):
@@ -224,6 +277,56 @@ def person_name(user):
 def _id(value):
     """An id from the URL, or None. ASCII digits only, and few enough for a bigint (int() raises past 4,300)."""
     return int(value) if value and value.isascii() and value.isdigit() and len(value) < 19 else None
+
+
+HISTORY = ('occurred_at', 'user_name', 'db_role', 'action', 'old_value', 'new_value', 'old_status', 'new_status',
+           'old_observed_at', 'new_observed_at', 'reject_reason', 'correction_reason', 'flag_id', 'import_run_id')
+
+
+def history_rows(reading):
+    """S-06's rows, oldest first: one for each thing an audit entry changed. Plain text; the template escapes it."""
+    with connection.cursor() as cursor:
+        cursor.execute(f'SELECT {", ".join(HISTORY)} FROM public.observation_history(%s)', [reading.pk])
+        entries = [dict(zip(HISTORY, row)) for row in cursor.fetchall()]
+    flags = {q.pk: f'{q.code}: {q.meaning}' for q in Qualifier.objects.filter(pk__in=[e['flag_id'] for e in entries])}
+    unit, rows = reading.parameter.canonical_unit.symbol, []
+    for e in entries:
+        imported = e['db_role'] == 'envdb_import'
+        run = f'Import #{e["import_run_id"]}' if e['import_run_id'] and (imported or e['action'] == 'INSERT') else ''
+        who = e['user_name'] or ('Import' if imported else 'System')  # never a database login's name
+        rows += [{'when': eastern_minute(e['occurred_at']), 'who': who, 'action': action, 'field': field, 'old': old,
+                  'new': new, 'reason': reason or run} for action, field, old, new, reason in _changes(e, unit, flags)]
+    return rows
+
+
+def _changes(e, unit, flags):
+    """(action, field, old, new, reason) for each thing one entry of observation_history changed."""
+    def value(number):
+        return f'{format_number(number)} {unit}'
+
+    flag = flags.get(e['flag_id'], 'Unknown flag')
+    if e['action'] == 'INSERT':
+        return [('Created', 'Value and status', '', f'{value(e["new_value"])} · {e["new_status"].capitalize()}', '')]
+    if e['action'] == 'DELETE':
+        return [('Deleted', 'Value and status', f'{value(e["old_value"])} · {e["old_status"].capitalize()}', '', '')]
+    if e['action'] == 'FLAG_ADDED':
+        return [('Flag added', 'Flag', '', flag, '')]
+    if e['action'] == 'FLAG_REMOVED':
+        return [('Flag removed', 'Flag', flag, '', '')]
+    if e['action'] == 'FLAG_CHANGED':
+        return [('Flag changed', 'Flag', '', flag, '')]
+    changes = []
+    if e['old_value'] != e['new_value']:
+        changes.append(('Corrected' if e['user_name'] else 'Updated', 'Value', value(e['old_value']),
+                        value(e['new_value']), e['correction_reason']))
+    if e['old_observed_at'] != e['new_observed_at']:
+        changes.append(('Updated', 'Time observed (ET)', eastern_minute(e['old_observed_at']),
+                        eastern_minute(e['new_observed_at']), ''))
+    if e['old_status'] != e['new_status']:
+        action = {VALIDATED: 'Validated again' if e['old_status'] == REJECTED else 'Validated', REJECTED: 'Rejected',
+                  PROVISIONAL: 'Returned to provisional'}[e['new_status']]
+        changes.append((action, 'Status', e['old_status'].capitalize(), e['new_status'].capitalize(), e['reject_reason']))
+    return changes or [('Updated', 'Other details', '', '', '')]
 
 
 class _DefaultFilter(admin.SimpleListFilter):
@@ -321,19 +424,52 @@ class ObservationAdmin(RoleModelAdmin):
     list_per_page = 50
     show_full_result_count = False
     actions = ['validate_selected', 'reject_selected']
-    readonly_fields = ('site_text', 'town_text', 'measure', 'observed', 'value_text', 'status_badge', 'provenance')
+    change_form_template = 'admin/core/observation/change_form.html'
+    details = ('site_text', 'town_text', 'measure', 'observed', 'value_text', 'flags_text', 'status_badge', 'review_text',
+               'provenance', 'correction_text')
 
     view_roles = ('steward', 'admin')
     add_roles = ('steward', 'admin')
+    change_roles = ('steward', 'admin')
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and (obj is None or may_change(request, obj))
 
     def lookup_allowed(self, lookup, value, request=None):
         """Only the filters above: no reading other fields (or people's) through the URL."""
         return lookup in {f.parameter_name for f in self.list_filter}
 
-    # --- add (S-04) -------------------------------------------------------------------------------------
+    def get_object(self, request, object_id, from_field=None):
+        """Any reading this person may read, not only those they list: one in another town opens view-only and says
+        why. For a save, lock it first, so every check sees what a change in progress left."""
+        pk = _id(object_id)
+        if pk is None:
+            return None
+        if request.method == 'POST':
+            lock_readings(Observation.objects.filter(pk=pk))
+        return self.with_details(Observation.objects.filter(pk=pk)).first()
+
+    # --- add (S-04) and correct (S-05) ------------------------------------------------------------------
+    def get_readonly_fields(self, request, obj=None):
+        return () if obj is None else self.details
+
     def get_fieldsets(self, request, obj=None):
+        # A description isn't escaped: format_html escapes the names put into it.
+        if obj is not None and not self.has_change_permission(request, obj):
+            mine = ', '.join(t.name for t in staff_towns(request)) or 'none'
+            return [('Reading', {'fields': self.details, 'description': format_html(
+                'This reading is at a site in the Town of {}, which isn’t one of your assigned towns ({}), so you can’t '
+                'change it. Ask an Admin to assign {} to you, or open a reading in your towns.',
+                obj.site.locality.name, mine, obj.site.locality.name)})]
         if obj is not None:
-            return [(None, {'fields': self.readonly_fields})]
+            about = ['The old value is kept in the history. The status doesn’t change.']
+            if obj.status == VALIDATED:
+                about.append('This reading is validated, so the corrected value appears on public pages at once.')
+            if obj.import_run_id and owned_by_importer(obj):
+                about.append(f'Once corrected, it will no longer be updated by imports from {obj.data_source.name}.')
+            return [('Reading', {'fields': self.details}),
+                    ('Correct the value', {'fields': ('value', 'reason', 'opened'),
+                                           'description': format_html('{}', ' '.join(about))})]
         # A description isn't escaped, so format_html escapes the name.
         about = format_html('Entered by {} (manual entry), from the source Manual entry. The reading is provisional until '
                             'someone reviews it.', person_name(request.user))
@@ -343,6 +479,8 @@ class ObservationAdmin(RoleModelAdmin):
     def get_form(self, request, obj=None, change=False, **kwargs):
         if obj is None:
             kwargs['form'] = AddForm
+        elif self.has_change_permission(request, obj):
+            kwargs['form'] = CorrectForm
         form = super().get_form(request, obj, change=change, **kwargs)
         form.request = request
         return form
@@ -352,7 +490,12 @@ class ObservationAdmin(RoleModelAdmin):
 
     def save_model(self, request, obj, form, change):
         if change:
-            raise PermissionDenied
+            if form.cleaned_data['value'] != form.before:
+                obj.correction_reason = form.cleaned_data['reason']
+                # Only these two: anything else someone has just changed stays. If row-level security hides the row,
+                # this raises NotUpdated, which refusal_message explains.
+                obj.save(update_fields=['value', 'correction_reason'])
+            return
         obj.observed_at = form.cleaned_data['observed_at']
         obj.entered_by, obj.status = request.user, PROVISIONAL
         obj.data_source = DataSource.objects.get(name=DataSource.MANUAL)
@@ -360,6 +503,30 @@ class ObservationAdmin(RoleModelAdmin):
         for flag in Qualifier.objects.filter(code__in=form.cleaned_data['flags']):
             ObservationQualifier.objects.create(observation=obj, qualifier=flag)
         messages.info(request, 'It is provisional until someone reviews it.')
+
+    def render_change_form(self, request, context, add=False, change=False, form_url='', obj=None):
+        # The template shows the history link and these buttons only where show_tools is true.
+        context.update(show_tools=bool(obj) and self.has_change_permission(request, obj), reviews=[
+            {'what': what, 'label': f'{verb}…'} for what, (status, verb, _) in REVIEWS.items()
+            if obj and obj.status != status])
+        return super().render_change_form(request, context, add=add, change=change, form_url=form_url, obj=obj)
+
+    # --- history (S-06) ---------------------------------------------------------------------------------
+    def history_view(self, request, object_id, extra_context=None):
+        """The audit log's entries for one reading, instead of Django's own log, so imports show too. What a Steward
+        may see is decided by observation_history (0033), not by the check here."""
+        reading = self.get_object(request, object_id)
+        if not self.has_view_permission(request, reading):
+            raise PermissionDenied
+        if reading is None:
+            return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)
+        if not may_change(request, reading):
+            raise PermissionDenied
+        return TemplateResponse(request, 'admin/core/observation/history.html', {
+            **self.admin_site.each_context(request), 'opts': self.opts, 'title': f'Change history: reading {reading.pk}',
+            'reading': reading, 'about': f'{reading.site.name} · {reading.parameter.name} · '
+                                         f'{eastern_minute(reading.observed_at)} ET',
+            'rows': history_rows(reading), **(extra_context or {})})
 
     def has_review_permission(self, request):
         return self._role_in(request, STAFF_ROLES)
@@ -370,7 +537,8 @@ class ObservationAdmin(RoleModelAdmin):
     @staticmethod
     def with_details(readings):
         return (readings
-                .select_related('site__locality', 'parameter__canonical_unit', 'data_source', 'entered_by__account')
+                .select_related('site__locality', 'parameter__canonical_unit', 'data_source', 'entered_by__account',
+                                'reviewed_by__account', 'corrected_by__account')
                 .prefetch_related('qualifiers').order_by('observed_at', 'pk'))
 
     def changelist_view(self, request, extra_context=None):
@@ -509,6 +677,23 @@ class ObservationAdmin(RoleModelAdmin):
         """With its "<" or ">" flag, as the public pages show it: "< 5" is not 5."""
         flags = ''.join(code for code in flag_codes(obj) if code in ('<', '>'))
         return f'{censored_value(obj.value, flags)} {obj.parameter.canonical_unit.symbol}'
+
+    @admin.display(description='Flags')
+    def flags_text(self, obj):
+        return ', '.join(f'{q.code}: {q.meaning}' for q in sorted(obj.qualifiers.all(), key=lambda q: q.code)) or 'None'
+
+    @admin.display(description='Reviewed')
+    def review_text(self, obj):
+        if not obj.reviewed_by_id:
+            return 'Not reviewed by a person'
+        text = f'{person_name(obj.reviewed_by)}, {eastern_minute(obj.reviewed_at)} ET'
+        return f'{text}: “{obj.reject_reason}”' if obj.status == REJECTED else text
+
+    @admin.display(description='Last correction')
+    def correction_text(self, obj):
+        if not obj.corrected_at:
+            return 'Not corrected'
+        return f'{person_name(obj.corrected_by)}, {eastern_minute(obj.corrected_at)} ET: “{obj.correction_reason}”'
 
     @admin.display(description='Observed (ET)', ordering='observed_at')
     def observed(self, obj):

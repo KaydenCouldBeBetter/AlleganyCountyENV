@@ -1,0 +1,30 @@
+{% extends "admin/base_site.html" %}
+{% comment %}S-06 (screens/staff/S06-*.html). Rows are core.admin_observations.history_rows, from observation_history
+(0033). Old and new values have their own columns, so the strike-through and bold are never the only sign.{% endcomment %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+<li><a href="{% url 'admin:index' %}">Home</a></li>
+<li><a href="{% url 'admin:core_observation_changelist' %}">Readings</a></li>
+<li><a href="{% url 'admin:core_observation_change' reading.pk %}">Reading {{ reading.pk }}</a></li>
+<li aria-current="page">History</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+<p>{{ about }}. Every change recorded in the audit log, oldest first. Read-only.</p>
+{% if rows %}
+<div class="results" role="region" aria-label="Changes" tabindex="0">
+<table>
+<thead><tr><th scope="col">When (ET)</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">What</th><th scope="col">Old</th><th scope="col">New</th><th scope="col">Reason or import</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr><td>{{ row.when }}</td><td>{{ row.who }}</td><td>{{ row.action }}</td><td>{{ row.field }}</td><td>{% if row.old %}<s>{{ row.old }}</s>{% endif %}</td><td>{% if row.new %}<strong>{{ row.new }}</strong>{% endif %}</td><td>{{ row.reason }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p>No changes to show.</p>
+{% endif %}
+{% endblock %}

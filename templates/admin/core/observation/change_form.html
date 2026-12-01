@@ -1,0 +1,15 @@
+{% extends "admin/change_form.html" %}
+{% load l10n %}
+{% comment %}S-05 (screens/staff/S05-*.html). Validate and Reject lead to the same confirmation pages as the list
+(core.admin_observations.review_view). Context: show_tools, reviews.{% endcomment %}
+
+{% block object-tools %}
+{% if change and show_tools %}
+<ul class="object-tools">
+  {% for review in reviews %}
+  <li><form method="post" action="{% url 'admin:core_observation_review' review.what %}">{% csrf_token %}<input type="hidden" name="ids" value="{{ original.pk|unlocalize }}"><button type="submit" class="button">{{ review.label }}</button></form></li>
+  {% endfor %}
+  <li><a href="{% url 'admin:core_observation_history' original.pk %}" class="historylink">History</a></li>
+</ul>
+{% endif %}
+{% endblock %}
