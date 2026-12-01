@@ -2,7 +2,7 @@
 The URL names are also what the header uses to mark the current page (templates/includes/header.html)."""
 from django.urls import path
 
-from . import analyze_views, views
+from . import analyze_views, saved_views, views
 
 app_name = 'web'
 
@@ -20,5 +20,9 @@ urlpatterns = [
     path('analyze/trends/', analyze_views.trends, name='analyze_trends'),                 # A-04  analyze/trends.html
     path('analyze/compare/', analyze_views.compare, name='analyze_compare'),             # A-05  analyze/compare.html
     path('analyze/<slug:tool>/export/', analyze_views.export, name='analyze_export'),      # A-07  analyze/export_confirm.html
+    path('saved/', saved_views.saved_list, name='saved'),                                 # A-06  analyze/saved_list.html
+    path('saved/new/', saved_views.new, name='saved_new'),
+    path('saved/<int:pk>/rename/', saved_views.rename, name='saved_rename'),
+    path('saved/<int:pk>/delete/', saved_views.delete, name='saved_delete'),
     path('search/', views.search_results, name='search'),               # Spotlight JSON (static/js/spotlight.js)
 ]

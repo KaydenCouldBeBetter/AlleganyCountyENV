@@ -2,8 +2,7 @@
 {% load static %}
 {% comment %}A-05 Compare towns (screens/analyst/A05-*.html: desktop, phone, too few). Data: web.analyze_views.compare
 (filters in compare_filters; numbers from web.analyze.compare_counts). A GET form, so a comparison can be bookmarked.
-The chart (static/js/analyze-compare-chart.js, Chart.js core) is hidden until drawn; the table is always in the page.
-Save comparison arrives with A-06.{% endcomment %}
+The chart (static/js/analyze-compare-chart.js, Chart.js core) is hidden until drawn; the table is always in the page. Save comparison is A-06.{% endcomment %}
 {% block analyze_title %}Compare towns{% endblock %}
 {% block analyze_crumb %}Compare towns{% endblock %}
 {% block analyze_heading %}Compare towns{% endblock %}
@@ -77,9 +76,11 @@ Save comparison arrives with A-06.{% endcomment %}
 {% endif %}
 <div class="ae-table-meta">
   <span role="status" class="site-table-count">{{ rows|length }} towns, in the order picked</span>
+  <a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ save.url }}" data-dialog="save-dialog">Save comparison</a>
   <a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ export.url }}" data-export-open><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Export CSV</a>
 </div>
 {% include "analyze/_export_dialog.html" %}
+{% include "analyze/_save_dialog.html" %}
 
 <figure class="ae-chart site-chart" id="compare-chart" hidden>
   <div class="ae-chart-head">
@@ -130,5 +131,6 @@ Save comparison arrives with A-06.{% endcomment %}
 
 {% block scripts %}<script src="{% static 'js/spotlight-pick.js' %}"></script>
 <script src="{% static 'js/analyze-export.js' %}"></script>
+<script src="{% static 'js/dialogs.js' %}"></script>
 {% if chart %}<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
 <script src="{% static 'js/analyze-compare-chart.js' %}"></script>{% endif %}{% endblock %}

@@ -1,0 +1,23 @@
+{% comment %}A-06 Save dialog on A-05 (screens/analyst/A06-dialog.html), opened by static/js/dialogs.js. Without
+JavaScript the Save link goes to saved_form.html, which posts the same fields. Context: save = {hidden, label, max}.{% endcomment %}
+<dialog class="ae-modal site-export-dialog" id="save-dialog" aria-labelledby="save-title">
+  <form method="post" action="{% url 'web:saved_new' %}">
+    {% csrf_token %}
+    {% for key, value in save.hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <div class="ae-modal-head">
+      <h2 id="save-title" class="site-modal-title">Save comparison</h2>
+      <button type="submit" formmethod="dialog" formnovalidate class="ae-icon-btn" aria-label="Close"><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button>
+    </div>
+    <div class="ae-modal-body">
+      <p class="ae-small">{{ save.label }}</p>
+      <div class="ae-field">
+        <label class="ae-label" for="save-name">Name</label>
+        <input class="ae-input" id="save-name" name="name" maxlength="{{ save.max }}" required autocomplete="off" autofocus>
+      </div>
+    </div>
+    <div class="ae-modal-foot">
+      <button type="submit" formmethod="dialog" formnovalidate class="ae-btn ae-btn--secondary">Cancel</button>
+      <button type="submit" class="ae-btn ae-btn--primary">Save</button>
+    </div>
+  </form>
+</dialog>

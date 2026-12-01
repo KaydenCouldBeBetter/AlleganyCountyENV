@@ -6,6 +6,7 @@ DatabaseIdentityMiddleware's transaction, so row-level security decides what eac
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from functools import wraps
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
@@ -19,7 +20,7 @@ from django.views.decorators.http import require_http_methods
 
 from core.importers.dec_remediation import SITE_CLASSES
 from core.importers.dec_wells import WELL_STATUSES, WELL_TYPES
-from core.models import DataSource, ExportLog, Locality, Site
+from core.models import DataSource, ExportLog, Locality, SavedComparison, Site
 
 from . import analyze, export as csv_export
 from .display import STATUS_BADGES, censored_value, format_number, join_words, site_display_name
@@ -301,7 +302,8 @@ def _render(request, template, tool, context=None):
 def index(request):
     """A-01 Analyze hub: a card per tool with its last run, and the user's recent exports."""
     return _render(request, 'analyze/index.html', 'web:analyze',
-                   {'cards': _cards(request), 'exports': _recent_exports(request.user)})
+                   {'cards': _cards(request), 'exports': _recent_exports(request.user),
+                    'saved': SavedComparison.objects.count()})   # row-level security: your own
 
 
 @analyst_required
@@ -797,6 +799,9 @@ def compare(request):
         'to_value': request.GET.get('to') or filters['today'].isoformat(),
     }
     if not errors and filters['towns']:
+        kept = [(k, v) for k, v in export_hidden(request.GET) if k != 'provisional']   # never saved (D46)
+        context['save'] = {'url': f'{reverse("web:saved_new")}?{urlencode(kept)}', 'hidden': kept,
+                           'label': filters['label'], 'max': SavedComparison._meta.get_field('name').max_length}
         remember_run(request, 'compare', filters['label'], len(filters['towns']))
         context.update(compare_table(filters, county))
         context.update({
