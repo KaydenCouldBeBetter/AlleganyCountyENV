@@ -66,7 +66,7 @@ Opus reviews each Sonnet branch before Kayden merges it.
 | #31 | Phase 6 results: readings | `docs/phase-6-testing.md` |
 | #32 | S-09 Run an import, its worker and migration 0034; F9, F10 and Log out on phones | `docs/session-11-staff-imports.md` |
 
-Every feature in the agreed order is merged. **Next:** Sonnet retests the fixes, runs the Phase 6 checks for S-01, S-09 and S-11, and links S-09 from the staff home page. After that: the rest of testing, deployment and the demo.
+Every feature in the agreed order is merged. The Phase 6 retests and the checks for S-01, S-09 and S-11 are done and merged (#34 to #37; F11 and F12 found and fixed, S-09 linked from the staff home page): see `docs/phase-6-testing.md`. **Next:** the rest of testing, deployment (its questions are in `docs/session-11-deployment.md`) and the demo.
 
 Port 8000 runs from a third worktree, `AlleganyCountyENV-preview`, which only ever has code from `main`: a branch's code may need a column `envdb` doesn't have yet. Update it after the migrations, not before.
 
