@@ -127,12 +127,20 @@
       } else {
         if (picked().length >= max) { say(`Up to ${max} ${nouns}. Remove one to add another.`); return; }
         c.el.checked = true;
+        if (root.dataset.ordered !== undefined) toEnd(c);
       }
       renderChips();
       input.value = '';
       setOpen(false);
       const count = picked().length;
       say(select ? `${c.label} chosen.` : `${c.label} added. ${count} of ${max} ${nouns}.`);
+    }
+    // A-05 compares in the order picked: move the box, and so what the form submits and the chips, to the end.
+    function toEnd(c) {
+      const label = c.el.parentElement;
+      label.parentElement.append(label);
+      choices.splice(choices.indexOf(c), 1);
+      choices.push(c);
     }
     function unpick(c) {
       if (select) select.value = ''; else c.el.checked = false;

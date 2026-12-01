@@ -1,6 +1,6 @@
 {% extends "analyze/base.html" %}
 {% comment %}A-01 Analyze hub (screens/analyst/A01-*.html). Data: web.analyze_views.index (cards with the last run kept in
-the session, Q2; the user's 5 latest core_exportlog rows). Compare towns (A-05) gets its card when it is built.{% endcomment %}
+the session, Q2; the user's 5 latest core_exportlog rows).{% endcomment %}
 {% block analyze_title %}Analyze{% endblock %}
 {% block analyze_heading %}Analyze{% endblock %}
 {% block analyze_description %}Tools for signed-in Analysts. Results include provisional data only when you switch it on, and it’s always marked.{% endblock %}
@@ -13,6 +13,7 @@ the session, Q2; the user's 5 latest core_exportlog rows). Compare towns (A-05) 
       <span class="ae-spot-ico site-tool-ico">
         {% if card.key == 'exceedances' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>
         {% elif card.key == 'proximity' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.3-7-12a7 7 0 0 1 14 0c0 5.7-7 12-7 12z"></path><circle cx="12" cy="9" r="2.5"></circle></svg>
+        {% elif card.key == 'compare' %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>
         {% else %}<svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"></path></svg>{% endif %}
       </span>
       <h2 id="tool-{{ card.key }}" class="site-tool-title">{{ card.title }}</h2>

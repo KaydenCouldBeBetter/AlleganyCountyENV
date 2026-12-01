@@ -1,0 +1,134 @@
+{% extends "analyze/base.html" %}
+{% load static %}
+{% comment %}A-05 Compare towns (screens/analyst/A05-*.html: desktop, phone, too few). Data: web.analyze_views.compare
+(filters in compare_filters; numbers from web.analyze.compare_counts). A GET form, so a comparison can be bookmarked.
+The chart (static/js/analyze-compare-chart.js, Chart.js core) is hidden until drawn; the table is always in the page.
+Save comparison arrives with A-06.{% endcomment %}
+{% block analyze_title %}Compare towns{% endblock %}
+{% block analyze_crumb %}Compare towns{% endblock %}
+{% block analyze_heading %}Compare towns{% endblock %}
+{% block analyze_description %}Put 2 to 5 towns side by side on one measure.{% endblock %}
+
+{% block analyze_content %}
+{% if errors %}
+<div class="ae-error-summary" role="alert" tabindex="-1">
+  <h2><svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4M12 17h.01"></path></svg>{{ errors|length }} thing{{ errors|length|pluralize }} to fix</h2>
+  <ul>{% for anchor, label, message in errors %}<li><a href="#{{ anchor }}">{{ label }}: {{ message }}</a></li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form class="ae-filterbar site-tool-form site-compare-form" method="get" action="{% url 'web:analyze_compare' %}">
+  {% include "includes/spotlight_pick.html" with pick=towns %}
+  <div class="ae-field">
+    <label class="ae-label" for="measure">Measure</label>
+    <div class="ae-select-wrap">
+      <select class="ae-select" id="measure" name="measure">
+        {% for code, name in measures %}<option value="{{ code }}"{% if code == filters.measure %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+      <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+    </div>
+  </div>
+  {# Hidden by CSS unless Exceedances is chosen (site.css); the view ignores them for other measures. #}
+  <fieldset class="ae-fieldset site-compare-period">
+    <legend>Period (exceedances only)</legend>
+    <div class="site-period-row">
+      <label class="ae-label" for="from">From</label><input class="ae-input" id="from" name="from" type="date" value="{{ from_value }}">
+      <label class="ae-label" for="to">to</label><input class="ae-input" id="to" name="to" type="date" value="{{ to_value }}">
+    </div>
+  </fieldset>
+  <fieldset class="ae-fieldset site-by" id="basis">
+    <legend>Values</legend>
+    {% for code, name in bases %}<label class="ae-check"><input class="ae-radio" type="radio" name="basis" value="{{ code }}"{% if code == filters.basis %} checked{% endif %}>{{ name }}</label>{% endfor %}
+  </fieldset>
+  <div class="site-tool-actions">
+    {% if may_toggle %}
+    <label class="ae-toggle site-provisional">
+      <input type="checkbox" role="switch" name="provisional" value="1"{% if provisional %} checked{% endif %}>
+      <span class="ae-toggle-track" aria-hidden="true"></span>
+      Include provisional data
+      <span class="ae-toggle-state site-state-on" aria-hidden="true">On</span><span class="ae-toggle-state site-state-off" aria-hidden="true">Off</span>
+    </label>
+    {% endif %}
+    <button type="submit" class="ae-btn ae-btn--primary">Compare</button>
+  </div>
+</form>
+
+{% if errors %}
+<div class="ae-empty">
+  {% if filters.towns|length == 1 %}
+  <h3>Add one more town</h3>
+  <p>Comparisons need at least 2 towns, up to 5.</p>
+  {% else %}
+  <h3>Fix the filters to compare</h3>
+  <p>Nothing is compared until the filters are right.</p>
+  {% endif %}
+</div>
+{% elif not rows %}
+<div class="ae-empty">
+  <h3>Pick towns to compare</h3>
+  <p>Choose 2 to 5 towns and a measure, then press Compare.</p>
+</div>
+{% else %}
+{% if provisional %}
+<div class="ae-banner ae-banner--warning" role="status">
+  <svg class="ae-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+  <div><strong>Includes provisional data.</strong> Exceedances count readings a data steward hasn’t checked; they may change or be rejected.</div>
+</div>
+{% endif %}
+<div class="ae-table-meta">
+  <span role="status" class="site-table-count">{{ rows|length }} towns, in the order picked</span>
+  <a class="ae-btn ae-btn--secondary ae-btn--sm" href="{{ export.url }}" data-export-open><svg class="ae-icon ae-icon--sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Export CSV</a>
+</div>
+{% include "analyze/_export_dialog.html" %}
+
+<figure class="ae-chart site-chart" id="compare-chart" hidden>
+  <div class="ae-chart-head">
+    <h2 class="site-panel-title">{{ chart.label }}</h2>
+    <div class="ae-seg" role="group" aria-label="View">
+      <button type="button" aria-pressed="true" data-view="chart">Chart</button>
+      <button type="button" aria-pressed="false" data-view="table">Table</button>
+    </div>
+  </div>
+  <div class="ae-chart-plot site-chart-plot" id="compare-plot"><canvas role="img" aria-label="{{ chart.label }} by town. The table below gives every number."></canvas></div>
+</figure>
+{{ chart|json_script:"compare-chart-data" }}
+
+<div class="ae-table-wrap" id="compare-table">
+  <table class="ae-table ae-table--rich site-results">
+    <caption class="ae-visually-hidden">Towns compared: {{ filters.label }}</caption>
+    <thead>
+      <tr>
+        <th scope="col">Town</th>
+        <th scope="col" class="ae-num">{{ filters.measure_name }}</th>
+        <th scope="col" class="ae-num">{{ filters.measure_name }} per km²</th>
+        {% for heading in extra_headings %}<th scope="col" class="ae-num">{{ heading }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td><a href="{% url 'web:town_detail' row.town.fips %}">{{ row.town.name }}</a></td>
+        <td class="ae-num">{{ row.count }}</td>
+        <td class="ae-num">{{ row.density }} <span class="ae-unit">/km²</span></td>
+        {% for value in row.extra %}<td class="ae-num">{{ value }}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <th scope="row">County</th>
+        <td class="ae-num">{{ total.count }}</td>
+        <td class="ae-num">{{ total.density }} <span class="ae-unit">/km²</span></td>
+        {% for value in total.extra %}<td class="ae-num">{{ value }}</td>{% endfor %}
+      </tr>
+    </tfoot>
+  </table>
+</div>
+<p class="ae-caption">Per km² divides by each town’s land area, so large and small towns compare fairly. Exceedances are screening comparisons, the same count as <a href="{% url 'web:analyze_exceedances' %}">the exceedance report</a>. Sources: {{ sources|join:", " }}. <a href="{% url 'web:methods' %}#towns">How towns are counted</a></p>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'js/spotlight-pick.js' %}"></script>
+<script src="{% static 'js/analyze-export.js' %}"></script>
+{% if chart %}<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}"></script>
+<script src="{% static 'js/analyze-compare-chart.js' %}"></script>{% endif %}{% endblock %}

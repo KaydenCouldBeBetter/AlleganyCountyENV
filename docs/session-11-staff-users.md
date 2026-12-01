@@ -1,6 +1,6 @@
 # S-12 Users: plan (US-19)
 
-**Branch:** `feature/staff-users` · **Session:** Opus · **Status:** built Dec 1, 2026; in review.
+**Branch:** `feature/staff-users` · **Session:** Opus · **Status:** built and merged Dec 1, 2026 (PR #16).
 
 Admins find a person, set their role, assign a Steward's towns, and deactivate accounts. Every change is audited, and one active Admin must always remain. Today nobody can become a Steward in the app.
 
@@ -75,7 +75,7 @@ Admins find a person, set their role, assign a Steward's towns, and deactivate a
 - **Headless Chrome on a live server,** with made-up people in a throwaway database and PR #15 merged in, at 1440 and 390 px: the users list, five kinds of user page, the reset and deactivate confirmation pages, and the older staff lists and forms. No sideways page scroll and no script errors (a missing `favicon.ico` aside). By keyboard: choosing a role, then finding and picking a town; the saves were clicked by script. Wide lists scroll inside their own box.
 - **Not checked:** a real reset followed by setting two-step sign-in up again in an authenticator app; the overlapping cases other than the last Admin with two real connections (tests imitate them on one); this branch's pages in a browser without PR #15; Firefox, Edge, Safari; a screen reader; the pages without JavaScript (Django's "Add another" and its search need it).
 
-## When this is merged
-- Merge PR #15 first. `core/admin.py` then conflicts on its last lines: keep both imports (`admin_users`, `admin_sites`).
-- Update `docs/security.md`: section 2 (who changes users), section 3 (`protect_last_admin`), section 9 (`core_account`'s new column), section 11 (another Admin's reset) and section 12 (users and their rules). Add D106–D111 to the project record, and update the README.
-- Back up `envdb`, then apply 0031.
+## After merging (Dec 1)
+- PR #15 was merged first, and both imports are kept in `core/admin.py`. All 1,145 tests pass.
+- Fedora's `envdb` was backed up (and the backup read back to the end), then 0031 was applied. Row counts didn't change. The Mac's `envdb` still needs its migrations.
+- `docs/security.md`, the project record and the README are up to date.

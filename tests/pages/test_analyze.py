@@ -14,7 +14,8 @@ from .base import DB, PageTestCase
 from .test_layout import buttons, nav_links
 
 PAGES = {'/analyze/': 'Overview', '/analyze/exceedances/': 'Exceedances',
-         '/analyze/proximity/': 'Proximity', '/analyze/trends/': 'Trends'}
+         '/analyze/proximity/': 'Proximity', '/analyze/trends/': 'Trends',
+         '/analyze/compare/': 'Compare towns'}
 
 
 def tabs(html):
@@ -134,18 +135,19 @@ class AnalyzeHubTests(PageTestCase):
     def test_a_card_per_tool_with_its_button(self):
         html = self.get('/analyze/', 'jordan').content.decode()
         self.assertEqual(re.findall(r'<h2 id="tool-[a-z]+" class="site-tool-title">([^<]+)</h2>', html),
-                         ['Exceedances', 'Proximity', 'Trends'])
+                         ['Exceedances', 'Proximity', 'Trends', 'Compare towns'])
         self.assertEqual(buttons(html), [('/analyze/exceedances/', 'Open exceedances'),
                                          ('/analyze/proximity/', 'Open proximity'),
-                                         ('/analyze/trends/', 'Open trends')])
-        self.assertEqual(html.count('<p class="ae-caption">Not run yet</p>'), 3)
-        self.assertNotIn('Compare towns', html)  # A-05 is not built
+                                         ('/analyze/trends/', 'Open trends'),
+                                         ('/analyze/compare/', 'Open compare towns')])
+        self.assertEqual(html.count('<p class="ae-caption">Not run yet</p>'), 4)
 
     def test_last_run_comes_from_the_session_and_links_back(self):
         runs = {'exceedances': {'label': 'Wellsville and Scio, 2016–2026', 'count': 31,
                                 'query': 'town=9900101000&from=2016-01-01'},
                 'proximity': {'label': '5 km around Alfred gage', 'count': 1, 'query': 'site=1&km=5'},
-                'trends': {'label': 'Alfred gage', 'count': 0, 'query': ''}}
+                'trends': {'label': 'Alfred gage', 'count': 0, 'query': ''},
+                'compare': {'label': 'Spills · Alfred and Almond', 'count': 2, 'query': 'town=1&town=2'}}
         html = self.get_with_session('/analyze/', 'jordan', {LAST_RUN_KEY: runs}).content.decode()
         self.assertIn('<a href="/analyze/exceedances/?town=9900101000&amp;from=2016-01-01">'
                       'Last run: Wellsville and Scio, 2016–2026 · 31 results</a>', html)
