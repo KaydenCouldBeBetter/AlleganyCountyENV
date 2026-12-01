@@ -26,5 +26,11 @@ A template tag in `web/templatetags/staff_home.py` gives the template its data, 
 ## Files
 `web/templatetags/`, `templates/admin/index.html`, `static/css/staff-home.css`, `tests/security/test_staff_home.py`. No migration; no Opus file.
 
-## Checks
-Recorded before the PR.
+## Checked (Dec 1)
+- All tests pass on `envdb_sonnet_test`.
+- Broken on purpose, each caught: counting every reading, the oldest reading, the audit card's number and order, the Admin getting Steward cards, the USGS note, an unescaped site name. Two breaks first survived: a towns filter that row-level security already applies (removed), and a latest-import test with only one visible run (fixed).
+- Headless Chrome on pages from a rolled-back test: Steward, Admin and empty queue at 1440 and 390 px, with and without JavaScript; axe (WCAG 2.0 to 2.2 A and AA) found nothing; no script errors or sideways scroll. Fixed from this: Django's 600 px home column.
+- Not checked: the pages against real data; Firefox, Edge, Safari; a screen reader.
+
+## Noticed, not changed
+At 390 px, when the signed-in name is long, the shared header's theme button drops onto the page title (shared staff header).

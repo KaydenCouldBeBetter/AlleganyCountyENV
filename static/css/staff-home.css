@@ -5,3 +5,5 @@
 .ae-admin .staff-home .module { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .staff-home ul { margin: 0; padding-left: var(--space-4); }
 .staff-home-count { font-size: 28px; line-height: 36px; }
+/* Django's dashboard.css fixes the home page at 600 px; the cards use the room there is. */
+.ae-admin.dashboard #content { width: auto; max-width: 1200px; }
