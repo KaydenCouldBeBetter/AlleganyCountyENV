@@ -10,7 +10,9 @@ from django.db import connection
 
 from core.importers.dec_remediation import PROGRAM_TYPES, SITE_CLASSES
 from core.importers.dec_wells import WELL_STATUSES, WELL_TYPES
+from core.models import Site
 
+from .analyze import sources_retrieved
 from .display import MAP_LAYERS, format_number, in_sentence, reading_display, site_display_name
 from .queries import LIVE_DAYS, town_status
 
@@ -452,6 +454,32 @@ CAUTIONS = {
     'spill': 'Spills are listed as reported to NYS DEC; DEC notes that an amount can include contaminated soil or '
              'water. A reported spill is a potential pressure, not evidence of a problem nearby.',
 }
+
+
+def town_cleanup_sites(town):
+    """P-03's list of the town's cleanup sites, so they aren't only markers on a map (NFR A2): {rows, sources}, or None
+    while the county has none loaded. DEC's codes in DEC's words, as P-06 gives them; no coordinates, and a site known
+    only to its town says so (D67)."""
+    sites = Site.objects.filter(site_type_id='remediation_site')
+    if not sites.filter(locality__parent_id=town.parent_id).exists():
+        return None
+    rows, sources = [], {}
+    for site in sites.filter(locality=town).select_related('remediationdetail', 'data_source').order_by('name', 'pk'):
+        try:
+            detail = site.remediationdetail
+        except ObjectDoesNotExist:
+            detail = None
+        site_class = dec_label(detail and detail.classification, SITE_CLASSES)
+        rows.append({
+            'pk': site.pk, 'name': site_display_name(site.name),
+            'code': detail.dec_site_number if detail else site.source_site_id,
+            'program': dec_label(detail and detail.program, PROGRAM_TYPES),
+            'site_class': f'{detail.classification}: {site_class}' if detail and detail.classification else site_class,
+            'town_only': site.location_precision == 'town'})
+        sources[site.data_source_id] = site.data_source
+    retrieved = sources_retrieved(sources) if sources else {}
+    return {'rows': rows, 'sources': [{'name': s.name, 'attribution': s.attribution, 'retrieved': retrieved.get(pk)}
+                                      for pk, s in sources.items()]}
 
 
 def dec_label(code, labels):

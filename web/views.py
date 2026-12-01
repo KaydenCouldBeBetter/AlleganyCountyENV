@@ -22,7 +22,7 @@ from .sources import source_rows
 from .search import search, towns_matching
 from .sites import LABELS as SITE_LABELS
 from .sites import (latest_flow, nearest_monitoring, pressure_facts, pressures_near, readings_table, site_header,
-                    site_selection, source_retrieved)
+                    site_selection, source_retrieved, town_cleanup_sites)
 
 LAYER_GROUPS = [('monitoring', 'Measured conditions'), ('pressure', 'Pressures')]
 MAX_QUERY = 100  # characters; longer search text is cut, never folded or matched in full
@@ -272,6 +272,7 @@ def town_detail(request, fips):
         'sites_geojson': sites,
         'layers_json': _layers(props, None),
         'follow': _follow(request, f'town-{town.fips}', locality=town),
+        'cleanup': town_cleanup_sites(town),
     })
 
 
