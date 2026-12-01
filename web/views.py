@@ -12,12 +12,12 @@ from django.utils.http import urlencode
 from django.utils.text import slugify
 
 from core.context_processors import ROLE_ORDER
-from core.models import DataSource, Locality, Site
+from core.models import Locality, Site
 
 from .analyze import site_trend_measures
 from .display import MAP_LAYERS, format_number, join_words, site_display_name, status_display
 from .export import cell as csv_cell
-from .queries import map_sites, town_nearest, town_outlines, town_pressures, town_status
+from .queries import map_sites, sources_shown, town_nearest, town_outlines, town_pressures, town_status
 from .search import search, towns_matching
 from .sites import LABELS as SITE_LABELS
 from .sites import (latest_flow, nearest_monitoring, pressure_facts, pressures_near, readings_table, site_header,
@@ -215,7 +215,7 @@ def town_list_csv(request):
     county = _home_county()
     props = [f['properties'] for f in map_sites(county)['features']]
     table = _town_table(request, county, props, _layers(props, None))
-    attribution = ' | '.join(DataSource.objects.order_by('name').values_list('attribution', flat=True))
+    attribution = ' | '.join(sources_shown().values_list('attribution', flat=True))
     response = HttpResponse('\ufeff', content_type='text/csv; charset=utf-8', headers={  # the mark makes Excel read UTF-8
         'Content-Disposition': f'attachment; filename="{slugify(county.name)}-towns.csv"'})
     writer = csv.writer(response)

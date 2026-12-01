@@ -3,9 +3,10 @@
 Every query runs as envdb_web inside the request's transaction, so row-level security applies.
 """
 from django.db import connection
+from django.db.models import Exists, OuterRef, Q
 from django.urls import reverse
 
-from core.models import Site
+from core.models import DataSource, Observation, Site
 
 from .display import MAP_LAYERS, site_display_name
 
@@ -15,6 +16,17 @@ from .display import MAP_LAYERS, site_display_name
 SIMPLIFY_TOLERANCE = 0.0005
 # 5 decimal places of a degree is about 1 m: finer than any map zoom the pages use.
 COORD_DECIMALS = 5
+
+
+def sources_shown():
+    """The data sources to credit, by name: all of them, except that Manual entry (0030) appears only once it supplies
+    a site or a reading. Row-level security applies, so Public sees it only once one of its readings is validated (or
+    it has a site)."""
+    return DataSource.objects.filter(
+        ~Q(name=DataSource.MANUAL)
+        | Exists(Site.objects.filter(data_source=OuterRef('pk')))
+        | Exists(Observation.objects.filter(data_source=OuterRef('pk')))).order_by('name')
+
 
 TOWN_OUTLINES_SQL = """
 SELECT json_build_object(

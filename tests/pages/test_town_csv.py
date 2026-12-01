@@ -90,7 +90,8 @@ class TownCsvTests(PageTestCase):
 
     def test_every_row_has_every_sources_attribution(self):
         self.sql("UPDATE core_datasource SET attribution = 'Credit, \"quoted\"' WHERE id = %s", [self.source])
-        expected = ' | '.join(s.attribution for s in sorted(DataSource.objects.all(), key=lambda s: s.name))
+        supplying = DataSource.objects.exclude(name=DataSource.MANUAL)  # tests/pages/test_sources_shown.py
+        expected = ' | '.join(s.attribution for s in sorted(supplying, key=lambda s: s.name))
         self.assertIn('Credit, "quoted"', expected)
         self.assertIn(' | ', expected)
         self.assertEqual([r[-1] for r in self.rows()[1:]], [expected] * 3)

@@ -44,6 +44,8 @@ class Locality(models.Model):
 # --- Reference data ---------------------------------------------------------
 
 class DataSource(models.Model):
+    MANUAL = 'Manual entry'  # readings and sites entered in the staff site (0030); never imported
+
     name = models.CharField(max_length=120, unique=True)
     home_url = models.URLField(blank=True)
     terms = models.TextField(blank=True)

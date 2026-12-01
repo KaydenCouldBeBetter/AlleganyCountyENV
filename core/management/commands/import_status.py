@@ -151,7 +151,9 @@ class Command(BaseCommand):
         stale_days = options['stale_days']
         check = options['check']
 
-        sources = list(DataSource.objects.using(alias).order_by('name').prefetch_related('import_runs'))
+        # Manual entry (0030) is never imported, so it would always be STALE.
+        sources = list(DataSource.objects.using(alias).exclude(name=DataSource.MANUAL).order_by('name')
+                       .prefetch_related('import_runs'))
         attention_count = 0
         all_lines = []
 

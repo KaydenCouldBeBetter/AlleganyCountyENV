@@ -295,8 +295,15 @@ class OrderingAndSummaryTests(TestCase):
         last_line = lines[-1]
         self.assertRegex(last_line, r'^\d+ sources?, \d+ need attention$')
         count_match = re.match(r'^(\d+)', last_line)
-        actual_count = DataSource.objects.using(DB).count()
-        self.assertEqual(int(count_match.group(1)), actual_count)
+        imported = DataSource.objects.using(DB).exclude(name=DataSource.MANUAL).count()
+        self.assertEqual(int(count_match.group(1)), imported)
+
+    def test_manual_entry_is_left_out(self):
+        """It is never imported, so it would always be STALE and --check could never pass."""
+        self.assertTrue(DataSource.objects.using(DB).filter(name=DataSource.MANUAL).exists())
+        out = StringIO()
+        call_command('import_status', database=DB, stdout=out)
+        self.assertNotIn(DataSource.MANUAL, out.getvalue())
 
     def test_qwen_sources_appear_in_output(self):
         """Qwen-prefixed sources appear in the output alongside seed sources."""
