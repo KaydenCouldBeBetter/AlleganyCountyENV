@@ -17,5 +17,11 @@ Save an A-05 comparison under a name; list, open, rename and delete your own. In
 ## Not done
 My account (G-08) has no link yet: its template is outside this session's files. The account menu has one.
 
-## Checks
-Recorded before the PR.
+## Checked (Dec 1)
+- All tests pass on `envdb_sonnet_test`.
+- Broken on purpose, each caught: who may open and save, the town order (saving and reading), default dates left open, filters that can't be compared, a GET deleting, blank, long and duplicate names, the provisional switch not carried. One break survived because the condition it removed did nothing; the condition is gone.
+- Headless Chrome at 1440 and 390 px, with and without JavaScript, on pages rendered by a rolled-back test: list, empty, rename, delete, refused name, A-05 and the hub; both dialogs open by keyboard and Escape returns focus. Fixed from this: the list scrolled sideways on a phone, and the Save dialog focused its close button.
+- Not checked: saving or deleting through a live server in a browser (tests post the forms); Firefox, Edge, Safari; a screen reader.
+
+## Noticed, not changed
+The Analyze tabs can show a tiny vertical scrollbar with classic scrollbars (the design system's `.ae-tabs`).
