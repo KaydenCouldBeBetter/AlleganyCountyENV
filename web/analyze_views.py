@@ -1,4 +1,4 @@
-"""Analyze (A-01 to A-04): tools for signed-in Analysts, Stewards and Admins (docs/session-9-analyst-plan.md).
+"""Analyze (A-01 to A-05): tools for signed-in Analysts, Stewards and Admins (docs/session-9-analyst-plan.md).
 
 Every view is wrapped in analyst_required. Like the public pages, every query runs as envdb_web inside
 DatabaseIdentityMiddleware's transaction, so row-level security decides what each user sees.
@@ -11,6 +11,7 @@ from django.conf import settings
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.db import DataError, transaction
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -26,12 +27,13 @@ from .queries import map_sites, town_outlines
 from .sites import EASTERN, LABELS, dec_label, pager
 from .views import _layers, include_provisional, may_analyze
 
-# The tabs, in the mockup's order (A-01). Compare towns (A-05) joins them when it is built.
+# The tabs, in the mockup's order (A-01).
 TOOLS = [
     ('web:analyze', 'Overview'),
     ('web:analyze_exceedances', 'Exceedances'),
     ('web:analyze_proximity', 'Proximity'),
     ('web:analyze_trends', 'Trends'),
+    ('web:analyze_compare', 'Compare towns'),
 ]
 
 # The hub's cards (A-01): tool key (as in core_exportlog.tool), URL name, title, description.
@@ -42,10 +44,22 @@ CARDS = [
      'List oil and gas wells, spills and cleanup sites within a distance of a site or town.'),
     ('trends', 'web:analyze_trends', 'Trends',
      'Compare monthly or yearly averages between two periods and see the change per decade.'),
+    ('compare', 'web:analyze_compare', 'Compare towns',
+     'Put 2 to 5 towns side by side, as counts or per km² of land.'),
 ]
 LAST_RUN_KEY = 'analyze_last_run'
 RECENT_EXPORTS = 5
 MAX_TOWNS = 5  # A-02: "Up to 5 towns"
+MIN_COMPARE = 2  # A-05
+# A-05: measure code (SavedComparison.measure) and its name; the pressures' codes are web.analyze.COMPARE_PRESSURES.
+COMPARE_MEASURES = [('oil_gas_wells', 'Oil and gas wells'), ('spills', 'Spills'), ('cleanup_sites', 'Cleanup sites'),
+                    ('monitoring_sites', 'Monitoring sites'), ('exceedances', 'Exceedances')]
+COMPARE_BASES = [('raw', 'Raw counts'), ('per_km2', 'Per km²')]
+COMPARE_COLUMNS = ['town', 'town_fips', 'land_area_km2', 'measure', 'count', 'per_km2', 'monitoring_sites',
+                   'exceedances', 'exceedances_from', 'exceedances_to']
+COMPARE_PROVENANCE = ['source', 'retrieved']
+TOTALS_PROVENANCE = ('every source behind the figures and the date each was last retrieved (a total has no single '
+                     'record)')
 FIRST_DAY = date(2016, 1, 1)  # observations are kept from 2016 (requirements section 2); no exceedance is newer than 2024
 PAGE_SIZE = 50
 SYSTEM = 'Allegany County Environmental Data System'
@@ -672,6 +686,160 @@ def pair_source(pair):
     return site.data_source
 
 
+# --- A-05 Compare towns ----------------------------------------------------------------------------------------------
+def compare_filters(params, county):
+    """The A-05 filters from `params`, checked: (filters, errors). Towns keep the order they were asked for (D127). The
+    dates apply to exceedances; for any other measure they are ignored and the period is 2016 to today (D128)."""
+    errors = []
+    towns = {t.fips: t for t in Locality.objects.filter(level='town', parent=county)}
+    asked = list(dict.fromkeys(params.getlist('town')))
+    if any(fips not in towns for fips in asked):
+        errors.append(('pick-town-field', 'Towns', 'choose towns from the list'))
+    chosen = [towns[f] for f in asked if f in towns]
+    if len(chosen) > MAX_TOWNS:
+        errors.append(('pick-town-field', 'Towns', f'choose up to {MAX_TOWNS} towns (you chose {len(chosen)})'))
+    measure = params.get('measure') or COMPARE_MEASURES[0][0]
+    if measure not in dict(COMPARE_MEASURES):
+        errors.append(('measure', 'Measure', 'choose a measure from the list'))
+        measure = COMPARE_MEASURES[0][0]
+    basis = params.get('basis') or 'raw'
+    if basis not in dict(COMPARE_BASES):
+        errors.append(('basis', 'Values', 'choose raw counts or per km²'))
+        basis = 'raw'
+    today = _today()
+    start, end = FIRST_DAY, today
+    if measure == 'exceedances':
+        start = _date(params, 'from', FIRST_DAY, 'From', 'from', errors)
+        end = _date(params, 'to', today, 'To', 'to', errors)
+        if start > end:
+            errors.append(('from', 'From', 'the start must be on or before the end'))
+    if asked and len(chosen) < MIN_COMPARE and not any(a == 'pick-town-field' for a, _l, _m in errors):
+        errors.append(('pick-town-field', 'Towns',
+                       f'Pick at least {MIN_COMPARE} towns to compare. You have {len(chosen)}.'))
+    name = dict(COMPARE_MEASURES)[measure]
+    label = f'{name} · {join_words([t.name for t in chosen])}' if chosen else name
+    if measure == 'exceedances':
+        label += f', {period_text(start, end, today)}'
+    return {'towns': chosen, 'measure': measure, 'measure_name': name, 'basis': basis, 'start': start, 'end': end,
+            'today': today, 'period_text': period_text(start, end, today), 'label': label}, errors
+
+
+def compare_pick(county, asked):
+    """The town picker for A-05: the towns asked for first, in that order, then the rest by name, so the form submits
+    the order picked."""
+    towns = {t.fips: t for t in Locality.objects.filter(level='town', parent=county).order_by('name')}
+    first = [towns[f] for f in dict.fromkeys(asked) if f in towns]
+    rest = [t for t in towns.values() if t not in first]
+    return {
+        'id': 'pick-town', 'name': 'town', 'label': 'Towns to compare', 'multiple': True, 'max': MAX_TOWNS,
+        'noun': 'town', 'nouns': 'towns', 'ordered': True,
+        'help': f'Pick {MIN_COMPARE} to {MAX_TOWNS} towns.',
+        'js_help': f'Type a town name, then press Enter. Pick {MIN_COMPARE} to {MAX_TOWNS} towns.',
+        'groups': [('', [{'value': t.fips, 'label': t.name, 'caption': 'Town', 'selected': t in first}
+                         for t in [*first, *rest]])],
+    }
+
+
+def _per_km2(count, area):
+    return (Decimal(count) / area).quantize(Decimal('0.0001')) if area else None
+
+
+def _density_text(value):
+    """Two decimals; something above zero never reads as 0.00 (D129)."""
+    if value is None:
+        return '—'
+    text = f'{value:,.2f}'
+    return '<0.01' if value > 0 and text == '0.00' else text
+
+
+def compare_table(filters, county):
+    """The A-05 table and chart: the measure's count and density, then the other columns, town by town and county."""
+    measure = filters['measure']
+    rows, total = analyze.compare_counts(county, filters['towns'], filters['start'], filters['end'])
+    extra = [key for key in ('monitoring_sites', 'exceedances') if key != measure]
+    headings = {'monitoring_sites': 'Monitoring sites', 'exceedances': f'Exceedances {filters["period_text"]}'}
+
+    def shown(row):
+        return {'town': row['town'], 'count': f'{row[measure]:,}',
+                'density': _density_text(_per_km2(row[measure], row['area'])),
+                'extra': [f'{row[key]:,}' for key in extra]}
+
+    per_km2 = filters['basis'] == 'per_km2'
+    values = [float(_per_km2(r[measure], r['area']) or 0) if per_km2 else r[measure] for r in rows]
+    label = filters['measure_name'] + (' per km²' if per_km2 else '')
+    if measure == 'exceedances':
+        label += f', {filters["period_text"]}'
+    return {'rows': [shown(r) for r in rows], 'total': shown(total), 'extra_headings': [headings[k] for k in extra],
+            'chart': {'label': label, 'towns': [r['town'].name for r in rows], 'values': values}}
+
+
+def compare_sources(county, filters):
+    """The data sources behind the figures, Census (the land areas) among them, by name."""
+    ids = analyze.compare_source_ids(county, filters['measure'])
+    ids |= {r['data_source_id'] or r['site_data_source_id'] for r in analyze.exceedance_rows(
+        list(Locality.objects.filter(level='town', parent=county).values_list('pk', flat=True)), None,
+        filters['start'], filters['end'])}
+    return list(DataSource.objects.filter(Q(pk__in=ids) | Q(name__startswith='Census TIGER')).order_by('name'))
+
+
+@analyst_required
+def compare(request):
+    """A-05 Compare towns: 2 to 5 towns side by side on one measure, with the county (US-06). A GET form; provisional
+    readings count towards exceedances only with ?provisional=1 (D46)."""
+    county = _home_county()
+    may_toggle, provisional = include_provisional(request)   # before any reading is read (D46/D52)
+    filters, errors = compare_filters(request.GET, county)
+    context = {
+        'county': county, 'filters': filters, 'errors': errors, 'may_toggle': may_toggle, 'provisional': provisional,
+        'towns': compare_pick(county, request.GET.getlist('town')), 'measures': COMPARE_MEASURES,
+        'bases': COMPARE_BASES,
+        'from_value': request.GET.get('from') or FIRST_DAY.isoformat(),
+        'to_value': request.GET.get('to') or filters['today'].isoformat(),
+    }
+    if not errors and filters['towns']:
+        remember_run(request, 'compare', filters['label'], len(filters['towns']))
+        context.update(compare_table(filters, county))
+        context.update({
+            'sources': [s.name for s in compare_sources(county, filters)],
+            'export': {'url': export_url(request, 'compare'), 'count': len(filters['towns']) + 1,
+                       'action': reverse('web:analyze_export', args=['compare']), 'noun': 'row',
+                       'label': filters['label'], 'provisional': provisional,
+                       'columns': ', '.join(COMPARE_COLUMNS), 'provenance_text': TOTALS_PROVENANCE,
+                       'hidden': export_hidden(request.GET)},
+        })
+    return _render(request, 'analyze/compare.html', 'web:analyze_compare', context)
+
+
+def compare_export(request, params):
+    """A-05's export: a row per town, in the order picked, and one for the county (D130)."""
+    county = _home_county()
+    _may, provisional = include_provisional(request, params)
+    filters, errors = compare_filters(params, county)
+    if errors or not filters['towns']:
+        return None
+
+    def rows():
+        found, total = analyze.compare_counts(county, filters['towns'], filters['start'], filters['end'])
+        sources = compare_sources(county, filters)
+        retrieved = analyze.sources_retrieved(s.pk for s in sources)
+        names = '; '.join(s.name for s in sources)
+        dates = '; '.join(f'{s.name}: {retrieved[s.pk].isoformat() if s.pk in retrieved else "not recorded"}'
+                          for s in sources)
+        measure = filters['measure']
+        out = [[r['town'].name if r is not total else f'{county.name} (all towns)', r['town'].fips, r['area'],
+                filters['measure_name'], r[measure], _per_km2(r[measure], r['area']), r['monitoring_sites'],
+                r['exceedances'], filters['start'], filters['end'], names, dates] for r in [*found, total]]
+        header = _export_header('town comparison', filters['label'], provisional, datetime.now(EASTERN), sources)
+        header += ['per_km2 divides each count by the town’s land area (Census). Counts of pressures include sites '
+                   'known only to their town.', SCREENING]
+        return header, out
+
+    return {'tool': 'compare', 'title': 'Compare towns', 'noun': 'row', 'url_name': 'web:analyze_compare',
+            'label': filters['label'], 'provisional': provisional, 'count': len(filters['towns']) + 1,
+            'columns': COMPARE_COLUMNS + COMPARE_PROVENANCE, 'data_columns': COMPARE_COLUMNS,
+            'provenance_text': TOTALS_PROVENANCE, 'rows': rows}
+
+
 # --- A-07 CSV export -------------------------------------------------------------------------------------------------
 def export_url(request, tool):
     """The no-JS confirmation page for this tool's export, with the page's filters (not its page number)."""
@@ -808,7 +976,8 @@ def trend_export(request, params):
             'provenance_text': MEAN_PROVENANCE, 'rows': rows}
 
 
-EXPORTS = {'exceedances': exceedance_export, 'proximity': proximity_export, 'trends': trend_export}
+EXPORTS = {'exceedances': exceedance_export, 'proximity': proximity_export, 'trends': trend_export,
+           'compare': compare_export}
 
 
 @require_http_methods(['GET', 'POST'])

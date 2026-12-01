@@ -1,4 +1,4 @@
-"""Analyze queries (A-02 to A-04; docs/session-9-analyst-plan.md, section 3). Same rules as web/sites.py: plain
+"""Analyze queries (A-02 to A-05; docs/session-9-analyst-plan.md, section 3). Same rules as web/sites.py: plain
 parameterized SQL, run as envdb_web inside the request's transaction, so row-level security decides what each user
 sees. Readings come through the analysis views (docs/analysis.md), which use provisional readings only when
 web.views.include_provisional has switched them on for an Analyst and above (D46/D52)."""
@@ -238,3 +238,57 @@ def flow_class_shares(site, parameter, a_from, a_to, b_from, b_to):
         cursor.execute(FLOW_SHARES_SQL, {'site': site, 'parameter': parameter, 'a_from': a_from, 'a_to': a_to,
                                          'b_from': b_from, 'b_to': b_to})
         return {period: rest for period, *rest in cursor.fetchall()}
+
+
+# --- A-05 Compare towns ------------------------------------------------------------------------------------------
+# The measure codes (as SavedComparison.measure keeps them) and the pressure site type each one counts.
+COMPARE_PRESSURES = {'oil_gas_wells': 'oil_gas_well', 'spills': 'spill', 'cleanup_sites': 'remediation_site'}
+
+# Pressures from analysis.town_pressure_density, which counts sites known only to their town (D67), and monitoring
+# sites from the site table, for every town of the county.
+COMPARE_SQL = """
+SELECT t.id, t.land_area_km2, d.site_type_code, d.site_count,
+       (SELECT count(*) FROM public.core_site s JOIN public.core_sitetype st ON st.code = s.site_type_id
+        WHERE s.locality_id = t.id AND st.kind = 'monitoring')
+FROM public.core_locality t
+LEFT JOIN analysis.town_pressure_density d ON d.locality_id = t.id
+WHERE t.parent_id = %(county)s AND t.level = 'town'
+"""
+
+# Every source behind the numbers: the sites counted (the monitoring sites and, for a pressure measure, its sites).
+COMPARE_SOURCES_SQL = """
+SELECT DISTINCT s.data_source_id
+FROM public.core_site s
+JOIN public.core_sitetype st ON st.code = s.site_type_id
+JOIN public.core_locality t ON t.id = s.locality_id
+WHERE t.parent_id = %(county)s AND (st.kind = 'monitoring' OR st.code = %(type)s)
+"""
+
+
+def compare_counts(county, towns, start, end):
+    """([a row per town in `towns`, in that order], the county's row). Each row: town, area (km²), the count of each
+    pressure measure, monitoring_sites, and exceedances between `start` and `end`, which are exceedance_summary's, so
+    they match A-02 for the same filters. The county row adds up all its towns."""
+    found = {}
+    with connection.cursor() as cursor:
+        cursor.execute(COMPARE_SQL, {'county': county.pk})
+        for town_id, area, type_code, count, monitoring in cursor.fetchall():
+            row = found.setdefault(town_id, {'area': area, 'monitoring_sites': monitoring,
+                                             **{code: 0 for code in COMPARE_PRESSURES}})
+            for code, site_type in COMPARE_PRESSURES.items():
+                if site_type == type_code:
+                    row[code] = count
+    rows = [{'town': town, **found[town.pk],
+             'exceedances': exceedance_summary([town.pk], None, start, end)['exceedances']} for town in towns]
+    total = {'town': county, 'area': county.land_area_km2,
+             'exceedances': exceedance_summary(list(found), None, start, end)['exceedances']}
+    for key in (*COMPARE_PRESSURES, 'monitoring_sites'):
+        total[key] = sum(row[key] for row in found.values())
+    return rows, total
+
+
+def compare_source_ids(county, measure):
+    """Ids of the data sources behind the site counts for `measure`."""
+    with connection.cursor() as cursor:
+        cursor.execute(COMPARE_SOURCES_SQL, {'county': county.pk, 'type': COMPARE_PRESSURES.get(measure)})
+        return {row[0] for row in cursor.fetchall()}

@@ -128,7 +128,7 @@ class ExportTests(ExceedanceFixture):
         self.assertEqual(self.logs(), [])
 
     def test_unknown_tool_is_a_404(self):
-        self.assertEqual(self.get('/analyze/compare/export/', 'jordan').status_code, 404)
+        self.assertEqual(self.get('/analyze/composite/export/', 'jordan').status_code, 404)
 
     def test_bad_filters_go_back_to_the_form(self):
         r = self.get(f'{URL}?from=2025-01-01&to=2024-01-01', 'jordan')

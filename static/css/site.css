@@ -266,3 +266,6 @@ main:focus { outline: none; }
 .site-by { flex: 0 1 auto; }
 .site-trend { display: grid; gap: var(--space-3); }
 #trend-table[hidden], #trend-plot[hidden] { display: none; }
+
+/* A-05: the period applies to exceedances only, so it shows only when they are chosen (the view ignores it otherwise). */
+.site-compare-form:has(#measure):not(:has(#measure option[value="exceedances"]:checked)) .site-compare-period { display: none; }
