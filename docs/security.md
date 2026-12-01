@@ -87,6 +87,8 @@ Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) 
 | 23001 | protected record | `envdb: a validated observation cannot be deleted`, `envdb: the last active Admin…`, `envdb: the audit log is append-only` |
 | 23P01 | overlapping standard dates | `standard_no_overlap` |
 
+In the staff site, `core/refusals.py` and `RoleModelAdmin` do this (D105): the form comes back with the reason. "permission denied" (a missing grant) and a plain CHECK failure are never translated, because they are bugs. An UPDATE of a row that row-level security hides gives no SQLSTATE, only 0 rows, so staff saves use `force_update` and report it as a refusal.
+
 ## 7. Running the tests
 ```
 # db container up, .env present (it provides the Postgres superuser password the tests use for SET ROLE)
@@ -97,6 +99,10 @@ Tests run in a separate database, `<POSTGRES_DB>_test` (`envdb_test`), never in 
 - **Existing volume:** run once, `bash db/bootstrap/test-database.sh` (also run `db/bootstrap/definer-role.sql` first if the volume predates it).
 
 `manage.py test` switches every database alias to the test database (`config/settings.py`), migrates it automatically (`config/test_runner.py`; a no-op when current, so each run also proves the migrations build from nothing), and refuses to start if any alias still points at a non-`_test` database. Every test rolls back, so the test database stays empty between runs apart from migration seed data. Run `manage.py migrate --database=migrator` for the working database as usual; tests do not do that.
+
+**Two checkouts at once:** each needs its own test database. Set `POSTGRES_TEST_DB` (the name must end in `_test`) in the second checkout's `.env` and create it once with `bash db/bootstrap/test-database.sh`. Roles are shared by the whole server, so never change them from one checkout while the other is testing.
+
+**Commands that use the migrator** are tested with `logged_in_as_migrator()` (`tests/security/base.py`). After a plain `RESET ROLE`, their `SET LOCAL ROLE NONE` gives the superuser, which hides a missing grant or policy.
 
 ## 8. Demo snippets (run as the superuser in psql, inside `BEGIN; … ROLLBACK;`)
 ```sql
@@ -142,7 +148,7 @@ Sign-in, registration, the emailed links and both steps of an Admin's sign-in ru
 - **Passwords (NFR S1):** Argon2 first in `PASSWORD_HASHERS`; the older PBKDF2 hashers stay listed so an existing password still verifies, and Django re-hashes it at that user's next sign-in. At least 12 characters, plus Django's common-password, similarity and all-numeric rules. The similarity rule is given the full name (it lives in `core_account`, so Django alone would not see it) on every form that sets a password and in `create_admin`.
 - **Lockout (NFR S4, D86):** django-axes 9.0.0, by email (trimmed and lower-cased), never by IP. Five failures lock that email for a fixed 15 minutes; failures during a lock are not counted, and a good sign-in clears the count. Failures keep adding up while each comes within 15 minutes of the one before, so five spread over an hour also lock: stricter than "5 in 15 minutes", on purpose. Wrong **current** passwords on My account go through the same `authenticate()`, so they count too, and the 5th signs that session out (review 5). A password reset clears the lock.
 - **Sessions (A-6):** Analysts stay signed in for 2 weeks. Stewards and Admins are signed out after 30 idle minutes (section 12).
-- **Password changes:** reset and My account both end every other session (Django's session hash comes from the password); My account keeps the session that made the change. Changing the email changes the sign-in name too and keeps the session.
+- **Password changes:** reset and My account both end every other session (Django's session hash comes from the password); My account keeps the session that made the change. Both also cancel a waiting email change, and an overlapping request can't get around that (D103). Changing the email changes the sign-in name too and keeps the session.
 - **Cookies (NFR S2):** session and CSRF cookies are HttpOnly and SameSite=Lax. Secure and HSTS are off until `DJANGO_HTTPS=1` (Phase 7): over plain HTTP a Secure cookie is never sent back and nobody could sign in.
 - **Sign-out:** POST only, with the CSRF token.
 

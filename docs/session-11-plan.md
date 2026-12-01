@@ -1,0 +1,64 @@
+# Session 11 plan: two sessions side by side
+
+**Started:** Nov 30, 2026 (Fedora) · **From:** `main` after the prep below. One Claude session runs Opus 5.5, the other Sonnet. Opus takes permissions, database rules and background jobs. Sonnet takes screens with a clear spec and a pattern to copy. Must stories come first (Kayden, Nov 30).
+
+## Who does what, in order
+| Session | Work | Priority |
+|---|---|---|
+| Opus | S-12 users and roles (`feature/staff-users`) | Must |
+| Opus | S-02 to S-06 review, enter and correct readings | Must |
+| Opus | S-09 imports and S-18 backups: a worker, the backup and restore scripts | Must |
+| Opus | A-09 alerts | Should |
+| Opus | Deployment | Phase 7 |
+| Opus | A-10 submit a reading | Could |
+| Sonnet | G-12 data sources (`feature/data-sources`), with the small Trends caption | Supports US-20 |
+| Sonnet | S-07/S-08 sites | Must |
+| Sonnet | A-05 compare towns, then A-06 saved comparisons (`docs/session-10-analyst-plan.md`) | Should |
+| Sonnet | S-01/S-11 staff homes, once S-02 and S-18 are merged | Supports Must |
+| Sonnet | A-08 watchlist (its last-alert column needs A-09) | Should |
+| Sonnet | R9 climate import, after Opus adds its site type and any other migration | Should |
+
+Opus reviews each Sonnet branch before Kayden merges it.
+
+## Keeping apart
+| | Opus | Sonnet |
+|---|---|---|
+| Folder | `AlleganyCountyENV` | `AlleganyCountyENV-sonnet` |
+| Test database | `envdb_test` | `envdb_sonnet_test` (in its `.env`) |
+| Dev server port | 8000 | 8001 |
+| Files | `accounts/`, `core/models.py`, migrations and SQL, `config/`, `core/staff_access.py`, `core/refusals.py`, other staff modules | `web/`, its templates, styles and scripts; `core/admin_sites.py`; then the staff home templates |
+| Migrations | the next free number (0031 onward) | none |
+| Decisions | D106–D119 (the prep used D103–D105) | D120–D139 |
+
+- **Branches:** one per feature, from an up-to-date `main`. Each session pushes its branch and opens a PR; Kayden merges.
+- **Commits:** short, with no co-author line; none in PR descriptions either.
+- **Staff screens:** one module per area (`core/admin_<area>.py`), imported on one line at the end of `core/admin.py`. A module imports from `core/staff_access.py`, never from `core/admin.py`.
+- **Someone else's file:** if a feature needs a change in the other session's files, stop and tell Kayden.
+- **Shared docs** (README, project record, `docs/security.md`) change when a branch is merged. Until then, each feature keeps its own `docs/session-11-<feature>.md`: plan, decisions, checks.
+- **`envdb` is shared:** it only gets migrations already on `main`, and only Opus applies them. Nobody runs `docker compose` or changes database roles from a worktree.
+- **Each feature:** research → written plan → Kayden answers any new question → build → all tests → break the important parts on purpose and check that a test fails → check pages at 1440 and 390 px → PR.
+
+## Prep (on `main`)
+- Merged `feature/staff-screens` (its decisions are D99–D102) and the session 10 plan.
+- D103: a new password cancels a waiting email change. `purge_unconfirmed` and `reset_2fa` are now tested as `envdb_migrator`.
+- `POSTGRES_TEST_DB`, so each checkout has its own test database.
+- D104: the Manual entry source (0030).
+- D105: database refusals shown as form errors in the staff site.
+- `feature/analyst-trends` (tip `28bac17`) is not merged, because `main` has its own Trends page. The one thing worth keeping, its caption, is in Sonnet's brief.
+
+## Found while planning
+1. **A re-import can undo a correction.** The importer may change any provisional reading, and USGS-approved ones nobody has reviewed. Correcting a value doesn't count as a review, so S-05 needs a database rule.
+2. **A correction reason has nowhere to go.** Readings only have `reject_reason`.
+3. **Stewards can't read the audit log,** which S-06 shows them. They need a function limited to readings in their towns.
+4. **Importers cover a whole county,** but Stewards may be assigned single towns. The import role is meant to be out of reach of web users.
+
+## Open questions (asked Nov 30, not answered: don't assume)
+| # | Before | Question | Recommended |
+|---|---|---|---|
+| 6 | S-05 | Where is a correction's reason saved, and does a corrected validated reading stay public? | On the reading, required by the database, safe from re-imports; its status doesn't change |
+| 7 | S-06 | What may a Steward see in a reading's history? | All of it, with staff names but no emails, for sites in their towns |
+| 8 | S-09 | Who may run imports? | Admins, and Stewards assigned the whole county |
+| 9 | S-09, S-18 | Where does the off-machine backup go, and does a separate worker run imports and backups? | Kayden chooses the place. Yes to the worker: the web app only saves a request |
+| 10 | S-12 | What may an Admin change? | Other people's role, active status and towns. Not their own role or active status; names and emails read-only; 2FA resets only by command |
+
+Also unanswered: the due date, and whether Prof. Enke approved Phase 4 and the 3 quiz answers.

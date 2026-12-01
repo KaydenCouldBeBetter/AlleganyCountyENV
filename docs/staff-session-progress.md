@@ -1,6 +1,6 @@
 # Staff screens progress: logs, reference data and standards (Mac)
 
-**Status (Nov 30, 2026):** built on `feature/staff-screens` (from `feature/analyst` at `b8abb8f`), not pushed or merged. `manage.py test tests core` passes (1,009 tests, in `envdb_test`). Plan: `docs/staff-session-plan.md`.
+**Status (Nov 30, 2026):** built on `feature/staff-screens` (from `feature/analyst` at `b8abb8f`), merged into `main` the same day. `manage.py test tests core` passes (1,009 tests, in `envdb_test`). Plan: `docs/staff-session-plan.md`.
 
 The staff site (`/staff/`) now has seven screens, up from one:
 
@@ -28,11 +28,11 @@ Each step was one commit: tested in full, then broken on purpose.
 | `b647b56` | 7 | Staff forms fit a phone (`static/css/admin-theme.css`) |
 | (this commit) | 8 | Docs |
 
-## Decisions (numbered when the branches meet; D99 onward belong to the other session)
-- **S1. Localities has no map preview.** The mockup draws one; it would be one more JavaScript file for a screen used rarely. The list shows name, level, FIPS, parent, number of towns and land area.
-- **S2. Reference data and standards are never deleted.** Rows are referenced by readings, sites and standards, so the database would refuse nearly every delete. A standard that stops applying gets an end date, so a past result still says which limit it was measured against. The database still lets an Admin delete (security.md section 2); the staff site just has no button and answers 403.
-- **S3. Staff model permissions come from `app_role()`, not from Django's permission rows.** Groups sit under row-level security and permission rows do not (D42), so a model admin names the roles that may view, add, change and delete (`core/staff_access.py`).
-- **S4. Overlapping standards are refused by the form,** in words that name the other standard ("These dates overlap another standard: Dissolved oxygen, class C, max, single sample, 2020-01-01 to open-ended."). The database's `standard_no_overlap` stays the backstop (tested: SQLSTATE 23P01).
+## Decisions (D99–D102 in the project record, numbered when this was merged on Nov 30)
+- **D99 (was S1). Localities has no map preview.** The mockup draws one; it would be one more JavaScript file for a screen used rarely. The list shows name, level, FIPS, parent, number of towns and land area.
+- **D100 (was S2). Reference data and standards are never deleted.** Rows are referenced by readings, sites and standards, so the database would refuse nearly every delete. A standard that stops applying gets an end date, so a past result still says which limit it was measured against. The database still lets an Admin delete (security.md section 2); the staff site just has no button and answers 403.
+- **D101 (was S3). Staff model permissions come from `app_role()`, not from Django's permission rows.** Groups sit under row-level security and permission rows do not (D42), so a model admin names the roles that may view, add, change and delete (`core/staff_access.py`).
+- **D102 (was S4). Overlapping standards are refused by the form,** in words that name the other standard ("These dates overlap another standard: Dissolved oxygen, class C, max, single sample, 2020-01-01 to open-ended."). The database's `standard_no_overlap` stays the backstop (tested: SQLSTATE 23P01).
 
 ## Verified
 - **Tests:** 1,009 in all; 45 new, in `tests/security/` (`test_staff_access`, `test_exportlog_page`, `test_importrun_page`, `test_locality_page`, `test_reference_pages`, `test_standard_page`). `tests/security/staff_page.py` is the shared harness (`StaffPageCase`, with `get` and `post`), moved out of the audit log page's test.
@@ -49,7 +49,7 @@ Each step was one commit: tested in full, then broken on purpose.
 ## Open items found
 - **Wide lists at 1440 px scroll inside their frame.** With the left menu (275 px) and the filter column, the table gets about 540 px; on the export log, Rows and Checksum need a sideways scroll. The audit log does the same. A theme change in `admin-theme.css` (collapse the left menu by default, or move the filters above the table).
 - **On a phone the filters sit above the table,** and the search box's button renders oddly. Same theme file.
-- **A concurrent overlap would still be a 500.** If two Admins save overlapping standards at the same instant, the second reaches the database's exclusion constraint after passing the form. Rare enough to leave; catching SQLSTATE 23P01 in `save_model` would close it.
+- **Fixed in session 11 (D105): a concurrent overlap was a 500.** If two Admins save overlapping standards at the same instant, the second reaches the database's exclusion constraint after passing the form. Rare enough to leave; catching SQLSTATE 23P01 in `save_model` would close it.
 - **Not built, as planned:** S-02 to S-06 (the review queue), S-07/S-08, S-09, S-12, S-18, and the staff homes S-01/S-11. The review queue is the next session.
 
 ## For the other session (its files)
