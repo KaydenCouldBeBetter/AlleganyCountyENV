@@ -1,6 +1,6 @@
 # S-09 Run an import: plan (US-13)
 
-**Branch:** `feature/staff-imports`, from `main` at `f2b7556` · **Session:** Opus · **Status:** planned Dec 1, 2026; I1 and I2 open, nothing built.
+**Branch:** `feature/staff-imports`, from `main` at `f2b7556` · **Session:** Opus · **Status:** planned and answered Dec 1, 2026; being built.
 
 An Admin, or a Steward assigned the whole county, asks for an import in the staff site. The web app only saves the request. A separate worker, signed in as `envdb_import`, runs it, and the page shows the result (Kayden's answers 8 and 9).
 
@@ -22,7 +22,7 @@ An Admin, or a Steward assigned the whole county, asks for an import in the staf
 - **`core_importrequest`:** importer (one of the five codes, by CHECK), county, requested by and when, status (waiting, running, succeeded, failed), when it started and finished, its import run, and an error message. CHECKs keep the times and status consistent.
 - **One at a time:** a partial unique index on importer and county while a request is waiting or running, so the second of two identical requests is refused.
 - **Web role:**
-  - It may insert a waiting request, as the person signed in, for a county. That person must be an Admin, or a Steward whose `app_localities()` includes the county itself, which being assigned every town doesn't give. The database sets the time.
+  - It may insert only three columns: importer, county and who asked (the person signed in). The database fills in the status and time, and only the worker can set the rest. That person must be an Admin, or a Steward whose `app_localities()` includes the county itself, which being assigned every town doesn't give.
   - It reads all requests for an Admin, and a Steward's own and their county's. It never updates or deletes one.
 - **`envdb_import`:** reads requests and updates only the status, times, run and error. It can't insert a request, or change who asked or what for.
 - **Web role and `core_importrun`:** INSERT and UPDATE are revoked and their two policies dropped. It still reads runs as before.
@@ -57,18 +57,16 @@ An Admin, or a Steward assigned the whole county, asks for an import in the staf
 - **If someone loses their role after asking,** a request still waiting is still run. It only refreshes public data, can be re-run safely, and records who asked.
 - **In development the web process can read the import password,** because one `.env` holds every login. Web requests never use it. Giving each process only its own login is part of deployment, and the deployment notes must say so.
 
-## Questions
-| # | Question | Recommended |
-|---|---|---|
-| I1 | Should the worker also run imports on a schedule? | No. In Phase 7, a system timer runs the existing commands, which need no worker |
-| I2 | How soon may the same source be asked for again? | 10 minutes after its last request finished, so one impatient person can't keep hitting a public service. The form enforces it; the commands don't |
+## Answers (Kayden, Dec 1)
+- **I1:** the worker runs imports only when someone asks. In Phase 7, a system timer runs the existing commands daily.
+- **I2:** 10 minutes after the last request for a source finishes, even if it failed. The form enforces it and says when to try again; the commands don't.
 
 ## Tests
 - **Database:** who may ask, for which county, and in which state, for every role, including a Steward assigned every town but not the county; forged requester, status, time, run and error; every column the import role may and may not change; duplicates; that nobody deletes a request; and that the web role can no longer insert or update a run, even as an Admin.
 - **Linking:** the run has the right `run_by` and request from the moment it starts, for all five importers, including when the import fails. Commands work as before.
 - **Worker:** oldest first; success; a failed import that changes nothing, with the worker carrying on; an unknown error; a second worker refused; every recovery case; a command's run left alone; Ctrl-C; a lost connection; and no use of the web login.
 - **Two real connections, in a throwaway database:** two workers; a worker killed with SIGKILL during an import, then restarted; and the same request sent twice at once.
-- **Pages:** each role and state; a refused duplicate and the 10-minute wait (if chosen), as form errors; escaped error text; labels (added to `test_staff_labels.py`); and a steady number of queries.
+- **Pages:** each role and state; a refused duplicate and the 10-minute wait, as form errors; escaped error text; labels (added to `test_staff_labels.py`); and a steady number of queries.
 - **Existing tests** that write runs as the web role are changed to use the role that really does it, and now also check that the web role can't.
 - Then break each rule on purpose, after the same tests pass unbroken. Look at each page at 1440 and 390 px. Run one real import on the live server **in a throwaway copy of `envdb`**, never in `envdb` itself.
 
