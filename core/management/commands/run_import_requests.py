@@ -29,8 +29,8 @@ class Command(BaseCommand):
         alias = options['database']
         if alias not in connections.settings:
             raise CommandError(f'Unknown database alias {alias!r}.')
-        self.stdout.write('Import worker: running what is waiting.' if options['once'] else
-                          'Import worker: waiting for requests. Ctrl-C stops it.')
+        self.log('Import worker: running what is waiting.' if options['once'] else
+                 'Import worker: waiting for requests. Ctrl-C stops it.')
         before = signal.signal(signal.SIGTERM, _stop)
         try:
             work(alias, once=options['once'], log=self.log)
