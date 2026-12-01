@@ -1,11 +1,14 @@
 {% extends "admin/index.html" %}
 {% load static staff_home %}
 {% comment %}S-01 and S-11 (screens/staff/S01-*.html, S11-*.html): cards above Django's list of permitted screens. Data:
-web/templatetags/staff_home.py. No backup card while backups are on hold (D137). Times are Eastern.{% endcomment %}
+web/templatetags/staff_home.py. No backup card while backups are on hold (D137). Times are Eastern.
+Django's admin/app_index.html (/staff/core/, /staff/auth/) extends this template, so everything here is for the home
+page only.{% endcomment %}
 
-{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/staff-home.css' %}">{% endblock %}
+{% block extrastyle %}{{ block.super }}{% if request.resolver_match.view_name == 'admin:index' %}<link rel="stylesheet" href="{% static 'css/staff-home.css' %}">{% endif %}{% endblock %}
 
 {% block content %}
+{% if request.resolver_match.view_name == 'admin:index' %}
 {% staff_home as home %}
 <div class="ae-dash staff-home">
   <section class="module" aria-labelledby="home-queue">
@@ -42,8 +45,9 @@ web/templatetags/staff_home.py. No backup card while backups are on hold (D137).
       <p><a href="{% url 'admin:core_importrun_change' home.run.pk %}">{{ home.run.source }} · {{ home.run.area }}</a></p>
       <p>{{ home.run.when }} ET <span class="ae-badge ae-badge--{{ home.run.badge }}">{{ home.run.status }}</span></p>
       <p>{{ home.run.counts }}</p>
+      <p class="help">The latest run you can see.</p>
       {% else %}
-      <p>No import runs yet.</p>
+      <p>No import runs you can see. Imports cover the whole county, so they’re shown to Admins and the county’s Stewards.</p>
       {% endif %}
       <p><a href="{% url 'admin:core_importrun_changelist' %}">All import runs</a></p>
     </div>
@@ -64,5 +68,6 @@ web/templatetags/staff_home.py. No backup card while backups are on hold (D137).
   </section>
   {% endif %}
 </div>
+{% endif %}
 {{ block.super }}
 {% endblock %}

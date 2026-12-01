@@ -2,6 +2,7 @@
 
 The security fixtures: sam is Alfred's Steward, casey the county's; alfred_P and almond_P are provisional readings."""
 import re
+from unittest import mock
 
 from django.db import connections
 from django.test import override_settings
@@ -89,7 +90,7 @@ class StewardCardTests(HomeCase):
         self.assertIn('You have no assigned towns', self.card('sam', 'home-towns'))
 
     def test_latest_import_is_the_newest_one_the_steward_may_see(self):
-        self.assertIn('No import runs yet.', self.card('sam', 'home-import'))
+        self.assertIn('No import runs you can see.', self.card('sam', 'home-import'))
         self.add_run(self.sam, self.alfred, '2026-09-01 10:00+00')
         mine = self.add_run(self.sam, self.alfred, '2026-10-27 10:00+00')
         self.add_run(self.casey, self.almond, '2026-11-30 10:00+00')        # newer, but not Sam's to see
@@ -100,12 +101,35 @@ class StewardCardTests(HomeCase):
                 self.assertIn(text, said)
         self.assertNotIn('2026-11-30', said)
         self.assertIn(f'href="/staff/core/importrun/{mine}/change/"', self.raw_card('sam', 'home-import'))
+        self.assertIn('The latest run you can see.', said)
         self.assertIsNone(self.card('kayden', 'home-import'))
+
+    def test_a_county_run_hidden_from_a_town_steward_is_not_called_missing(self):
+        """Every importer covers the whole county, which row-level security shows only to Admins and the county's
+        Stewards."""
+        self.add_run(self.casey, self.county, '2026-11-20 10:00+00')
+        said = self.card('sam', 'home-import')
+        self.assertIn('No import runs you can see. Imports cover the whole county, so they’re shown to Admins and the '
+                      'county’s Stewards.', said)
+        self.assertNotIn('No import runs yet', said)
+        self.assertIn('2026-11-20', self.card('casey', 'home-import'))
 
     def test_no_audit_card_and_no_backup_card(self):
         html = self.get('sam').content.decode()
         self.assertNotIn('home-audit', html)
         self.assertNotIn('ackup', html)
+
+
+class OnlyTheHomePageTests(HomeCase):
+    def test_the_app_pages_have_no_cards_and_run_none_of_their_queries(self):
+        """Django's admin/app_index.html extends admin/index.html."""
+        for who, path in (('kayden', '/staff/core/'), ('kayden', '/staff/auth/'), ('sam', '/staff/core/')):
+            with self.subTest(who=who, path=path), mock.patch('web.templatetags.staff_home.review_queue') as queue:
+                html = self.get(who, path).content.decode()
+                self.assertNotIn('staff-home', html)
+                self.assertNotIn('aria-labelledby="home-', html)
+                queue.assert_not_called()
+        self.assertIn('aria-labelledby="home-queue"', self.get('kayden').content.decode())
 
 
 class AdminCardTests(HomeCase):
