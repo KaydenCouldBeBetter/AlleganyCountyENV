@@ -50,6 +50,7 @@ page only.{% endcomment %}
       <p>No import runs you can see. Imports cover the whole county, so they’re shown to Admins and the county’s Stewards.</p>
       {% endif %}
       <p><a href="{% url 'admin:core_importrun_changelist' %}">All import runs</a></p>
+      {% if home.can_import %}<p><a href="{% url 'staff_import_run' %}">Run an import</a></p>{% endif %}
     </div>
   </section>
   {% endif %}
@@ -66,6 +67,17 @@ page only.{% endcomment %}
       <p><a href="{% url 'admin:core_auditlog_changelist' %}">Open the audit log</a></p>
     </div>
   </section>
+
+  {% if home.can_import %}
+  <section class="module" aria-labelledby="home-run-import">
+    <h2 id="home-run-import">Imports</h2>
+    <div>
+      <p>Fetch the latest data from a source.</p>
+      <p><a href="{% url 'staff_import_run' %}">Run an import</a></p>
+      <p><a href="{% url 'admin:core_importrun_changelist' %}">All import runs</a></p>
+    </div>
+  </section>
+  {% endif %}
   {% endif %}
 </div>
 {% endif %}
