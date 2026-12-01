@@ -416,3 +416,5 @@ class StandardAdmin(ReferenceAdmin):
     def limit_text(self, obj):
         word = {'max': 'Max', 'min': 'Min'}[obj.comparator]
         return f'{word} {obj.limit_value.normalize():f} {obj.parameter.canonical_unit.symbol}'
+
+from . import admin_sites  # noqa: E402,F401  S-07, S-08
