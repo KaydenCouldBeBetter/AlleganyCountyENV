@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% comment %}A-06 save or rename as a page (web.saved_views): where the Save dialog goes without JavaScript, where a
+refused name is explained, and the Rename form. Context: title, what, name, error, action, hidden, button, back, max.{% endcomment %}
+{% block title %}{{ title }} — Allegany Env Data{% endblock %}
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol><li><a href="{% url 'web:home' %}">Home</a></li><li><a href="{% url 'web:saved' %}">Saved comparisons</a></li><li><span aria-current="page">{{ title }}</span></li></ol>
+  </nav>
+  <div class="site-intro">
+    <h1>{{ title }}</h1>
+    {% if what %}<p class="ae-muted">{{ what }}</p>{% endif %}
+  </div>
+  <form class="ae-panel site-saved-form" method="post" action="{{ action }}">
+    {% csrf_token %}
+    {% for key, value in hidden %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <div class="ae-field">
+      <label class="ae-label" for="name">Name</label>
+      {% if error %}<p class="ae-error-text" id="name-error" role="alert">{{ error }}</p>{% endif %}
+      <input class="ae-input{% if error %} is-invalid{% endif %}" id="name" name="name" value="{{ name }}" maxlength="{{ max }}" required autocomplete="off"{% if error %} aria-invalid="true" aria-describedby="name-error"{% endif %}>
+    </div>
+    <div class="site-saved-actions">
+      <button type="submit" class="ae-btn ae-btn--primary">{{ button }}</button>
+      <a class="ae-btn ae-btn--secondary" href="{{ back }}">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

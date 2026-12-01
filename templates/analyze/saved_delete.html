@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% comment %}A-06 Delete confirmation as a page, for browsers without JavaScript. Only the POST deletes.{% endcomment %}
+{% block title %}Delete comparison — Allegany Env Data{% endblock %}
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol><li><a href="{% url 'web:home' %}">Home</a></li><li><a href="{% url 'web:saved' %}">Saved comparisons</a></li><li><span aria-current="page">Delete</span></li></ol>
+  </nav>
+  <div class="site-intro">
+    <h1>Delete “{{ saved.name }}”?</h1>
+    <p class="ae-muted">It can’t be undone.</p>
+  </div>
+  <form class="site-saved-actions" method="post" action="{{ request.path }}">
+    {% csrf_token %}
+    <button type="submit" class="ae-btn ae-btn--danger">Delete</button>
+    <a class="ae-btn ae-btn--secondary" href="{% url 'web:saved' %}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

@@ -273,3 +273,9 @@ main:focus { outline: none; }
 
 /* A-05: the period applies to exceedances only, so it shows only when they are chosen (the view ignores it otherwise). */
 .site-compare-form:has(#measure):not(:has(#measure option[value="exceedances"]:checked)) .site-compare-period { display: none; }
+
+/* A-06: the save and rename form, and a row's three actions. */
+.site-saved-form { display: grid; gap: var(--space-3); max-width: 520px; }
+.site-saved-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+td.site-saved-actions { display: table-cell; white-space: nowrap; }
+td.site-saved-actions .ae-btn { margin-right: var(--space-1); }

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load static %}
+{% comment %}A-06 Saved comparisons (screens/analyst/A06-list.html, A06-empty.html). Data: web.saved_views.saved_list
+(only your own, by row-level security). Rename and Delete are pages; with JavaScript, Delete asks in a dialog
+(static/js/dialogs.js).{% endcomment %}
+{% block title %}Saved comparisons — Allegany Env Data{% endblock %}
+{% block content %}
+<div class="site-column">
+  <nav class="ae-crumbs" aria-label="Breadcrumb">
+    <ol><li><a href="{% url 'web:home' %}">Home</a></li><li><a href="{% url 'accounts:profile' %}">My account</a></li><li><span aria-current="page">Saved comparisons</span></li></ol>
+  </nav>
+  <div class="site-intro">
+    <h1>Saved comparisons</h1>
+    <p class="ae-muted">Only you can see these.</p>
+  </div>
+  {% if rows %}
+  <div class="ae-table-wrap" role="region" aria-labelledby="saved-caption" tabindex="0">
+    <table class="ae-table site-saved">
+      <caption class="ae-visually-hidden" id="saved-caption">Saved comparisons, newest first</caption>
+      <thead><tr><th scope="col">Name and towns</th><th scope="col">Measure and period</th><th scope="col">Saved</th><th scope="col">Actions</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td><strong>{{ row.name }}</strong><br><span class="ae-caption">{{ row.towns }}</span></td>
+          <td>{{ row.what }}</td>
+          <td class="ae-tnum">{{ row.saved }}</td>
+          <td class="site-saved-actions">
+            <a class="ae-btn ae-btn--primary ae-btn--sm" href="{{ row.url }}">Open<span class="ae-visually-hidden"> {{ row.name }}</span></a>
+            <a class="ae-btn ae-btn--secondary ae-btn--sm" href="{% url 'web:saved_rename' row.pk %}">Rename<span class="ae-visually-hidden"> {{ row.name }}</span></a>
+            <a class="ae-btn ae-btn--secondary ae-btn--sm" href="{% url 'web:saved_delete' row.pk %}" data-dialog="delete-{{ row.pk }}">Delete<span class="ae-visually-hidden"> {{ row.name }}</span></a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="ae-caption">Delete asks you to confirm; it can’t be undone.</p>
+  {% for row in rows %}
+  <dialog class="ae-modal site-export-dialog" id="delete-{{ row.pk }}" aria-labelledby="delete-title-{{ row.pk }}">
+    <form method="post" action="{% url 'web:saved_delete' row.pk %}">
+      {% csrf_token %}
+      <div class="ae-modal-head"><h2 id="delete-title-{{ row.pk }}" class="site-modal-title">Delete “{{ row.name }}”?</h2></div>
+      <div class="ae-modal-body"><p>It can’t be undone.</p></div>
+      <div class="ae-modal-foot">
+        <button type="submit" formmethod="dialog" formnovalidate class="ae-btn ae-btn--secondary" autofocus>Cancel</button>
+        <button type="submit" class="ae-btn ae-btn--danger">Delete</button>
+      </div>
+    </form>
+  </dialog>
+  {% endfor %}
+  {% else %}
+  <div class="ae-empty">
+    <h2>No saved comparisons yet</h2>
+    <p>Compare 2–5 towns, then choose “Save comparison” to come back to the same towns, measure and period later.</p>
+    <a class="ae-btn ae-btn--primary" href="{% url 'web:analyze_compare' %}">Compare towns</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/dialogs.js' %}"></script>{% endblock %}
