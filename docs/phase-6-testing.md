@@ -5,7 +5,7 @@
 ## Scope
 In: the public pages, accounts, the Analyst pages, the staff Users, Sites and reference pages, the audit, export and import-run lists, and the command-line importers.
 
-Out of this pass: S-01 to S-06, S-09, S-11 and S-18 (not built or on hold). Stories that depend only on them are listed as out of scope, not as passed.
+S-02 to S-06 were added in a second pass on Dec 1, after #27 merged. Still out: S-01, S-09, S-11 and S-18 (not on `main`, or on hold). Stories that depend only on them are listed as out of scope, not as passed.
 
 ## How a result is recorded
 | Result | Means |
@@ -32,7 +32,7 @@ Tests run only on `envdb_sonnet_test`. `envdb` is read, never written. No load t
 
 # Results (Dec 1, 2026)
 
-**Test run:** 1,207 tests passed on `envdb_sonnet_test` on `main` after #24 and #25 were merged.
+**Test run:** 1,339 tests passed on `envdb_sonnet_test` on `main` with #27 merged, plus the two reading-page tests added to `test_phase6.py`.
 
 **What counts as evidence:** only this pass. Each named test was read for what it asserts; where a result is about something drawn or clicked, it was seen in headless Chrome in this pass.
 Test files are under `tests/` (`pages`, `security`, `accounts`, `analysis`) and `core/tests/`.
@@ -40,19 +40,21 @@ Test files are under `tests/` (`pages`, `security`, `accounts`, `analysis`) and 
 ## Summary of what is not passed
 | # | What | Result | Where |
 |---|---|---|---|
-| F1 | Staff list page numbers 2 and up are invisible (blue on blue) | **Failed**; being fixed on `feature/staff-readings` | shared staff theme (Opus session) |
-| F2 | Staff list filter headings are 20 px targets (needs 24) | **Failed**; being fixed on `feature/staff-readings` | staff theme (Opus session) |
-| F3 | The user change page has an unlabelled delete box for a Steward's town, and a broken description reference | **Failed**; being fixed on `feature/staff-readings` | S-12 (Opus session). Two problems, so four in F1 to F3 |
+| F1 | Staff list page numbers 2 and up were invisible | **Passed** after retest on `main` (#27): contrast 10.75 (current), 6.44, and 7.77 on hover and Tab focus | |
+| F2 | Staff list filter headings were 20 px targets | **Passed** after retest: 28 px at 1440 and 390; no axe finding | |
+| F3 | Unlabelled delete box and broken description reference on the user page | **Passed** after retest: no axe finding; `test_staff_labels::every_field_has_a_name…`, `a_delete_box_names_its_town` | |
 | F4 | Scrolling tables not reachable by keyboard; unnamed maps; 20 px map markers | **Passed** after retest on `main` (#24 merged) | |
-| F5 | Cleanup sites have no table or list for Public: only their map markers (NFR A2) | **Failed** | Kayden decides |
+| F5 | Cleanup sites have no table or list for Public (NFR A2) | **Failed** on `main`; fix in PR #30, to retest once merged | Kayden approved a list on Dec 1 |
 | F6 | `SECRET_KEY` is committed (NFR S8) | **Failed** | known to the Opus session; deployment |
 | F7 | In-app alerts (US-25, Should) are not built | **Failed** | A-09 |
-| F8 | A county added with `add_locality` doesn't appear in the public or Analyst pickers (US-21): they show the home county only | **Failed** as written | Kayden decides |
+| F8 | A county added with `add_locality` doesn’t appear in the public or Analyst pickers (US-21b, Should) | **Accepted limitation** (Kayden, Dec 1): one county is enough for this submission | |
 | N1 | Backups and restore (US-23, NFR R1) | **Not checked**: on hold | Kayden |
+| F9 | At 320 px a reading’s change page is 17 px wider than the screen, from the “History” button, with and without JavaScript (WCAG 1.4.10) | **Open** | Opus session, `feature/staff-imports` |
+| F10 | At 390 px, with a long signed-in name, the staff header’s theme button covers the page title | **Open** | Opus session, `feature/staff-imports` |
 
-F1 to F3 are marked passed only after they have been retested on `main`.
+F9 and F10 are retested once their fix is on `main`.
 
-**For Kayden to decide:** (1) F5: add a list of cleanup sites to the town page, or accept the map with keyboard-reachable markers? (2) F8: is one county enough for the submission? (3) The Towns list and Watchlist have no "Indicative only" box of their own (their mockups have none); every page's footer says it and links the Methods. Is that enough for US-04?
+**Kayden’s decisions (Dec 1):** F5: add a list of cleanup sites. F8: one county is enough. US-04: the footer’s disclaimer and Methods link are enough on the Towns list and Watchlist.
 
 ## User stories
 | Story | Criterion | Result | Evidence |
@@ -65,7 +67,7 @@ F1 to F3 are marked passed only after they have been retested on `main`.
 | | Nearest site and distance when the town has none | Passed | `test_town::town_without_a_site_shows_the_nearest…` |
 | US-03 | Time-series chart with threshold line | Passed | Seen on a real site (pH): the chart drawn with 4 samples and two dashed standard lines (6.5 and 8.5, cited in the legend). `test_site::the_chart_payload_matches_the_readings`, `standard_lines_start_when_the_standard_does` |
 | | Water class and citation; source and retrieval date | Passed | `test_site::header_names_the_site_its_town_class_and_source` |
-| US-04 | Methods linked from every analysis page; disclaimer visible | Passed, with decision 3 | `test_phase6::pages_that_compare_or_locate…`, `every_page_has_the_footers_disclaimer…` |
+| US-04 | Methods linked from every analysis page; disclaimer visible | Passed | `test_phase6::pages_that_compare_or_locate…`, `every_page_has_the_footers_disclaimer…`; Kayden accepts the footer on the Towns list and Watchlist |
 | US-05 | Unique email; always Analyst; submitted role ignored | Passed | `test_register::a_new_email_makes_an_inactive_analyst…`, `a_role_sent_with_the_form_is_ignored`, `a_confirmed_email_gets_the_same_page…` |
 | US-05b | Verification link: switches the account on once, works for 24 hours | Passed | `test_register::the_link_switches_the_account_on_once`, `a_link_works_for_24_hours` |
 | | The email arrives | Not checked | No real mail delivery |
@@ -82,7 +84,12 @@ F1 to F3 are marked passed only after they have been retested on `main`.
 | US-12 | Save, name, reopen, delete; owner only | Passed | `test_saved::saving_from_the_page…`, `rows_say_what_was_saved_and_open…`, `rename`, `delete_asks_first`, `only_your_own`; `test_owner_only::admin_does_not_see_other_users_rows` |
 | US-13 | Re-runs never duplicate; reports counts; a failed run changes nothing | Passed for the five importers | `same_data_again_changes_nothing`, `imports_and_reports…` and `a_failure…changes_nothing` in each of `test_import_usgs`, `_wqp`, `_dec_wells`, `_dec_remediation`, `_dec_spills`. The staff import screen (S-09) is out of scope |
 | | Records the source and the retrieval date | Passed | `test_import_usgs::run_record_has_counts…` and `a_failure_part_way…` assert the finish time; the DEC run-record tests assert the source only, and no test asserts either for WQP. On `envdb`, all 8 succeeded runs of the five sources have a finish date |
-| US-14, US-15, US-17 | Manual entry, review, corrections | Out of scope (S-02 to S-06) | Their database rules are under matrix row 10 |
+| US-14 | Unit and plausible-range check | Passed | `test_observation_add::each_measure_shows_its_unit_and_range`, `the_plausible_range` |
+| | Saved provisional with manual provenance | Passed | `test_observation_add::it_is_provisional_entered_by_you…`, `it_says_it_needs_review_and_is_in_the_queue` |
+| US-15 | Validate or reject, reason required; audited | Passed | `test_observation_review::validating_stamps_the_reviewer…`, `rejecting_saves_the_reason_and_hides_it`, `a_reason_is_a_choice_and_at_least_10_characters`, `a_rejected_reading_can_be_validated_again…` |
+| | Rejected excluded from analyses | Passed | `test_standards::rejected_readings_are_never_used_even_by_admins`, `test_observation_review::rejecting_saves_the_reason_and_hides_it` |
+| US-17 | Old and new value, who and when | Passed | `test_audit::correction_records_old_and_new_value`, `test_observation_history::the_whole_story_oldest_first` (who, old and new), `test_observation_change::the_whole_story_oldest_first` (when, as shown) |
+| | Validated data can’t be deleted, only rejected | Passed | `test_writes::validated_observation_undeletable_by_any_role`, `test_observation_queue::nobody_deletes` |
 | US-16 | Location in an assigned town (database); water class needs a citation | Passed | `test_writes::steward_refused_in_other_town…`, `steward_creates_site_in_own_town`, `test_site_page::another_town_is_refused…`, `bad_input` (the missing citation) |
 | US-18 | Public reads validated; staff read rules; Stewards write only in their towns; forced RLS | Passed | `test_visibility::matrix`, `test_writes::steward_inserts_in_own_town_only`, `steward_updates_in_own_town_only`, `test_structure::every_protected_table_has_enabled_and_forced_rls`; 22 core tables with forced RLS on `envdb` |
 | US-19 | Promote, demote, assign, deactivate; last Admin kept; audited | Passed | `test_users_form::each_change_leaves_exactly_one_role_and_is_audited`, `a_steward_gets_towns_and_loses_them`, `deactivating_ends_access…`, `test_groups::last_active_admin_cannot_be_removed`, `last_active_admin_cannot_be_deactivated` |
@@ -90,7 +97,7 @@ F1 to F3 are marked passed only after they have been retested on `main`.
 | | Sources with terms and attribution | Passed | On `envdb`, none of the 7 sources lacks terms or attribution; `test_reference_pages::admin_adds_a_row_and_it_is_audited`. `test_seed_reference_data::sources_carry_terms_and_attribution` covers two sources only |
 | US-21 | Command saves a county and its towns, and a re-run updates them | Passed | `test_add_locality::creates_county_and_towns`, `rerun_updates_in_place…` |
 | | Reading them from a TIGER file | Not checked | The tests pass in towns already read; the only file tests are for a missing or unreadable one |
-| US-21b | Appears in all pickers | **Failed** (F8) | `web.analyze_views.town_pick` and `web.views` use `HOME_COUNTY_FIPS`; staff pickers list every locality |
+| US-21b | Appears in all pickers (Should) | **Accepted limitation** (F8), not passed | `web.analyze_views.town_pick` and `web.views` use `HOME_COUNTY_FIPS`; staff pickers list every locality |
 | US-22 | Filter by user, action, table, date; append-only | Passed | `test_audit_page::filter_by_user`, `filter_by_action_and_table`, `filter_by_date`, `test_audit::nobody_updates_deletes_or_truncates_audit_rows` |
 | US-23 | Backups | Not checked: on hold | |
 | US-24 | Submit an observation (Could) | Not built | |
@@ -106,14 +113,14 @@ Page access for all four roles is asserted by `test_phase6::every_page_by_every_
 | 1 | Browse validated pages | Passed | `test_phase6::every_page_by_every_role`, `test_visibility::matrix` |
 | 2 | Register, always Analyst | Passed | `test_register::a_role_sent_with_the_form_is_ignored`, `test_groups::nobody_can_self_grant_steward_or_admin` |
 | 3 | Provisional for signed-in roles | Passed | `test_visibility::matrix` |
-| 4 | Rejected: Steward's towns and Admin only | Passed | `test_visibility::matrix`, `test_middleware::steward_sees_rejected_rows…` |
+| 4 | Rejected: Steward’s towns and Admin only | Passed | `test_visibility::matrix`, `test_middleware::steward_sees_rejected_rows…`, `test_phase6::another_towns_reading_for_a_steward`, `test_observation_history::admins_and_stewards_of_the_town_and_nobody_else` |
 | 5 | Analysis tools | Passed | `test_phase6::every_page_by_every_role`, `test_analyze::every_page_redirects_public`, `a_user_without_a_role_gets_403` |
 | 6 | CSV export, logged | Passed | `test_phase6::every_tool_logs_its_export…`, `test_analyze_export::public_cannot_export` |
 | 7 | Saved comparisons, watchlist: own only | Passed | `test_owner_only::each_user_sees_only_their_own`, `cannot_update_or_delete_someone_elses`, `test_saved::only_your_own`, `test_watchlist::unfollow_is_your_own_only` |
 | 7 | Alerts | Not checked: none are created yet | `test_owner_only::notifications_owner_only…` covers reading |
 | 8 | Submit an observation | Not built (Could) | |
 | 9 | Import | Passed at the database; screen out of scope | `test_writes::import_inserts_provisional_observations`, `import_cannot_touch_validated_rows`, `test_importrun_page::a_steward_sees_own_runs…` |
-| 10 | Enter, validate, reject, correct | Database rules passed; screens out of scope | `test_writes::steward_inserts_in_own_town_only`, `steward_updates_in_own_town_only`, `rejected_row_without_reason_refused_by_check`, `test_audit::correction_records_old_and_new_value` |
+| 10 | Enter, validate, reject, correct: Stewards in their towns, Admins | Passed | `test_phase6::the_reading_pages_by_every_role`, `test_observation_add::any_other_site_is_refused`, `the_database_has_the_last_word_on_the_town`, `test_observation_review::only_staff_and_only_in_their_towns`, `test_observation_change::another_town_is_view_only_and_says_why` |
 | 11 | Sites and water classes | Passed | `test_site_page::only_stewards_and_admins_get_the_screens`, `another_town_is_refused…`, `bad_input` |
 | 12 | Users, roles, assignments | Passed | `test_users_form::each_change_leaves_exactly_one_role…`, `a_steward_gets_towns…`, `test_groups::non_admin_cannot_remove_memberships` |
 | 13 | Reference data | Passed | `test_reference_pages::a_steward_cannot_add_by_posting`, `test_writes::only_admin_writes_reference_tables` |
@@ -129,7 +136,7 @@ Page access for all four roles is asserted by `test_phase6::every_page_by_every_
 |---|---|---|
 | S1 Argon2, 12 characters | Passed | `test_settings::new_passwords_are_hashed_with_argon2`, `twelve_characters_pass`, `eleven_characters_are_too_short` |
 | S2 HTTPS, HSTS, secure cookies | Not checked | The switch is tested (`test_settings::https_switch…`); nothing is deployed. HttpOnly and SameSite pass |
-| S3 CSRF on all forms; 30-minute staff idle | Passed | `test_phase6::every_form_target_refuses_a_post_without_the_token`; no `csrf_exempt` in the code; `test_staff::staff_idle_for_31_minutes…` |
+| S3 CSRF on all forms; 30-minute staff idle | Passed | `test_phase6::every_form_target_refuses_a_post_without_the_token` (now with the reading add, change, validate and reject forms); no `csrf_exempt` in the code; `test_staff::staff_idle_for_31_minutes…` |
 | S4 Lockout | Passed | `test_lockout::the_fifth_failure_locks…`, `even_the_right_password_is_refused…`, `guessing_during_the_lock…` |
 | S5 Least-privilege roles, none superuser | Passed | `envdb` read: no `envdb_*` role is superuser; owner and definer can't log in; only backup bypasses RLS |
 | S6 RLS | Passed | `test_structure::every_protected_table_has_enabled_and_forced_rls`, `test_owner_only::each_user_sees_only_their_own` |
@@ -143,7 +150,7 @@ Page access for all four roles is asserted by `test_phase6::every_page_by_every_
 | U1 Town status within 3 clicks | Passed | `test_phase6::home_to_a_towns_status_in_two_clicks…` |
 | U2 Methods linked everywhere | Passed | Footer on every page: `test_phase6::every_page_has_the_footers_disclaimer…` |
 | U2 Units always shown | Not checked | Unit text is asserted on some pages only; no page-by-page check |
-| A1 WCAG 2.2 AA | Public and Analyst: passed the checks below (not a full conformance claim: screen reader not checked). Staff (Should): **Failed** (F1–F3) | Below |
+| A1 WCAG 2.2 AA | Public and Analyst: passed the checks below (not a full conformance claim: screen reader not checked). Staff (Should): F1 to F3 now pass; **F9 and F10 open** | Below |
 | A2 Table for every map and chart | **Failed** for cleanup sites (F5). Home map, proximity and the three kinds of chart have a table; the town and pressure-site maps were not compared point by point with their lists | `test_home::rows_are_every_town…`, `test_analyze_proximity::map_markers_and_table_only` |
 | D1 Keys, constraints, unique source record | Passed | `test_writes::value_outside_plausible_range_refused`, `overlapping_effective_dates_refused`, `test_import_usgs::same_data_again_changes_nothing` |
 | D2 UTC stored, Eastern shown | Passed | `USE_TZ` and `TIME_ZONE='UTC'` (read); `test_lockout::the_fifth_failure_locks…`, `test_sources::last_retrieved_is_the_latest…`, `test_trends::monthly_summary_uses_local_months` |
@@ -160,25 +167,38 @@ Real data on Fedora's `envdb` (4,378 sites, 15,612 readings), read only, best of
 - **Analyses** (views run as an Admin in a read-only transaction): exceedances 0.04 s, proximity 25 km (2,909 results) 0.19 s, trends 0.09 s, comparison of 5 towns 0.10 s.
 - **Site pages:** water quality 0.03 s; gage since 2016 0.06 s (403 KB).
 - **Staff:** Sites list 0.08 s; other lists under 0.05 s.
+- **Readings** (as an Admin, read only): review queue 0.01 s (empty today), all readings 0.10 s, a search 0.12 s; add, one reading and its history 0.01 s.
 
 ## Accessibility
 **Method:** axe-core 4.14.0 (npm integrity checked; a local tool, not in the project), WCAG 2.0–2.2 A and AA rules, on 60 pages at 1440 and 390 px, saved from a rolled-back test with made-up data (error and empty states included). Keyboard walk on each; contrast of 8,941 pieces of text measured against their solid background; reflow at 320 px with and without JavaScript.
 
 | Check | Result |
 |---|---|
-| Names, labels, roles (axe) | Public and Analyst passed (retested on `main`). Staff failed: F3 |
-| Text contrast | Passed except F1. Text over map tiles is not measured |
-| Target size | Staff failed: F2. Map markers fail only where two overlap (position is essential, which 2.5.8 allows); retested on `main` |
+| Names, labels, roles (axe) | Passed; staff after #27 (F3) |
+| Text contrast | Passed (staff page numbers retested). Text over map tiles is not measured |
+| Target size | Passed after #27 (F2). Map markers fail only where two overlap (position is essential, which 2.5.8 allows) |
 | Keyboard: every page can be tabbed with visible focus | Passed. Town shapes show focus with a thicker stroke |
 | Keyboard: map popups (Enter, Escape, focus return), search, phone menu | Passed on the real home page |
 | Keyboard: Save, Delete and Export dialogs | Passed: open by Enter, focus moves inside, Escape returns it |
-| Reflow at 320 px | Passed: 60 pages, with and without JavaScript |
+| Reflow at 320 px | Passed: the first 60 pages. Reading pages: **failed** on one (F9) |
 | Tables for maps and charts | See A2 |
 | Zoom 200% (1440 px window) | Passed: 60 pages, no sideways scroll or clipped text |
 | Text spacing (1.4.12), at 1440 and 390 px | Passed: 60 pages, no sideways scroll or clipped text |
 | Errors identified in text (3.3.1) | Passed on the five error pages tried: sign in, register, exceedances, compare, staff Add site. On the Analyze filters the summary names the field and links to it, but the field itself isn’t marked invalid |
 | Heading order (best practice, not a WCAG rule) | Proximity jumps from the page title to a third-level heading; the other pages are in order |
 | Screen reader | Not checked: needs a person |
+
+## Reading pages (S-02 to S-06), second pass
+16 pages (queue as Admin and Steward, add, add with errors, change, view-only, history, both confirmation pages, and the staff lists again), saved from a rolled-back test.
+
+| Check | Result |
+|---|---|
+| axe, WCAG 2.0 to 2.2 A and AA, at 1440 and 390 | Passed: no violations |
+| Contrast, 5,564 pieces of text | Passed |
+| Sideways scroll at 1440 and 390; script errors | Passed: none |
+| Without JavaScript, at 390 | Passed: no sideways scroll; every field is visible and each form has its submit button |
+| Keyboard only | Passed: Tab reaches the fields and buttons on add, change and both confirmations, and the history page’s link; on the queue, Space ticks a reading and Tab reaches the action menu and its Run button. Submitting was not driven by keyboard in the browser |
+| Screen reader | Not checked |
 
 ## Needs a person
 - Firefox, Safari and Edge on the main journeys.
