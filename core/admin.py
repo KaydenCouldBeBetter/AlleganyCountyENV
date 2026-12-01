@@ -13,6 +13,7 @@ from django.utils.html import format_html
 from .audit_display import AUDITED_TABLES, diff_table_html, short, side_html
 from .models import (AuditLog, DataSource, ExportLog, ImportRun, Locality, Parameter, Qualifier, SiteType, Standard,
                      Unit, WaterClass)
+from .refusals import sqlstate
 from .staff_access import RoleModelAdmin
 
 DISPLAY_TZ = ZoneInfo('America/New_York')  # the S-16 column reads "When (ET)"
@@ -396,6 +397,12 @@ class StandardAdmin(ReferenceAdmin):
     list_select_related = ('parameter__canonical_unit', 'water_class')
     search_fields = ('parameter__name', 'parameter__code', 'citation')
     ordering = ('parameter__name', 'water_class__code', 'effective_from')
+
+    def refusal_message(self, request, error):
+        if sqlstate(error) == '23P01':  # StandardForm found no overlap, so it was saved after that check
+            return ('These dates overlap another standard that was just saved. Nothing was saved. Check the list, then '
+                    'change the dates here.')
+        return super().refusal_message(request, error)
 
     @admin.display(description='Parameter', ordering='parameter__name')
     def parameter_name(self, obj):
