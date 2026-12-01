@@ -4,14 +4,20 @@ This replaces Django's UserAdmin and deliberately does not build on it: no passw
 delete. Django's GroupAdmin goes too, because the three groups are fixed. auth_user and core_account are outside
 row-level security, so for them this class's role check is the only check on who is asking.
 """
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.exceptions import ValidationError
 from django.db.models import Exists, OuterRef, Q
+from django.forms.models import BaseInlineFormSet
 from django.utils.html import format_html
+from django_otp.plugins.otp_totp.models import TOTPDevice
+
+from accounts.registration import lock_user
 
 from .admin_text import eastern_minute
-from .models import AccountToken
+from .models import AccountToken, StewardAssignment
 from .staff_access import RoleModelAdmin
 
 User = get_user_model()
@@ -37,6 +43,25 @@ def status_of(user):
         return ACTIVE
     account = getattr(user, 'account', None)
     return WAITING if account and account.email_verified_at is None and user.has_link else INACTIVE
+
+
+def unconfirmed(user):
+    """Never confirmed its email. Whoever registered the address last chose the password (docs/security.md, section 5),
+    which is only acceptable while the account is an inactive Analyst, so nothing here may switch it on or promote it."""
+    account = getattr(user, 'account', None)
+    return not user.is_active and account is not None and account.email_verified_at is None
+
+
+def switch_off_links(user):
+    """Deactivating ends the account's emailed links. Without this, an unconfirmed account's link, or registering
+    again, would switch it back on (review 8)."""
+    AccountToken.objects.filter(user=user).delete()
+
+
+def opened_state(user):
+    """What the form shows and can change, as one string: a save is refused when it no longer matches."""
+    towns = ','.join(str(pk) for pk in sorted(a.locality_id for a in user.steward_assignments.all()))
+    return f'{",".join(sorted(g.name for g in user.groups.all()))}|{int(user.is_active)}|{towns}'
 
 
 class RoleFilter(admin.SimpleListFilter):
@@ -74,6 +99,83 @@ class StatusFilter(admin.SimpleListFilter):
         return queryset
 
 
+ROLE_CHOICES = [
+    ('Analyst', 'Analyst — analysis tools and provisional data'),
+    ('Steward', 'Steward — imports, entry and review in assigned localities'),
+    ('Admin', 'Admin — everything, every locality; two-step sign-in required'),
+]
+OWN_ACCOUNT = 'This is your own account. Another Admin has to change its role, status or localities.'
+UNCONFIRMED = ('This person has not confirmed their email, so this account can’t be switched on, promoted or given '
+               'localities.')
+STALE = ('Someone else changed this account while you had it open. Nothing was saved. Open the account again to see it '
+         'as it is now.')
+
+
+class UserForm(forms.ModelForm):
+    role = forms.ChoiceField(label='Role', choices=ROLE_CHOICES, widget=forms.RadioSelect,
+                             help_text='Promoting to Steward gives access to the staff site.')
+    opened = forms.CharField(widget=forms.HiddenInput, required=False)
+
+    class Meta:
+        model = User
+        fields = ['is_active']
+        labels = {'is_active': 'Can sign in'}
+        help_texts = {'is_active': 'Untick to deactivate. Accounts are never deleted, so the audit log stays complete.'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.state = opened_state(self.instance)  # now: the row was locked before it was read (UserAdmin.get_object)
+        self.initial.update(role=role_of(self.instance), opened=self.state)
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('opened') != self.state:
+            raise ValidationError(STALE, code='stale')
+        return cleaned
+
+
+class AssignmentFormSet(BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        adding = any(form.has_changed() and not self._should_delete_form(form) for form in self.extra_forms)
+        # The role is on the same page, in the main form, which has no prefix.
+        if adding and self.data.get('role') != 'Steward':
+            raise ValidationError('Only a Steward can be given localities. Choose the Steward role, or remove the new ones.')
+
+
+class AssignmentInline(admin.TabularInline):
+    """Rows are added or removed, never edited, so the audit log has one entry for each."""
+    model = StewardAssignment
+    formset = AssignmentFormSet
+    verbose_name, verbose_name_plural = 'locality', 'assigned localities'
+    fields = ('locality', 'details')
+    readonly_fields = ('details',)
+    autocomplete_fields = ('locality',)
+    extra = 0
+
+    def has_view_permission(self, request, obj=None):
+        return self.admin_site._registry[User].has_view_permission(request, obj)
+
+    def has_add_permission(self, request, obj=None):
+        return self.admin_site._registry[User].has_change_permission(request, obj)
+
+    def has_delete_permission(self, request, obj=None):
+        return self.admin_site._registry[User].has_change_permission(request, obj)
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('locality').order_by('locality__name')
+
+    @admin.display(description='Details')
+    def details(self, obj):
+        if not obj.locality_id:
+            return '—'
+        covers = ' · covers all its towns' if obj.locality.level == 'county' else ''
+        return f'{obj.locality.get_level_display()} · FIPS {obj.locality.fips}{covers}'
+
+
 admin.site.unregister(User)
 admin.site.unregister(Group)
 
@@ -87,10 +189,17 @@ class UserAdmin(RoleModelAdmin):
     list_per_page = 50
     show_full_result_count = False
     actions = None
-    fields = readonly_fields = ('email_text', 'full_name', 'organization', 'role_text', 'localities_text',
-                                'status_badge', 'last_sign_in')
+    form = UserForm
+    inlines = [AssignmentInline]
+    readonly_fields = ('email_text', 'full_name', 'organization', 'two_step', 'role_text', 'status_badge', 'last_sign_in')
 
     view_roles = ('admin',)
+    change_roles = ('admin',)
+
+    def has_change_permission(self, request, obj=None):
+        """Never your own account (U1), and nothing about one that never confirmed its email."""
+        return (super().has_change_permission(request, obj)
+                and (obj is None or (obj.pk != request.user.pk and not unconfirmed(obj))))
 
     def lookup_allowed(self, lookup, value, request=None):
         """Only the two filters above, which aren't fields. Filtering by a field in the URL would give away password
@@ -101,6 +210,47 @@ class UserAdmin(RoleModelAdmin):
         link = AccountToken.objects.filter(user=OuterRef('pk'), purpose=AccountToken.VERIFY)
         return (super().get_queryset(request).select_related('account').annotate(has_link=Exists(link))
                 .prefetch_related('groups', 'steward_assignments__locality').order_by('email', 'pk'))
+
+    def get_object(self, request, object_id, from_field=None):
+        """For a save, lock the account before reading it: a password reset, a link being used or another Admin's save
+        finishes first, and every check after this sees what it left."""
+        found = super().get_object(request, object_id, from_field)
+        if found is None or request.method != 'POST':
+            return found
+        lock_user(found.pk)
+        return super().get_object(request, object_id, from_field)
+
+    def get_fieldsets(self, request, obj=None):
+        # A fieldset's description is not escaped: fixed text only, never a name.
+        person = ('Person', {'fields': ('email_text', 'full_name', 'organization', 'two_step', 'status_badge', 'last_sign_in')})
+        if self.has_change_permission(request, obj):
+            return [person, ('Role and access', {'fields': ('role', 'is_active', 'opened')})]
+        return [person, ('Role and access', {
+            'fields': ('role_text',),
+            'description': OWN_ACCOUNT if obj and obj.pk == request.user.pk else UNCONFIRMED})]
+
+    def save_model(self, request, obj, form, change):
+        """Only what the form changes. Writing the whole row would put back the password and email as they were when
+        the page loaded it."""
+        if 'is_active' in form.changed_data:
+            obj.save(update_fields=['is_active'])
+            if not obj.is_active:
+                switch_off_links(obj)
+        if 'role' in form.changed_data:
+            obj.groups.set([Group.objects.get(name=form.cleaned_data['role'])])
+
+    def save_related(self, request, form, formsets, change):
+        kept = {a.pk for a in form.instance.steward_assignments.all()}
+        super().save_related(request, form, formsets, change)
+        if form.cleaned_data['role'] != 'Steward':
+            return
+        now = list(StewardAssignment.objects.filter(user=form.instance).select_related('locality').order_by('locality__name'))
+        regained = [a.locality for a in now if a.pk in kept]
+        if not now:
+            messages.warning(request, 'This Steward has no assigned localities, so they can’t change any data yet.')
+        elif 'role' in form.changed_data and regained:
+            names = ', '.join(f'{x.name} (all its towns)' if x.level == 'county' else x.name for x in regained)
+            messages.warning(request, f'They kept these localities from before, and have access to them again: {names}.')
 
     def changelist_view(self, request, extra_context=None):
         return super().changelist_view(request, {'title': 'Users', **(extra_context or {})})
@@ -118,6 +268,14 @@ class UserAdmin(RoleModelAdmin):
     def organization(self, obj):
         account = getattr(obj, 'account', None)
         return (account.organization if account else '') or '—'
+
+    @admin.display(description='Two-step sign-in')
+    def two_step(self, obj):
+        """Whether it is set up, never the key or the codes."""
+        on = TOTPDevice.objects.filter(user=obj, confirmed=True).exists()
+        account = getattr(obj, 'account', None)
+        reset = f' · last reset {eastern_minute(account.two_step_reset_at)} ET' if account and account.two_step_reset_at else ''
+        return ('On' if on else 'Not set up (only required for Admins)') + reset
 
     @admin.display(description='Role')
     def role_text(self, obj):
