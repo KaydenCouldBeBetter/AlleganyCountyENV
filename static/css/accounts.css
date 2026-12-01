@@ -25,7 +25,7 @@
 
 /* QR code and its typed-in key. The code is always dark on white so every scanner can read it. */
 .acct-qr { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
-.acct-qr svg { width: 180px; height: 180px; max-width: 100%; background: #fff; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.acct-qr svg { width: 240px; height: auto; aspect-ratio: 1; max-width: 100%; background: #fff; padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .acct-key { display: grid; gap: var(--space-1); }
 .acct-key .ae-code { font-size: 15px; line-height: 22px; letter-spacing: 0.05em; overflow-wrap: anywhere; }
 

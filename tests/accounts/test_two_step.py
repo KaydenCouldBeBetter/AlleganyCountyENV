@@ -6,12 +6,14 @@ code can be followed straight away by a right one; ThrottleTests keeps it on."""
 import re
 import time
 from io import StringIO
+from unittest import mock
 
+import segno
 from django.contrib.auth.hashers import make_password
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import connections
-from django.test import Client, override_settings
+from django.test import Client, SimpleTestCase, override_settings
 from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
@@ -267,6 +269,19 @@ class AdminSessionTests(TwoStepTestCase):
                 call_command('reset_2fa', email='nobody@example.org', database=DB, stdout=StringIO())
             call_command('reset_2fa', email='sam@example.org', database=DB, stdout=out)
         self.assertIn('had no two-step sign-in set up; nothing changed.', out.getvalue())
+
+
+class QrCodeTests(SimpleTestCase):
+    def test_the_whole_code_scales_to_fit_the_page(self):
+        """accounts.css sets the size. Without a viewBox the browser crops the SVG instead of scaling it, which cut off
+        two of the three corner squares a scanner needs (Nov 30: no app could scan it)."""
+        link = 'otpauth://totp/Allegany%20Env%20Data%3Asam%40example.org?secret=' + 'JBSWY3DPEHPK3PXP' * 2
+        tag = re.match(r'<svg[^>]*>', twostep.qr_svg(mock.Mock(config_url=link))).group(0)
+        side = segno.make(link, error='m').symbol_size(border=4)[0]  # with the 4-module white border the standard asks for
+        drawn = re.search(r'viewBox="0 0 (\d+) (\d+)"', tag)
+        self.assertIsNotNone(drawn, tag)
+        self.assertEqual({int(n) % side for n in drawn.groups()}, {0})
+        self.assertNotRegex(tag, r' (width|height)=')
 
 
 class TwoStepGrantTests(SecurityTestCase):

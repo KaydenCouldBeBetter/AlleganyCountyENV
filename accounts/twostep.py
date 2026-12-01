@@ -121,8 +121,11 @@ def setup_device(request, user):
 
 def qr_svg(device):
     """The provisioning QR code as inline SVG, drawn by segno from our own otpauth:// URI (never from typed text: the
-    template marks this one value safe)."""
-    return segno.make(device.config_url, error='m').svg_inline(scale=4, border=2, dark='#1b1b1b', light='#ffffff')
+    template marks this one value safe). accounts.css sets its size: omitsize gives it a viewBox, so the browser scales
+    it; with a width and height alone it would be cropped and could not be scanned. A white border 4 modules wide is
+    part of the QR standard."""
+    return segno.make(device.config_url, error='m').svg_inline(scale=4, border=4, omitsize=True,
+                                                               dark='#1b1b1b', light='#ffffff')
 
 
 def secret_key(device):
