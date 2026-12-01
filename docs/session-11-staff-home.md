@@ -41,7 +41,7 @@ A template tag in `web/templatetags/staff_home.py` gives the template its data, 
 Both have tests that failed before the change; all 1,349 tests pass.
 
 ## Noticed, not changed
-At 390 px, when the signed-in name is long, the shared header's theme button drops onto the page title (shared staff header).
+At 390 px, when the signed-in name is long, the shared header's theme button dropped onto the page title. Fixed in #32 (the button is gone, D144) and retested in Phase 6 (F10).
 
 ## Added after S-09 (Dec 1)
 The Latest import card now shows for Admins as well (their newest run, or "No imports have run yet."), and has a "Run an import" link for an Admin or the county's Steward, not for a town Steward. Tests in `test_staff_home.py` (`ImportCardTests`); broken on purpose three ways (link for everyone, for Admins only, for Stewards only), each caught. Seen at 390 px as an Admin; the Phase 6 pass (`docs/phase-6-testing.md`) checked the staff home with axe, contrast and what a click reaches. The page's access rule is Opus's (`core/admin_imports.py`, unchanged).
