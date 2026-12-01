@@ -90,6 +90,7 @@ class StewardCardTests(HomeCase):
 
     def test_latest_import_is_the_newest_one_the_steward_may_see(self):
         self.assertIn('No import runs yet.', self.card('sam', 'home-import'))
+        self.add_run(self.sam, self.alfred, '2026-09-01 10:00+00')
         mine = self.add_run(self.sam, self.alfred, '2026-10-27 10:00+00')
         self.add_run(self.casey, self.almond, '2026-11-30 10:00+00')        # newer, but not Sam's to see
         said = self.card('sam', 'home-import')

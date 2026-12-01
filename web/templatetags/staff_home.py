@@ -26,8 +26,9 @@ def _queue(request):
         'site': site_display_name(oldest.site.name)}}
 
 
-def _towns(user):
-    assigned = StewardAssignment.objects.filter(user_id=user.pk).select_related('locality').order_by('locality__name')
+def _towns():
+    # Row-level security shows a Steward only their own assignments.
+    assigned = StewardAssignment.objects.select_related('locality').order_by('locality__name')
     return [f'{a.locality.name}, all its towns' if a.locality.level == 'county' else f'Town of {a.locality.name}'
             for a in assigned]
 
@@ -58,7 +59,7 @@ def staff_home(context):
     role = database_role(request)
     cards = {'role': role, 'queue': _queue(request)}
     if role == 'steward':
-        cards.update(towns=_towns(request.user), run=_latest_import())
+        cards.update(towns=_towns(), run=_latest_import())
     elif role == 'admin':
         cards['audit'] = _audit()
     return cards
