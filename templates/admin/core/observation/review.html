@@ -1,0 +1,60 @@
+{% extends "admin/base_site.html" %}
+{% load l10n %}
+{% comment %}S-02/S-03: confirm Validate or Reject (screens/staff/S03-*.html). "seen" is what this page shows of each
+reading; a save is refused if any of it has changed (core.admin_observations.snapshot).{% endcomment %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+<li><a href="{% url 'admin:index' %}">Home</a></li>
+<li><a href="{{ back }}">Readings</a></li>
+<li aria-current="page">{% if what == 'validate' %}Validate{% else %}Reject{% endif %}</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+{% if changed %}
+<p class="errornote" role="alert">Nothing was saved. These readings changed while this page was open: {{ changed }}. The table shows them as they are now; check them before you continue.</p>
+{% elif form.errors %}
+<p class="errornote" role="alert">Nothing was saved. Please correct the {{ form.errors|length|pluralize:"error,errors" }} below.</p>
+{% endif %}
+{% if what == 'validate' %}
+<p>Validated readings appear on public pages and count in every analysis. You can reject them later.</p>
+{% else %}
+<p>Rejected readings stay in the database for the record, are left out of every analysis, and are hidden from the public and Analysts. You can validate them again later.</p>
+{% endif %}
+<div class="results" role="region" aria-label="Readings" tabindex="0">
+<table>
+<thead><tr><th scope="col">ID</th><th scope="col">Site</th><th scope="col">Town</th><th scope="col">Measure</th><th scope="col">Value</th><th scope="col">Observed (ET)</th><th scope="col">Provenance</th><th scope="col">Status</th><th scope="col">Note</th></tr></thead>
+<tbody>
+{% for row in rows %}
+<tr>
+<th scope="row">{{ row.id|unlocalize }}</th><td>{{ row.site }}</td><td>{{ row.town }}</td><td>{{ row.measure }}</td><td>{{ row.value }}</td><td>{{ row.observed }}</td><td>{{ row.provenance }}</td><td>{{ row.status }}</td>
+<td>{% if row.changed %}<strong>Changed while this page was open.</strong> {% endif %}{% if row.own %}You entered this reading yourself. {% endif %}{% if row.source %}This reading will no longer be updated by imports from {{ row.source }}.{% endif %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<form method="post" action="{% url 'admin:core_observation_review' what %}" novalidate>{% csrf_token %}
+{% for row in rows %}<input type="hidden" name="ids" value="{{ row.id|unlocalize }}"><input type="hidden" name="seen" value="{{ row.seen }}">
+{% endfor %}<input type="hidden" name="filters" value="{{ filters }}">
+<input type="hidden" name="confirmed" value="yes">
+{% if form %}
+<fieldset class="module aligned">
+<h2>Reason</h2>
+{% for field in form %}
+<div class="form-row{% if field.errors %} errors{% endif %}">
+{{ field.errors }}
+<label for="{{ field.id_for_label }}" class="required">{{ field.label }}:</label>
+{{ field }}
+{% if field.help_text %}<div class="help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
+</div>
+{% endfor %}
+</fieldset>
+{% endif %}
+<div class="submit-row">
+<input type="submit" class="default" value="{{ button }}">
+<a role="button" class="button cancel-link" href="{{ back }}">Cancel</a>
+</div>
+</form>
+{% endblock %}

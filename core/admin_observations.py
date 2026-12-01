@@ -6,17 +6,24 @@ their towns here. Who may change a reading, and what, is the database's decision
 """
 from datetime import datetime, time, timedelta
 
-from django.contrib import admin
+from django import forms
+from django.contrib import admin, messages
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.core.exceptions import PermissionDenied
+from django.db import DatabaseError, transaction
 from django.db.models import Q
+from django.http import Http404, HttpResponseRedirect, QueryDict
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
 
-from accounts.staff import database_role
+from accounts.staff import STAFF_ROLES, database_role
 from web.display import censored_value
 
 from .admin_sites import staff_towns
 from .admin_text import DISPLAY_TZ, eastern_minute
-from .importers.usgs_loader import SOURCE_NAME as USGS
+from .importers.usgs_loader import SOURCE_NAME as USGS, owned_by_importer
 from .models import DataSource, Locality, Observation, Parameter
 from .staff_access import RoleModelAdmin
 
@@ -39,6 +46,48 @@ def staff_readings(request):
 def review_queue(request):
     """What S-02 opens on. The staff home pages (S-01, S-11) count this too, so their number always matches the list."""
     return staff_readings(request).filter(status=PROVISIONAL).exclude(USGS_PROVISIONAL)
+
+
+MAX_AT_ONCE = 200
+REVIEWS = {  # what: (new status, verb, verb after the count)
+    'validate': (VALIDATED, 'Validate', 'validated'),
+    'reject': (REJECTED, 'Reject', 'rejected'),
+}
+NOT_YOURS = 'Some of these readings are not in your towns, or no longer exist. Nothing was changed.'
+REJECT_REASONS = ['Instrument fault', 'Sampling or handling error', 'Wrong site, time or unit', 'Implausible value',
+                  'Duplicate', 'Other']
+
+
+class ReviewStopped(Exception):
+    """Ends a review with a message. Raised inside its transaction, so nothing is saved."""
+
+
+class RejectForm(forms.Form):
+    reason = forms.ChoiceField(choices=[('', 'Choose a reason'), *((r, r) for r in REJECT_REASONS)], error_messages={
+        'required': 'Choose a reason for rejecting.', 'invalid_choice': 'Choose a reason for rejecting.'})
+    details = forms.CharField(min_length=10, max_length=500, widget=forms.Textarea(attrs={'rows': 3}), error_messages={
+        'required': 'Explain why in a sentence or two (at least 10 characters).',
+        'min_length': 'Explain why in a sentence or two (at least 10 characters).'},
+        help_text='Shown in the audit log and in the reading’s history. At least 10 characters.')
+
+
+def flag_codes(reading):
+    return sorted(q.code for q in reading.qualifiers.all())
+
+
+def snapshot(reading):
+    """What a page showed of a reading. A save is refused when this has changed: it could be a different number."""
+    return f'{reading.pk}|{reading.value}|{reading.observed_at.isoformat()}|{reading.status}|{",".join(flag_codes(reading))}'
+
+
+def lock_readings(readings):
+    """Lock these readings until the request ends, in id order (two people can't deadlock), and return their ids. A
+    change in progress finishes first. Row-level security leaves out any this person may not change."""
+    return [r.pk for r in readings.order_by('pk').select_for_update(no_key=True, of=('self',)).only('pk')]
+
+
+def save_review(readings, **values):
+    return readings.update(**values)
 
 
 def person_name(user):
@@ -146,7 +195,7 @@ class ObservationAdmin(RoleModelAdmin):
     search_fields = ('=id', 'site__name', 'site__source_site_id')
     list_per_page = 50
     show_full_result_count = False
-    actions = None
+    actions = ['validate_selected', 'reject_selected']
     fields = readonly_fields = ('site_text', 'town_text', 'measure', 'observed', 'value_text', 'status_badge',
                                 'provenance')
 
@@ -156,8 +205,15 @@ class ObservationAdmin(RoleModelAdmin):
         """Only the filters above: no reading other fields (or people's) through the URL."""
         return lookup in {f.parameter_name for f in self.list_filter}
 
+    def has_review_permission(self, request):
+        return self._role_in(request, STAFF_ROLES)
+
     def get_queryset(self, request):
-        return (staff_readings(request)
+        return self.with_details(staff_readings(request))
+
+    @staticmethod
+    def with_details(readings):
+        return (readings
                 .select_related('site__locality', 'parameter__canonical_unit', 'data_source', 'entered_by__account')
                 .prefetch_related('qualifiers').order_by('observed_at', 'pk'))
 
@@ -177,6 +233,103 @@ class ObservationAdmin(RoleModelAdmin):
                             and staff_readings(request).filter(USGS_PROVISIONAL).exists()),
             'no_towns': database_role(request) == 'steward' and not staff_towns(request).exists(),
             **(extra_context or {})})
+
+    # --- validate and reject (S-02, S-03) ---------------------------------------------------------------
+    @admin.action(description='Validate selected readings', permissions=['review'])
+    def validate_selected(self, request, queryset):
+        return self.review_chosen(request, 'validate', queryset)
+
+    @admin.action(description='Reject selected readings…', permissions=['review'])
+    def reject_selected(self, request, queryset):
+        return self.review_chosen(request, 'reject', queryset)
+
+    def review_chosen(self, request, what, queryset):
+        ids = list(queryset.order_by('pk').values_list('pk', flat=True)[:MAX_AT_ONCE + 1])
+        if len(ids) > MAX_AT_ONCE:
+            messages.error(request, f'Choose up to {MAX_AT_ONCE} readings at a time (you chose {queryset.count():,}).')
+            return None
+        return self.review(request, what, ids, request.GET.urlencode(), confirmed=False)
+
+    def get_urls(self):
+        return [path('review/<str:what>/', self.admin_site.admin_view(self.review_view),
+                     name='core_observation_review')] + super().get_urls()
+
+    def review_view(self, request, what):
+        """The confirmation page posts here, and so does a reading's own page (S-05). A GET names no readings, so it
+        goes back to the list."""
+        if what not in REVIEWS:
+            raise Http404
+        if not self.has_review_permission(request):
+            raise PermissionDenied
+        ids = [_id(value) for value in request.POST.getlist('ids')]
+        return self.review(request, what, [] if None in ids else sorted(set(ids)), request.POST.get('filters', ''),
+                           confirmed=request.POST.get('confirmed') == 'yes')
+
+    def review(self, request, what, ids, filters, confirmed):
+        """Ask first, showing every reading; then save all of them or none, and only what the page showed."""
+        status, verb, done_word = REVIEWS[what]
+        kept = QueryDict(mutable=True)  # only the list's own filters, so this can't lead anywhere else
+        for name, values in QueryDict(filters).lists():
+            if name in {f.parameter_name for f in self.list_filter} | {'q', 'o'}:
+                kept.setlist(name, values)
+        back = reverse('admin:core_observation_changelist') + (f'?{kept.urlencode()}' if kept else '')
+        form = (RejectForm(request.POST) if confirmed else RejectForm()) if what == 'reject' else None
+        changed = []
+        try:
+            with transaction.atomic():
+                if not 0 < len(ids) <= MAX_AT_ONCE:
+                    raise ReviewStopped(f'Choose 1 to {MAX_AT_ONCE} readings. Nothing was changed.')
+                chosen = staff_readings(request).filter(pk__in=ids)
+                # Not the list's filters: they would quietly drop a reading that someone else has just reviewed.
+                found = lock_readings(chosen) if confirmed else list(chosen.values_list('pk', flat=True))
+                if len(found) != len(ids):
+                    raise ReviewStopped(NOT_YOURS)
+                readings = list(self.with_details(Observation.objects.filter(pk__in=found)))
+                already = [f'#{r.pk}' for r in readings if r.status == status]
+                if already:
+                    raise ReviewStopped(f'Already {done_word}: {", ".join(already)}. Nothing was changed.')
+                if confirmed:
+                    seen = set(request.POST.getlist('seen'))
+                    now = {snapshot(r): r.pk for r in readings}
+                    changed = sorted(pk for shown, pk in now.items() if shown not in seen)
+                    if not changed and (form is None or form.is_valid()) and seen == set(now):
+                        reason = f'{form.cleaned_data["reason"]}: {form.cleaned_data["details"]}' if form else ''
+                        if save_review(Observation.objects.filter(pk__in=found),
+                                       status=status, reject_reason=reason) != len(found):
+                            raise ReviewStopped(NOT_YOURS)
+                        LogEntry.objects.log_actions(request.user.pk, readings, CHANGE, f'{done_word.capitalize()}.')
+                        messages.success(request, self.review_message(what, len(found)))
+                        return HttpResponseRedirect(back)
+        except ReviewStopped as stopped:
+            messages.error(request, str(stopped))
+            return HttpResponseRedirect(back)
+        except DatabaseError as error:
+            refused = self.refusal_message(request, error)
+            if not refused:
+                raise
+            messages.error(request, refused)
+            return HttpResponseRedirect(back)
+
+        count = len(readings)
+        return TemplateResponse(request, 'admin/core/observation/review.html', {
+            **self.admin_site.each_context(request), 'opts': self.opts, 'what': what, 'form': form, 'back': back,
+            'title': f'{verb} {count} reading{"" if count == 1 else "s"}{"?" if what == "validate" else ""}',
+            'button': f'{verb} {count} reading{"" if count == 1 else "s"}', 'filters': kept.urlencode(),
+            'changed': ', '.join(f'#{pk}' for pk in changed),
+            'rows': [{'id': r.pk, 'seen': snapshot(r), 'site': r.site.name, 'town': r.site.locality.name,
+                      'measure': r.parameter.name, 'value': self.value_text(r), 'observed': eastern_minute(r.observed_at),
+                      'provenance': self.provenance(r), 'status': self.status_badge(r), 'changed': r.pk in changed,
+                      'source': r.data_source.name if r.import_run_id and owned_by_importer(r) else '',
+                      'own': what == 'validate' and r.entered_by_id == request.user.pk} for r in readings]})
+
+    @staticmethod
+    def review_message(what, count):
+        one = count == 1
+        if what == 'validate':
+            return f'{count} reading{"" if one else "s"} validated. {"It" if one else "They"} now ' \
+                   f'appear{"s" if one else ""} on public pages.'
+        return f'{count} reading{"" if one else "s"} rejected. {"It is" if one else "They are"} left out of every ' \
+               'analysis and hidden from the public and Analysts.'
 
     # --- columns and read-only values -------------------------------------------------------------------
     @admin.display(description='ID', ordering='id')
@@ -198,7 +351,7 @@ class ObservationAdmin(RoleModelAdmin):
     @admin.display(description='Value', ordering='value')
     def value_text(self, obj):
         """With its "<" or ">" flag, as the public pages show it: "< 5" is not 5."""
-        flags = ''.join(sorted(q.code for q in obj.qualifiers.all() if q.code in ('<', '>')))
+        flags = ''.join(code for code in flag_codes(obj) if code in ('<', '>'))
         return f'{censored_value(obj.value, flags)} {obj.parameter.canonical_unit.symbol}'
 
     @admin.display(description='Observed (ET)', ordering='observed_at')
