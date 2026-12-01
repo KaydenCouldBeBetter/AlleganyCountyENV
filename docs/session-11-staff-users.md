@@ -1,6 +1,6 @@
 # S-12 Users: plan (US-19)
 
-**Branch:** `feature/staff-users`, on top of `fix/2fa-qr` (PR #13) · **Session:** Opus · **Status:** planned Nov 30, 2026; questions U1–U3 open, nothing built.
+**Branch:** `feature/staff-users`, on top of `fix/2fa-qr` (PR #13) · **Session:** Opus · **Status:** planned and answered Nov 30, 2026; being built.
 
 Admins find a person, set their role, assign a Steward's towns, and deactivate accounts. Every change is audited, and one active Admin must always remain. Today nobody can become a Steward in the app.
 
@@ -25,32 +25,31 @@ Admins find a person, set their role, assign a Steward's towns, and deactivate a
 - **Status:** Active · Waiting for email confirmation · Inactive.
 - **Form:** email, name, organization, two-step status and last sign-in are read-only. Role is three radio buttons with the mockup's wording. Then Active, and the towns or county, as an inline using Django's autocomplete over Localities (name, FIPS).
 - **Saving,** in the request's transaction: lock the user; refuse a stale form; write Active with `update_fields`; change the role by deleting the other memberships and inserting the new one; then the assignments. Nothing is written if nothing changed.
-- **Towns:** only a Steward can be given towns. A Steward with none is allowed, with a warning that they can't change any data yet.
+- **Towns:** only a Steward can be given towns; someone who was a Steward keeps theirs, with no effect (U3). A Steward with none is allowed, with a warning that they can't change any data yet.
 - **Deactivate** (from the list or the form, after a confirmation page): switches accounts off and deletes their waiting email links. It is all or nothing. An unconfirmed account that is deactivated can't be switched back on here, and the confirmation page says so.
 - **Last Admin:** the form says so first ("… is the only active Admin, so this role can't be changed. Make another user an Admin first, then change this one."); the trigger has the last word, through `refusal_message`.
 - **Sessions:** these already work, and get a test each. A demoted or deactivated user loses access at their next request, and someone made an Admin while signed in is signed out, then must set up two-step sign-in (`AdminSecondStepMiddleware`).
 
-## Questions
-| # | Question | Recommended |
-|---|---|---|
-| U1 (was 10) | What may an Admin change, and on whose account? | Other people's role, active status and towns. Not their own. Names and emails are read-only |
-| U2 | Can another Admin reset two-step sign-in here? **A-4 (accepted Nov 27) says yes.** Question 10 wrongly recommended the command only | Keep A-4, never for your own account. 0031 adds `core_account.two_step_reset_at`, an audited table, so the log shows who and when but never a secret. The command sets it too |
-| U3 | What happens to a Steward's towns when they stop being a Steward? | Remove them, audited. If kept, they would silently apply again if the person became a Steward later |
+## Answers (Kayden, Nov 30)
+- **U1:** Admins change other people's role, active status and towns, never their own. Names and emails are read-only.
+- **U2:** another Admin may reset two-step sign-in here (A-4 stands), never for their own account. 0031 adds `core_account.two_step_reset_at`, an audited table, so the log shows who and when but never a secret. `reset_2fa` sets it too.
+- **U3:** someone who stops being a Steward **keeps** their towns. They have no effect until the person is a Steward again, and then all of them apply at once. So this can't go unnoticed, the form lists kept towns as having no effect (they can be removed, not added to), and making the person a Steward again names every town they regain.
 
 ## Tests
 - **Access:** each role, signed out, and an inactive Admin, for the list, form, actions and autocomplete. Django's password, add and delete URLs can't be used. `is_staff` gives nothing.
 - **Roles:** each change leaves exactly one membership, audited under the acting Admin; saving without changes writes nothing.
 - **Last Admin:** by role, by Active, from the list action, and with an inactive second Admin. The trigger is also tested with the form's check removed. 0031 is run with two real connections in a throwaway database.
 - **Risks 2 to 5,** each with its own test, including a password reset or an opened link that overlaps the save.
-- **Towns:** added, removed, a county covering its towns (`app_localities()`), a duplicate, and someone who isn't a Steward.
-- **U1 to U3,** once answered.
+- **Towns:** added, removed, a county covering its towns (`app_localities()`), a duplicate, and someone who isn't a Steward. Kept towns give nothing while the person isn't a Steward, apply again when they are, and are named in the message.
+- **Your own account (U1):** your role, Active, towns and two-step sign-in can't be changed here, even with a forged form or the list action.
+- **Two-step reset (U2):** the device, recovery codes and session end; the audit log names the Admin and holds no secret.
 - **Pages:** 1440 and 390 px, keyboard only, and no sideways scroll on the form. The query count stays the same with more users.
 - Then break each rule on purpose and check that a test fails.
 
 ## Steps (one commit each)
-1. 0031: the last-Admin lock (and U2's column, if accepted), with tests and the two-connection check.
+1. 0031: the last-Admin lock and U2's column, with tests and the two-connection check.
 2. Lock and re-read in `registration.confirm()`.
 3. The list; Django's user and group admin removed.
 4. The form: role, Active, towns, and the stale-form check.
-5. Deactivate; the two-step reset if U2 is accepted.
+5. Deactivate, and the two-step reset.
 6. Page checks, deliberate breaks, docs (D106 onward), PR.

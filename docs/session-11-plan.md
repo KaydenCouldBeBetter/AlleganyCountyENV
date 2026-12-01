@@ -57,10 +57,10 @@ Opus reviews each Sonnet branch before Kayden merges it.
 ## Open questions (asked Nov 30, not answered: don't assume)
 | # | Before | Question | Recommended |
 |---|---|---|---|
-| 6 | S-05 | Where is a correction's reason saved, and does a corrected validated reading stay public? | On the reading, required by the database, safe from re-imports; its status doesn't change |
 | 7 | S-06 | What may a Steward see in a reading's history? | All of it, with staff names but no emails, for sites in their towns |
 | 8 | S-09 | Who may run imports? | Admins, and Stewards assigned the whole county |
 | 9 | S-09, S-18 | Where does the off-machine backup go, and does a separate worker run imports and backups? | Kayden chooses the place. Yes to the worker: the web app only saves a request |
-| 10 | S-12 | What may an Admin change? | Other people's role, active status and towns. Not their own role or active status; names and emails read-only; 2FA resets only by command |
+
+**Answered Nov 30:** 10 is in `docs/session-11-staff-users.md` (U1–U3); Admins may reset each other's 2FA there, as A-4 says. 6: a correction needs a reason, which the database requires and saves; re-imports can't overwrite it; its status doesn't change, so a corrected validated reading stays public.
 
 Also unanswered: the due date, and whether Prof. Enke approved Phase 4 and the 3 quiz answers.
