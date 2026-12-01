@@ -101,7 +101,8 @@ def _row(saved):
         if saved.period_end:
             what += f' · {period_text(saved.period_start or FIRST_DAY, saved.period_end, today)}'
         else:
-            what += f' · from {saved.period_start or FIRST_DAY:%Y-%m-%d} to today'
+            start = saved.period_start
+            what += f' · {start.isoformat() if start else FIRST_DAY.year} to today'
     elif saved.basis == 'raw':
         what += ' · raw counts'
     return {'pk': saved.pk, 'name': saved.name, 'towns': ', '.join(t.name for t in towns), 'what': what,

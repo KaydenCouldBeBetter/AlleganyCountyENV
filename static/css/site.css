@@ -14,7 +14,7 @@ body { margin: 0; }
 .site-head-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
 
 /* G-12: seven columns of prose, so the table scrolls sideways inside its wrapper before the text gets squeezed. */
-.site-sources-wrap { position: relative; }  /* keeps the hidden link text inside the scroll box */
+.site-sources-wrap, .site-saved-wrap { position: relative; }  /* keeps hidden link text inside the scroll box */
 .site-sources { min-width: 960px; }
 .site-sources th:first-child, .site-sources td:first-child { width: 190px; font-weight: 600; }
 .site-sources td { overflow-wrap: anywhere; }
@@ -279,3 +279,4 @@ main:focus { outline: none; }
 .site-saved-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 td.site-saved-actions { display: table-cell; white-space: nowrap; }
 td.site-saved-actions .ae-btn { margin-right: var(--space-1); }
+.site-saved .site-nowrap { white-space: nowrap; }

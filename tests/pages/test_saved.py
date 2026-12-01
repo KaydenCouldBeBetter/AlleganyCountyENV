@@ -143,6 +143,13 @@ class ListTests(SavedCase):
         page = self.get(wells.replace('&amp;', '&'), 'jordan').content.decode()
         self.assertIn('2 towns, in the order picked', page)
 
+    def test_a_period_left_open_says_it_runs_to_today(self):
+        self.save('Open', measure='exceedances', basis='raw')
+        self.save('Since', measure='exceedances', basis='raw', **{'from': '2020-03-01'})
+        html = self.listing()
+        self.assertIn('Exceedances · 2016 to today', html)
+        self.assertIn('Exceedances · 2020-03-01 to today', html)
+
     def test_only_your_own(self):
         self.save('Jordans')
         pk = self.only_id()

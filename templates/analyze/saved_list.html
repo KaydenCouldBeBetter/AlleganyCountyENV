@@ -14,7 +14,7 @@
     <p class="ae-muted">Only you can see these.</p>
   </div>
   {% if rows %}
-  <div class="ae-table-wrap" role="region" aria-labelledby="saved-caption" tabindex="0">
+  <div class="ae-table-wrap site-saved-wrap" role="region" aria-labelledby="saved-caption" tabindex="0">
     <table class="ae-table site-saved">
       <caption class="ae-visually-hidden" id="saved-caption">Saved comparisons, newest first</caption>
       <thead><tr><th scope="col">Name and towns</th><th scope="col">Measure and period</th><th scope="col">Saved</th><th scope="col">Actions</th></tr></thead>
@@ -23,7 +23,7 @@
         <tr>
           <td><strong>{{ row.name }}</strong><br><span class="ae-caption">{{ row.towns }}</span></td>
           <td>{{ row.what }}</td>
-          <td class="ae-tnum">{{ row.saved }}</td>
+          <td class="ae-tnum site-nowrap">{{ row.saved }}</td>
           <td class="site-saved-actions">
             <a class="ae-btn ae-btn--primary ae-btn--sm" href="{{ row.url }}">Open<span class="ae-visually-hidden"> {{ row.name }}</span></a>
             <a class="ae-btn ae-btn--secondary ae-btn--sm" href="{% url 'web:saved_rename' row.pk %}">Rename<span class="ae-visually-hidden"> {{ row.name }}</span></a>
