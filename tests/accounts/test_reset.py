@@ -6,14 +6,19 @@ from datetime import datetime, timedelta
 from unittest import mock
 
 from axes.models import AccessAttempt
+from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core import mail
 from django.core.cache import cache
 from django.test import Client
 
+from accounts import tokens
+from core.models import AccountToken
+
 from .test_lockout import WRONG
 from .test_register import OTHER, RegisterTestCase
 
+User = get_user_model()
 LINK = re.compile(r'http://testserver(/accounts/reset/[A-Za-z0-9_-]+/[A-Za-z0-9-]+/)')
 NEW = 'Hb6^Rn1*Gc5!'
 
@@ -122,6 +127,18 @@ class ResetLinkTests(ResetTestCase):
         self.browser = other
         self.as_web()
         self.assertNotIn('_auth_user_id', self.browser.get('/').wsgi_request.session)
+
+    def test_resetting_cancels_a_waiting_email_change(self):
+        # Someone who knew the old password asked to move the account to their own address; the notice told the owner
+        # to reset the password, so that has to stop the link.
+        self.as_owner()
+        token = tokens.issue(User.objects.get(pk=self.jordan), AccountToken.EMAIL_CHANGE, new_email='thief@example.net')
+        before = User.objects.values_list('email', 'username').get(pk=self.jordan)
+        self.set_password(self.path)
+        self.browser = Client()
+        self.assertContains(self.open(f'/accounts/email/{token}/'), 'This link doesn’t work')
+        self.as_owner()
+        self.assertEqual(User.objects.values_list('email', 'username').get(pk=self.jordan), before)
 
     def test_the_rules_check_this_accounts_name_and_email(self):
         # Jordan Reyes's name is in core_account, not auth_user: the case the review found Django would miss.

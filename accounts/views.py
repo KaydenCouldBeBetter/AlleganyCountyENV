@@ -192,7 +192,8 @@ class ResetSentView(auth_views.PasswordResetDoneView):
 class ResetConfirmView(auth_views.PasswordResetConfirmView):
     """The emailed link. Django moves the token into the session and the address bar shows /set-password/ instead,
     so the token can't leak through the Referer header or history. Setting the password ends the link (the token
-    includes the password hash) and every other session (the session hash changes). It also clears failed sign-ins
+    includes the password hash), every other session (the session hash changes) and a waiting email change
+    (accounts.profile). It also clears failed sign-ins
     for this email, so a reset gets someone out of a lockout at once (G02-locked: "reset your password to get back
     in now"). The visitor is not signed in afterwards; they sign in with the new password."""
     form_class = ResetPasswordForm
@@ -203,6 +204,7 @@ class ResetConfirmView(auth_views.PasswordResetConfirmView):
 
     def form_valid(self, form):
         response = super().form_valid(form)
+        profile.cancel_email_change(self.user)
         clear_failed_sign_ins(username=self.user.username.strip().lower())  # the key accounts.lockout.username uses
         return response
 
@@ -356,7 +358,10 @@ class MyAccountView(LoginRequiredMixin, View):
             return self.locked_out() if form.locked else self.page(self.profile_form(), form)
         form.save()
         update_session_auth_hash(self.request, form.user)  # this session stays; every other one ends
-        messages.success(self.request, 'Password changed. You were signed out on your other devices.')
+        done = 'Password changed. You were signed out on your other devices.'
+        if profile.cancel_email_change(form.user):
+            done += ' Your pending email change was cancelled.'
+        messages.success(self.request, done)
         return redirect('accounts:profile')
 
     def locked_out(self):

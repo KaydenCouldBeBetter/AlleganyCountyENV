@@ -2,6 +2,7 @@
 (review findings 2 and 5), through the real pages as envdb_web."""
 import re
 from datetime import timedelta
+from unittest import mock
 
 from axes.models import AccessAttempt
 from django.contrib.auth import get_user_model
@@ -10,6 +11,8 @@ from django.db import connections
 from django.test import Client
 from django.utils import timezone
 
+from accounts import profile
+from accounts.profile import lock_user
 from core.models import Account, AccountToken
 from tests.pages.base import DB
 
@@ -198,6 +201,48 @@ class PasswordTests(ProfileTestCase):
         self.assertNotIn('_auth_user_id', self.browser.get('/').wsgi_request.session)
         self.browser = Client()
         self.assertEqual(self.sign_in('jordan@example.org', NEW_PASSWORD).status_code, 302)
+
+    def test_a_new_password_cancels_a_waiting_email_change(self):
+        self.save_profile(email='thief@example.net', current_password=GOOD)
+        link = self.email_link()
+        self.as_owner()
+        before = User.objects.values_list('email', 'username').get(pk=self.jordan)
+        self.change_password()
+        html = self.visit('/accounts/profile/').content.decode()
+        self.assertIn('Your pending email change was cancelled.', html)
+        self.assertNotIn('We sent a link to', html)
+        self.assertContains(self.open_email_link(link), 'This link doesn’t work')
+        self.as_owner()
+        self.assertEqual(User.objects.values_list('email', 'username').get(pk=self.jordan), before)
+
+    def test_a_password_change_that_finishes_first_stops_the_link(self):
+        """The link's request found its row, then waited for the lock while a new password was saved."""
+        self.save_profile(email='thief@example.net', current_password=GOOD)
+        link = self.email_link()
+
+        def wait(user_id):
+            user = lock_user(user_id)
+            profile.cancel_email_change(user)
+            return user
+
+        with mock.patch('accounts.profile.lock_user', wait):
+            self.assertContains(self.open_email_link(link), 'This link doesn’t work')
+        self.as_owner()
+        self.assertEqual(User.objects.get(pk=self.jordan).email, 'jordan@example.org')
+
+    def test_a_password_change_that_finishes_first_stops_a_request_with_the_old_password(self):
+        def wait(user_id):
+            user = lock_user(user_id)
+            user.set_password(NEW_PASSWORD)
+            user.save(update_fields=['password'])
+            return user
+
+        with mock.patch('accounts.profile.lock_user', wait):
+            self.assertContains(self.save_profile(email='thief@example.net', current_password=GOOD),
+                                'Your current password is wrong.')
+        self.as_owner()
+        self.assertFalse(AccountToken.objects.filter(user_id=self.jordan).exists())
+        self.assertEqual(mail.outbox, [])
 
     def test_mistakes_are_explained(self):
         self.assertContains(self.change_password(old=WRONG), 'Your current password is wrong.')

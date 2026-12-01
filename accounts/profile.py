@@ -5,6 +5,11 @@ email_change, 24 hours, a newer request replaces it) goes to the new address and
 link changes the address. Because the email is also the username (create_admin, registration), the link changes
 both, in one transaction, after checking again that no other account uses the address as either (review 2: Django
 keeps usernames unique only case-sensitively).
+
+A new password, from My account or a reset, cancels a waiting email change: the notice tells an owner who didn't ask
+for it to reset their password, so that must stop the link. Saving a password locks the user's row until the request
+ends, so checking a password and using a link take the same lock first and only then read the password or the link.
+Neither can act on what it read before a password change that finished meanwhile.
 """
 from django.contrib.auth import authenticate, get_user_model
 from django.db.models import Q
@@ -19,10 +24,23 @@ from .registration import _lock
 User = get_user_model()
 
 
+def lock_user(user_id):
+    """Wait for any password change in progress for this user, and hold off the next one until the request ends."""
+    return User.objects.select_for_update(no_key=True).get(pk=user_id)
+
+
+def cancel_email_change(user):
+    """Stop a waiting email-change link. Call it after saving a new password. True when a link still worked."""
+    waiting = pending_email(user) is not None
+    AccountToken.objects.filter(user=user, purpose=AccountToken.EMAIL_CHANGE).delete()
+    return waiting
+
+
 def password_is_right(request, user, password):
     """Check a current password through authenticate(), so django-axes counts a wrong one against this email exactly
     like a failed sign-in (review 5): someone holding a stolen session can't guess the password here without limit.
     When this failure, or earlier ones, lock the email, axes sets request.axes_locked_out."""
+    lock_user(user.pk)  # before authenticate() reads the password, so an old one can't pass during a reset
     found = authenticate(request, username=user.username, password=password)
     return found is not None and found.pk == user.pk
 
@@ -75,11 +93,15 @@ def confirm_email_change(token, now=None):
     """Use an email-change link. Returns (state, new_email): 'changed', 'expired' (the link stays, so the page can
     name the address), 'taken' (another account got the address meanwhile; the link is used up) or 'invalid'."""
     row = tokens.find(token, AccountToken.EMAIL_CHANGE)
-    if row is None or not row.user.is_active:
+    if row is None:
+        return 'invalid', None
+    user = lock_user(row.user_id)
+    row = tokens.find(token, AccountToken.EMAIL_CHANGE)  # again: a password change may have just cancelled it
+    if row is None or not user.is_active:
         return 'invalid', None
     if tokens.expired(row, now):
         return 'expired', row.new_email
-    new_email, user = row.new_email, row.user
+    new_email = row.new_email
     _lock(new_email)
     if in_use_by_someone_else(user, new_email):
         row.delete()
