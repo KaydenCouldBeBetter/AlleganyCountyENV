@@ -1,0 +1,68 @@
+{% extends "admin/index.html" %}
+{% load static staff_home %}
+{% comment %}S-01 and S-11 (screens/staff/S01-*.html, S11-*.html): cards above Django's list of permitted screens. Data:
+web/templatetags/staff_home.py. No backup card while backups are on hold (D137). Times are Eastern.{% endcomment %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'css/staff-home.css' %}">{% endblock %}
+
+{% block content %}
+{% staff_home as home %}
+<div class="ae-dash staff-home">
+  <section class="module" aria-labelledby="home-queue">
+    <h2 id="home-queue">{% if home.role == 'admin' %}Pending reviews{% else %}Review queue{% endif %}</h2>
+    <div>
+      {% if home.queue.count %}
+      <p><b class="staff-home-count">{{ home.queue.count }}</b> provisional reading{{ home.queue.count|pluralize }}{% if home.role == 'admin' %}, all towns{% else %} in your towns{% endif %}</p>
+      {% with o=home.queue.oldest %}<p>Oldest: {{ o.date }}, {{ o.measure }} at {{ o.site }}</p>{% endwith %}
+      {% else %}
+      <p>Nothing is waiting for review.</p>
+      {% endif %}
+      <p class="help">USGS provisional readings aren’t counted: the queue hides them unless you ask.</p>
+      <p><a href="{% url 'admin:core_observation_changelist' %}?status=provisional">Open the review queue</a></p>
+    </div>
+  </section>
+
+  {% if home.role == 'steward' %}
+  <section class="module" aria-labelledby="home-towns">
+    <h2 id="home-towns">Your towns</h2>
+    <div>
+      {% if home.towns %}
+      <ul>{% for town in home.towns %}<li>{{ town }}</li>{% endfor %}</ul>
+      <p class="help">You can enter, review and correct data only in these towns. Ask an Admin to change them.</p>
+      {% else %}
+      <p>You have no assigned towns. Ask an Admin to assign one.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="module" aria-labelledby="home-import">
+    <h2 id="home-import">Latest import</h2>
+    <div>
+      {% if home.run %}
+      <p><a href="{% url 'admin:core_importrun_change' home.run.pk %}">{{ home.run.source }} · {{ home.run.area }}</a></p>
+      <p>{{ home.run.when }} ET <span class="ae-badge ae-badge--{{ home.run.badge }}">{{ home.run.status }}</span></p>
+      <p>{{ home.run.counts }}</p>
+      {% else %}
+      <p>No import runs yet.</p>
+      {% endif %}
+      <p><a href="{% url 'admin:core_importrun_changelist' %}">All import runs</a></p>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if home.role == 'admin' %}
+  <section class="module" aria-labelledby="home-audit">
+    <h2 id="home-audit">Recent audit entries</h2>
+    <div>
+      {% if home.audit %}
+      <ul>{% for e in home.audit %}<li><a href="{% url 'admin:core_auditlog_change' e.pk %}">{{ e.when }}</a> · {{ e.who }} · {{ e.action }} · {{ e.table }} {{ e.row }}</li>{% endfor %}</ul>
+      {% else %}
+      <p>Nothing has been recorded yet.</p>
+      {% endif %}
+      <p><a href="{% url 'admin:core_auditlog_changelist' %}">Open the audit log</a></p>
+    </div>
+  </section>
+  {% endif %}
+</div>
+{{ block.super }}
+{% endblock %}
