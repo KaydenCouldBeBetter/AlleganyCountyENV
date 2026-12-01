@@ -38,15 +38,17 @@ Test files are under `tests/` (`pages`, `security`, `accounts`, `analysis`) and 
 ## Summary of what is not passed
 | # | What | Result | Where |
 |---|---|---|---|
-| F1 | Staff list page numbers 2 and up are invisible (blue on blue) | **Failed** | shared staff theme; sent to the Opus session |
-| F2 | Staff list filter headings are 20 px targets (needs 24) | **Failed** | staff theme; sent |
-| F3 | The user change page has an unlabelled delete box for a Steward's town, and a broken description reference | **Failed** | S-12; sent |
+| F1 | Staff list page numbers 2 and up are invisible (blue on blue) | **Failed**; being fixed on `feature/staff-readings` | shared staff theme (Opus session) |
+| F2 | Staff list filter headings are 20 px targets (needs 24) | **Failed**; being fixed on `feature/staff-readings` | staff theme (Opus session) |
+| F3 | The user change page has an unlabelled delete box for a Steward's town, and a broken description reference | **Failed**; being fixed on `feature/staff-readings` | S-12 (Opus session). Two problems, so four in F1 to F3 |
 | F4 | Scrolling tables not reachable by keyboard; unnamed maps; 20 px map markers | **Failed** on `main`, fixed in PR #24 | |
 | F5 | Cleanup sites have no table or list for Public: only their map markers (NFR A2) | **Failed** | Kayden decides |
 | F6 | `SECRET_KEY` is committed (NFR S8) | **Failed** | known to the Opus session; deployment |
 | F7 | In-app alerts (US-25, Should) are not built | **Failed** | A-09 |
 | F8 | A county added with `add_locality` doesn't appear in the public or Analyst pickers (US-21): they show the home county only | **Failed** as written | Kayden decides |
 | N1 | Backups and restore (US-23, NFR R1) | **Not checked**: on hold | Kayden |
+
+F1 to F3 are marked passed only after they have been retested on `main`.
 
 **For Kayden to decide:** (1) F5: add a list of cleanup sites to the town page, or accept the map with keyboard-reachable markers? (2) F8: is one county enough for the submission? (3) The Towns list and Watchlist have no "Indicative only" box of their own (their mockups have none); every page's footer says it and links the Methods. Is that enough for US-04?
 
@@ -161,10 +163,13 @@ Real data on Fedora's `envdb` (4,378 sites, 15,612 readings), read only, best of
 | Target size | Failed: F2, F4. After PR #24, map markers fail only where two overlap (position is essential, which 2.5.8 allows) |
 | Keyboard: every page can be tabbed with visible focus | Passed. Town shapes show focus with a thicker stroke |
 | Keyboard: map popups (Enter, Escape, focus return), search, phone menu | Passed on the real home page |
-| Keyboard: Save, Delete and Export dialogs | Save and Delete passed (A-06 session); Export not re-checked |
+| Keyboard: Save, Delete and Export dialogs | Passed: open by Enter, focus moves inside, Escape returns it (Save and Delete checked with A-06) |
 | Reflow at 320 px | Passed: 60 pages, with and without JavaScript |
 | Tables for maps and charts | See A2 |
-| Zoom 200%, text spacing, error identification in context, heading order | Not checked |
+| Zoom 200% (1440 px window) | Passed: 60 pages, no sideways scroll or clipped text |
+| Text spacing (1.4.12), at 1440 and 390 px | Passed: 60 pages, no sideways scroll or clipped text |
+| Errors identified in text (3.3.1) | Passed on the five error pages tried: sign in, register, exceedances, compare, staff Add site. On the Analyze filters the summary names the field and links to it, but the field itself isn’t marked invalid |
+| Heading order (best practice, not a WCAG rule) | Proximity jumps from the page title to a third-level heading; the other pages are in order |
 | Screen reader | Not checked: needs a person |
 
 ## Needs a person
@@ -172,4 +177,5 @@ Real data on Fedora's `envdb` (4,378 sites, 15,612 readings), read only, best of
 - A screen reader on: home (map and table view), a site page (chart and table), sign in and register, one analysis with export, a staff form.
 - A real phone.
 - Real email delivery, and the site under HTTPS once deployed.
+- Load with about 25 users (P3), on the deployed machine rather than a shared development server.
 - Rebuild from the README on a clean machine.
