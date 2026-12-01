@@ -36,7 +36,7 @@ R read, I insert, U update, D delete. "own" = rows where `user_id` is the signed
 **Censored readings (0023, D76):** `analysis.censored_observation` reads `core_observationqualifier` under the caller's row-level security. A reading's flags are visible to exactly those who may see the reading (`read_follows_observation`, `readonly_read`), so Public, Analysts, Stewards and `envdb_readonly` get the same verdict for the same reading (tested in `tests/analysis/test_standards.py`).
 
 `envdb_owner`: no policy on any table (D41), so it sees nothing. `envdb_migrator`: one permissive policy per table (data migrations only). `envdb_backup`: BYPASSRLS, SELECT only. `envdb_readonly`: exactly what Public sees (D50, `core/sql/0011_analysis.sql`): `readonly_read` on places, sites and reference data, `readonly_validated` on observations; no access to people or logs. Its policies do not call `app_role()`, so setting `app.user_id` changes nothing for it. `envdb_definer`: narrow read policies on `auth_user_groups`, `steward_assignment`, `core_locality`, insert-only on the audit log.
-Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) are deliberately outside RLS.
+Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) are deliberately outside RLS. So for `auth_user` and `core_account`, the staff site's role check is the only check on who is asking; the database only protects the last Admin (section 12).
 
 ## 3. Functions and triggers
 | Object | What it does and why |
@@ -50,7 +50,7 @@ Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) 
 | `observation_check_range` | Refuses a value outside the parameter's plausible range (23514). |
 | `observation_stamp_review` | Stamps `reviewed_by` / `reviewed_at` from `app_user_id()` when status changes; the client cannot forge them. |
 | `observation_block_validated_delete` | Refuses deleting a validated observation for every role (23001, D30). |
-| `protect_last_admin` | Refuses removing, moving, deactivating or deleting the last active Admin (23001, US-19). |
+| `protect_last_admin` | Refuses removing, moving, deactivating or deleting the last active Admin (23001, US-19). Since 0031 it takes a transaction-level advisory lock before counting the other Admins (D106). Before that, two Admins demoting each other at once each still counted the other, and nobody was left (reproduced with two connections; with the lock, one is refused). |
 | `audit.log_change()` | AFTER ROW on 18 tables; writes user, effective role, table, pk, old/new JSON. Never copies `password`; skips changes that only touch `last_login`/`password`. |
 | `audit.block_modify()` | BEFORE UPDATE/DELETE row trigger and BEFORE TRUNCATE statement trigger on the audit log (23001). |
 
@@ -128,7 +128,7 @@ Sign-in, registration, the emailed links and both steps of an Admin's sign-in ru
 
 | Table | Holds | `envdb_web` | Audited | Notes |
 |---|---|---|---|---|
-| `core_account` (0026) | full name, organization, `email_verified_at` | SELECT, INSERT, UPDATE | yes | never DELETE: an account is deactivated, not deleted |
+| `core_account` (0026, 0031) | full name, organization, `email_verified_at`, `two_step_reset_at` | SELECT, INSERT, UPDATE | yes | never DELETE: an account is deactivated, not deleted |
 | `core_accounttoken` (0026) | SHA-256 of an emailed link; purpose (`verify`, `email_change`); the pending new address | SELECT, INSERT, UPDATE, DELETE | no | one row per user and purpose, so a new link replaces the old; removed when used, or by `purge_unconfirmed` once days past its 24 hours |
 | `axes_accessattempt` (0027) | failed sign-ins per email, IP and browser | SELECT, INSERT, UPDATE, DELETE | no | rows end on a good sign-in or 15 minutes after the last failure |
 | `axes_accessattemptexpiration` (0027) | axes bookkeeping | SELECT, DELETE | no | nothing writes it (attempt expiration is off) |
@@ -140,7 +140,7 @@ Sign-in, registration, the emailed links and both steps of an Admin's sign-in ru
 
 **Registration makes Analysts only.** `join_analyst_or_admin` (0009) lets a signed-out visitor add an Analyst membership and nothing else; the form has no role field, and a test proves the database refuses a Steward or Admin membership from a signed-out visitor (42501).
 
-**A new account is inactive until its emailed link is used** (A-1): Django refuses an inactive sign-in, and `app_user_id()` already treats an inactive user as Public. An account counts as "waiting" only while its link row exists, so an unconfirmed account that staff switch off (by removing that row) cannot be switched back on by the old link or by registering again (review 8).
+**A new account is inactive until its emailed link is used** (A-1): Django refuses an inactive sign-in, and `app_user_id()` already treats an inactive user as Public. An account counts as "waiting" only while its link row exists, so an unconfirmed account that staff switch off (by removing that row) cannot be switched back on by the old link or by registering again (review 8). The users screen removes the row (section 12). Using the link, registering again and "Send the link again" each lock the account and check it again first, so a deactivation that has just finished stands (D108).
 
 **Nothing tells a visitor which emails have accounts** (US-05): register, "Send the link again", password reset and the email change answer with the same page for any address; every registration hashes the typed password even when it is thrown away, so the time taken matches too; the sign-in page's error, "tries left" and locked state are the same for an unknown email. Limits: one email of each kind per address per minute, and 10 email requests per network per hour across register, resend and reset (`accounts/limits.py`, review 9).
 
@@ -159,7 +159,7 @@ Sign-in, registration, the emailed links and both steps of an Admin's sign-in ru
 3. **First sign-in:** setup is forced. The authenticator is created unconfirmed (django-otp ignores unconfirmed devices); the first correct code confirms it, makes 10 single-use recovery codes, signs in, and shows the codes once.
 4. **Later sign-ins:** a 6-digit code (each accepted once) or an unused recovery code (deleted when used).
 5. After both steps the session records which device passed. `AdminSecondStepMiddleware` signs out any Admin session without such a record, or whose device no longer exists: a session from before this existed, someone made an Admin while signed in, a device removed by `reset_2fa`. Its role check is the only query that runs under that identity.
-6. A lost device: `manage.py reset_2fa --email …` (through the migrator) removes the authenticator and codes; the next sign-in sets up again. "Another Admin resets it" in the staff site comes with the users screen (S-12).
+6. A lost device: `manage.py reset_2fa --email …` (through the migrator) removes the authenticator and codes; the next sign-in sets up again. Another Admin can do the same on the users screen, never for their own account (A-4, D111). Both set `core_account.two_step_reset_at`. That table is audited and django-otp's tables are not, so the audit log shows when and (from the staff site) who, and never a secret. The staff site refuses a reset it couldn't record; the command doesn't.
 
 Stewards sign in with a password only (A-4).
 
@@ -169,7 +169,14 @@ Stewards sign in with a password only (A-4).
 - Signed in without a staff role: 403. Signed out: the one sign-in page, `/accounts/login/?next=…`.
 - **`/staff/login/` never signs anyone in** (review finding 1): every request, POST included, is redirected without reading a password, so the stock admin login (which would call `login()` after a password alone) is closed. Tested with an Admin's correct password and `is_staff` set.
 - **Idle sign-out (NFR S3):** `StaffIdleTimeoutMiddleware` keeps the time of a Steward's or Admin's last request in the session; after 30 minutes the next request signs them out and goes to `/accounts/login/?expired=1&next=…`, with the email waiting in the new session (never in the URL). Both account middlewares must follow the identity middleware, because they ask `app_role()`; a test pins that order.
-- **What each role may do to a model** is named on its admin class (`core/staff_access.py`, `RoleModelAdmin`: `view_roles`, `add_roles`, `change_roles`, `delete_roles`) and answered by `app_role()`, not by Django's permission rows (groups sit under row-level security, permission rows do not). Built so far: the audit log, export log, localities and the reference tables and standards (Admin only; reference data and standards have no delete), and import runs (Steward and Admin, read-only; row-level security decides which runs a Steward sees). See `docs/staff-session-progress.md`.
+- **What each role may do to a model** is named on its admin class (`core/staff_access.py`, `RoleModelAdmin`: `view_roles`, `add_roles`, `change_roles`, `delete_roles`) and answered by `app_role()`, not by Django's permission rows (groups sit under row-level security, permission rows do not). Built so far: the audit log, export log, localities and the reference tables and standards (Admin only; reference data and standards have no delete), import runs (Steward and Admin, read-only; row-level security decides which runs a Steward sees), sites (below) and users (below). See `docs/staff-session-progress.md` and the `docs/session-11-*.md` files.
+- **Users (S-12, D107–D111; Admins only):**
+  - It replaces Django's user and group pages. It has no password, permission, add or delete form, and a person's own account is view-only.
+  - The URL can't filter the list by a field: `?password__startswith=…` would give away password hashes a character at a time.
+  - An account that never confirmed its email can't be switched on, promoted or given localities, because whoever registered last chose its password (section 5).
+  - A save locks the account, refuses a form opened before someone else's change, and writes only what changed, so it can't put back an old password or email.
+  - Deactivating deletes the account's emailed links. Someone who stops being a Steward keeps their localities, with no effect until they are a Steward again; the page then names each one they regain.
+- **Sites (S-07, S-08, D123–D126; Stewards and Admins):** a Steward's list shows only their towns for convenience, because everyone may read sites; row-level security and `site_set_locality` decide what may be saved. Only monitoring sites can be added by hand. An imported monitoring site's class and citation can be changed and nothing else; imported pressure sites are view-only. A save writes only what the person changed. That only groundwater wells take class GA is a form rule, not a database one.
 
 ## 13. Analyze and CSV exports (session 9, D94–D98)
 - **Who gets in:** `web.analyze_views.analyst_required`: signed out, to the sign-in page with `next` (the filters kept);
