@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+{% load l10n %}
+{% comment %}S-12: confirm "Deactivate selected users". Only the people listed here are posted back, never "select all".{% endcomment %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+<li><a href="{% url 'admin:index' %}">Home</a></li>
+<li><a href="{% url 'admin:auth_user_changelist' %}">Users</a></li>
+<li aria-current="page">Deactivate</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+<p>They will be signed out at their next request and won’t be able to sign in. Links already emailed to them to confirm an email address stop working. Nothing is deleted, and the audit log records each account that is switched off.</p>
+<ul>
+{% for person in people %}<li>{{ person.email|default:person.username }}{% if person.never_confirmed %}: <strong>never confirmed their email, so this can’t be undone here</strong>{% endif %}</li>
+{% endfor %}</ul>
+<form method="post">{% csrf_token %}
+{% for person in people %}<input type="hidden" name="{{ checkbox_name }}" value="{{ person.pk|unlocalize }}">
+{% endfor %}<input type="hidden" name="action" value="deactivate">
+<input type="hidden" name="confirmed" value="yes">
+<input type="submit" value="Deactivate {{ people|length }} user{{ people|length|pluralize }}">
+<a role="button" class="button cancel-link" href="{% url 'admin:auth_user_changelist' %}">Cancel</a>
+</form>
+{% endblock %}

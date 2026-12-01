@@ -417,4 +417,7 @@ class StandardAdmin(ReferenceAdmin):
         word = {'max': 'Max', 'min': 'Min'}[obj.comparator]
         return f'{word} {obj.limit_value.normalize():f} {obj.parameter.canonical_unit.symbol}'
 
+
+# One module per area (docs/session-11-plan.md); each registers its own models.
+from . import admin_users  # noqa: E402, F401
 from . import admin_sites  # noqa: E402,F401  S-07, S-08

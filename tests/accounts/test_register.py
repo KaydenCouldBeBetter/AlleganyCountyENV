@@ -12,7 +12,7 @@ from django.core.cache import cache
 from django.db import connections
 from django.utils import timezone
 
-from accounts import tokens, views
+from accounts import registration, tokens, views
 from core.models import Account, AccountToken
 from tests.pages.base import DB
 
@@ -375,3 +375,46 @@ class SessionTimeTests(RegisterTestCase):
         self.register()
         sent_at = datetime.fromisoformat(self.browser.session[views.SENT_AT])
         self.assertLess(abs((timezone.now() - sent_at).total_seconds()), 5)
+
+
+class DeactivatedMeanwhileTests(RegisterTestCase):
+    """Staff deactivate an unconfirmed account by deleting its link (review 8, S-12). A request that had already found
+    the account waiting must not switch it back on or send another link."""
+
+    def setUp(self):
+        super().setUp()
+        self.register()
+        self.token = self.link_in(mail.outbox[0])
+        self.age_link(timedelta(seconds=61))
+        self.age_session(timedelta(seconds=61))  # or the page stops at this browser's own 60 seconds
+        mail.outbox.clear()
+        real, self.waited = registration.lock_user, False
+
+        def wait(user_id):
+            self.waited = True
+            AccountToken.objects.filter(user_id=user_id).delete()  # the deactivation that finished meanwhile
+            return real(user_id)
+
+        patch = mock.patch('accounts.registration.lock_user', wait)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def assertStaysOff(self):
+        self.assertTrue(self.waited, 'the request never reached the lock')
+        self.assertFalse(self.user().is_active)
+        self.assertIsNone(self.token_row())
+        self.assertNotIn('/accounts/verify/', ''.join(m.body for m in mail.outbox))
+
+    def test_the_link(self):
+        self.assertContains(self.open_link(self.token), 'This link doesn’t work')
+        self.assertStaysOff()
+
+    def test_registering_again(self):
+        before = self.user().password
+        self.register(password=OTHER)
+        self.assertStaysOff()
+        self.assertEqual(self.user().password, before)
+
+    def test_sending_the_link_again(self):
+        self.resend()
+        self.assertStaysOff()
