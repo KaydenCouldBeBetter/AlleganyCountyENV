@@ -18,6 +18,7 @@ urlpatterns = [
     path('analyze/exceedances/', analyze_views.exceedances, name='analyze_exceedances'),  # A-02  analyze/exceedances.html
     path('analyze/proximity/', analyze_views.proximity, name='analyze_proximity'),        # A-03  analyze/proximity.html
     path('analyze/trends/', analyze_views.trends, name='analyze_trends'),                 # A-04  analyze/trends.html
+    path('analyze/compare/', analyze_views.compare, name='analyze_compare'),             # A-05  analyze/compare.html
     path('analyze/<slug:tool>/export/', analyze_views.export, name='analyze_export'),      # A-07  analyze/export_confirm.html
     path('search/', views.search_results, name='search'),               # Spotlight JSON (static/js/spotlight.js)
 ]

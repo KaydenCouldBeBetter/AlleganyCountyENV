@@ -2,10 +2,10 @@
 a list the server already sent, as chips. Goes inside a tool's GET form; static/js/spotlight-pick.js enhances it.
 Without JS: checkboxes (multiple) or a <select> (single), which are what the form submits in every case. With JS
 they are hidden and the combobox and chips check, uncheck or select them, so the parameters never differ.
-Context: pick = {id, name, label, help, js_help, multiple, max, noun, nouns, empty_label, groups}, where groups is
+Context: pick = {id, name, label, help, js_help, multiple, max, noun, nouns, empty_label, ordered, groups}, where groups is
 [(group label or '', [{value, label, caption, selected}])]. Built by web.analyze_views (e.g. town_pick). Error
 messages link to #<id>-field, which exists with or without JavaScript.{% endcomment %}
-<div class="site-pick" id="{{ pick.id }}-field" data-pick data-max="{{ pick.max }}" data-noun="{{ pick.noun }}" data-nouns="{{ pick.nouns }}">
+<div class="site-pick" id="{{ pick.id }}-field" data-pick data-max="{{ pick.max }}" data-noun="{{ pick.noun }}" data-nouns="{{ pick.nouns }}"{% if pick.ordered %} data-ordered{% endif %}>
   {% if pick.multiple %}
   <fieldset class="ae-fieldset site-pick-fallback">
     <legend>{{ pick.label }}</legend>
