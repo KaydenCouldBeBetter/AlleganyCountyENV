@@ -136,6 +136,25 @@ class TrendPageTests(TrendFixture):
             self.assertAlmostEqual(sum(float(x.rstrip('%')) for x in shares), 100, delta=0.2)
         self.assertNotIn('flow class', self.page(f'?series={self.wq}-{self.three}'))
 
+    def test_days_without_a_typical_range_are_counted_apart(self):
+        """The gage has validated readings only around Jan 15 and Jul 15, so the fixture's provisional day in
+        December, or one added in spring, has no range to be compared with. (A validated day always counts towards
+        its own range.)"""
+        query = f'?series={self.series}&provisional=1'
+        sentence = 'had no typical range yet'
+        self.assertNotIn(sentence, self.page(f'?series={self.series}'))   # none: no provisional days
+        self.assertIn('1 day had no typical range yet and is not counted.', self.page(query))
+        cur = connections[DB].cursor()
+        cur.execute('RESET ROLE')
+        for year, month in ((2019, 4), (2025, 5)):   # one more in each period
+            self.make_reading(cur, self.gage, self.flow, local(year, month, 1), 50, status='provisional')
+        html = self.page(query)
+        self.assertIn('3 days had no typical range yet and are not counted.', html)
+        shares = re.findall(r'<td class="ae-num">([\d.]+)%</td>', html)
+        self.assertEqual(len(shares), 6)
+        for period in (shares[:3], shares[3:]):
+            self.assertAlmostEqual(sum(map(float, period)), 100, delta=0.2)
+
     def test_the_run_is_remembered(self):
         r = self.get(f'/analyze/trends/?series={self.series}', 'jordan')
         run = r.wsgi_request.session['analyze_last_run']['trends']
