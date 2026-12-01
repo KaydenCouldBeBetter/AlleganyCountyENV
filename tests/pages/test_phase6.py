@@ -18,6 +18,7 @@ from .test_analyze_trends import TrendFixture
 from .test_saved import SavedCase
 
 ROLES = (None, 'jordan', 'sam', 'kayden')          # Public, Analyst, Steward of Alfred, Admin
+IMPORT_ROLES = (None, 'jordan', 'sam', 'casey', 'kayden')   # and casey, the county's Steward
 PUBLIC_PAGES = ('/', '/?view=table', '/towns/', '/towns.csv', f'/towns/{ALFRED}/', '/methods/', '/sources/',
                 '/search/?q=al', '/accounts/password-reset/')
 SIGNED_OUT_PAGES = ('/accounts/login/', '/accounts/register/')   # someone signed in is sent on
@@ -77,13 +78,54 @@ class ReadingPageTests(Phase6Case):
         self.assertEqual(self.status('kayden', f'{self.LIST}{self.obs["almond_R"]}/change/'), 200)
 
 
+class ImportPageTests(Phase6Case):
+    """S-09 (docs/session-11-staff-imports.md). Only an Admin or the county's Steward may ask for an import or see a
+    request; sam, a Steward of one town, may not, and the fixture's requests are the county's."""
+    RUN = '/staff/imports/run/'
+
+    def request(self, status):
+        """A request by Casey in any state. The columns that go with a state are set only for that state."""
+        done = status in ('succeeded', 'failed')
+        run = self.sql(
+            "INSERT INTO core_importrun (data_source_id, locality_id, run_by_id, started_at, finished_at, status, "
+            "rows_added, rows_updated, rows_rejected, rows_skipped, file_sha256, error_message) "
+            "VALUES (%s, %s, %s, now(), now(), %s, 1, 2, 3, 4, 'ab', '') RETURNING id",
+            [self.source, self.county, self.casey, status])[0][0] if done else None
+        return self.sql(
+            'INSERT INTO core_importrequest (importer, locality_id, requested_by_id, requested_at, status, started_at, '
+            'finished_at, import_run_id, error_message) VALUES (%s, %s, %s, now() - interval %s, %s, '
+            "CASE WHEN %s THEN now() END, CASE WHEN %s THEN now() END, %s, %s) RETURNING id",
+            [{'waiting': 'usgs', 'running': 'wqp'}.get(status, 'usgs'), self.county, self.casey, f'{len(status)} minutes', status, status != 'waiting', done, run,
+             'It stopped.' if status == 'failed' else ''])[0][0]
+
+    def test_the_form_by_every_role(self):
+        for who, wanted in zip(IMPORT_ROLES, (302, 403, 403, 200, 200)):
+            with self.subTest(who=who or 'public'):
+                self.assertEqual(self.status(who, self.RUN), wanted)
+
+    def test_each_requests_page_by_every_role(self):
+        """The county's Steward and an Admin see all of them; a town Steward is told there is no such request."""
+        for state in ('waiting', 'running', 'succeeded', 'failed'):
+            path = f'/staff/imports/{self.request(state)}/'
+            for who, wanted in zip(IMPORT_ROLES, (302, 403, 404, 200, 200)):
+                with self.subTest(state=state, who=who or 'public'):
+                    self.assertEqual(self.status(who, path), wanted)
+
+    def test_a_request_page_has_the_title_of_its_state(self):
+        for state, title in (('waiting', 'Import waiting'), ('running', 'Import running'),
+                             ('succeeded', 'Import finished'), ('failed', 'Import failed')):
+            with self.subTest(state=state):
+                page = self.get(f'/staff/imports/{self.request(state)}/', 'casey').content.decode()
+                self.assertIn(f'>{title}</h1>', page)
+
+
 class CsrfTests(Phase6Case):
     def test_every_form_target_refuses_a_post_without_the_token(self):
         paths = ['/accounts/login/', '/accounts/logout/', '/accounts/register/', '/accounts/password-reset/',
                  '/accounts/verify/resend/', '/accounts/profile/', '/accounts/2fa/setup/', '/accounts/2fa/verify/',
                  '/saved/new/', '/saved/1/rename/', '/saved/1/delete/', '/watchlist/follow/', '/watchlist/1/unfollow/',
                  *(f'/analyze/{t}/export/' for t in ('exceedances', 'proximity', 'trends', 'compare')),
-                 '/staff/core/site/add/', '/staff/core/unit/add/', '/staff/login/', '/staff/logout/',
+                 '/staff/core/site/add/', '/staff/core/unit/add/', '/staff/login/', '/staff/logout/', '/staff/imports/run/',
                  '/staff/core/observation/add/', f'/staff/core/observation/{self.obs["alfred_P"]}/change/',
                  '/staff/core/observation/review/validate/', '/staff/core/observation/review/reject/']
         cur = connections[DB].cursor()
