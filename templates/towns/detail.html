@@ -56,7 +56,7 @@ A town without a monitoring site shows the nearest site and its readings (P03-no
     </section>
 
     <section class="site-town-map" aria-label="Town map">
-      <div id="county-map" class="ae-map site-map site-map--town" data-focus="{{ town.fips }}" data-legend="off"
+      <div id="county-map" class="ae-map site-map site-map--town" data-focus="{{ town.fips }}" data-legend="off" role="region"
            aria-label="Map of the Town of {{ town.name }} and nearby sites.">
         <noscript><p class="site-map-noscript">The map needs JavaScript.</p></noscript>
       </div>

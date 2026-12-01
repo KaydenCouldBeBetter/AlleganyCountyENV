@@ -43,7 +43,7 @@ the town. A spill known only to its town (D67) has no marker and no distances.{%
     </section>
 
     <section class="site-town-map" aria-label="Map">
-      <div id="county-map" class="ae-map site-map site-map--town" data-focus="{{ town.fips }}" data-legend="off"
+      <div id="county-map" class="ae-map site-map site-map--town" data-focus="{{ town.fips }}" data-legend="off" role="region"
            aria-label="{% if details.town_only %}Map of the Town of {{ town.name }}; this spill is known only to the town, so it has no marker.{% else %}Map of the Town of {{ town.name }} with this site and the nearest monitoring sites.{% endif %}">
         <noscript><p class="site-map-noscript">The map needs JavaScript.</p></noscript>
       </div>
@@ -57,7 +57,7 @@ the town. A spill known only to its town (D67) has no marker and no distances.{%
     {% if details.town_only %}
     <p class="ae-small ae-muted">Not shown: this spill is known only to the Town of {{ town.name }}, so there’s no point to measure distances from. The <a href="{% url 'web:town_detail' town.fips %}">town page</a> lists the monitoring in and near the town.</p>
     {% elif nearest %}
-    <div class="ae-table-wrap">
+    <div class="ae-table-wrap" role="region" aria-label="Nearest monitoring sites" tabindex="0">
       <table class="ae-table ae-table--rich">
         <caption class="ae-visually-hidden">Nearest monitoring sites, nearest first</caption>
         <thead><tr><th scope="col">Site</th><th scope="col" class="ae-num">Distance</th><th scope="col">Latest status</th></tr></thead>
