@@ -56,6 +56,10 @@ Opus reviews each Sonnet branch before Kayden merges it.
 | #14 | G-12 Data sources and the Trends caption | `docs/session-11-data-sources.md` |
 | #15 | S-07/S-08 Sites, and staff theme fixes | `docs/session-11-sites.md` |
 | #16 | S-12 Users and migration 0031 | `docs/session-11-staff-users.md` |
+| #17, #20, #21 | A-05 Compare towns, A-06 Saved comparisons, A-08 Watchlist | `docs/session-11-compare-towns.md`, `-saved-comparisons.md`, `-watchlist.md` |
+| #22 to #24 | Server errors from NUL characters, the site page on a phone, accessibility fixes | |
+| #25, #26 | Phase 6 results | `docs/phase-6-testing.md` |
+| #27 | S-02 to S-06 Readings, migrations 0032 and 0033, staff accessibility fixes | `docs/session-11-staff-readings.md` |
 
 Port 8000 runs from a third worktree, `AlleganyCountyENV-preview`, which only ever has code from `main`: a branch's code may need a column `envdb` doesn't have yet. Update it after the migrations, not before.
 
@@ -71,5 +75,7 @@ Port 8000 runs from a third worktree, `AlleganyCountyENV-preview`, which only ev
 **Order (Kayden, Dec 1):** S-02 to S-06, then S-09 (Opus). Until S-02 is merged, Sonnet fixes the phone layout of the monitoring site page and starts the Phase 6 checks; then it builds S-01/S-11. After that no more features: testing, deployment, demo. A-09, then climate data, only if there is time; A-10 and RSS will probably be skipped.
 
 **Backups are on hold (Kayden, Dec 1):** S-18, the backup and restore scripts and the off-machine copy may be left out of the graded version, and come back only if there is time. US-23 and NFR R1 are in the approved requirements (US-23 is a Must), so if they are left out, the README and the cover page must say so.
+
+**Phase 6 decisions (Kayden, Dec 1):** add a public list of cleanup sites (F5, Sonnet); one county is enough, and the README says so (F8); the footer's disclaimer is enough on the Towns list and Watchlist (US-04).
 
 Also unanswered: the due date, and whether Prof. Enke approved Phase 4 and the 3 quiz answers.

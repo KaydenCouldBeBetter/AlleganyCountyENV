@@ -1,6 +1,6 @@
 # S-02 to S-06 Readings: plan (US-14, US-15, US-17)
 
-**Branch:** `feature/staff-readings`, from `main` at `cc49b5d` · **Session:** Opus · **Status:** built Dec 1, 2026; in review.
+**Branch:** `feature/staff-readings`, from `main` at `cc49b5d` · **Session:** Opus · **Status:** built and merged Dec 1, 2026 (PR #27).
 
 Stewards (in their towns) and Admins review provisional readings, reject them with a reason, enter readings by hand, correct values and see each reading's history.
 
@@ -98,7 +98,7 @@ Stewards (in their towns) and Admins review provisional readings, reject them wi
 - **Not checked:** overlapping saves with two real connections (tests imitate them on one); the readings pages without JavaScript; axe on them; using each whole form by keyboard alone; Firefox, Edge, Safari; a screen reader.
 - **Known:** on a phone every staff list has its filters above the list, so it takes a long scroll to reach (already in `docs/staff-session-progress.md`). At 1440 px with long site names, the queue table scrolls sideways by about 40 px inside its box and can cut off the status badge.
 
-## When this is merged
-- Back up `envdb`, apply 0032 and 0033, then update the preview, in that order: the code needs the new columns.
-- Update `docs/security.md`: the matrix (readings: columns, the insert rule, imports and corrections, readonly), section 3 (the new trigger and function), section 6 (the correction message) and section 12 (readings). Add D112–D117 to the project record, with Sonnet's newest decisions, and update the README.
-- Sonnet: retest F1–F3, add the new URLs to `test_phase6.py`, and start S-01/S-11 with `review_queue(request)`.
+## After merging (Dec 1)
+- Fedora's `envdb` was backed up (and the backup read back to the end), then 0032 and 0033 were applied. The row counts and a checksum of every reading and flag didn't change, and its 866 permission and security entries match `envdb_test`. Then the preview was updated. The Mac's `envdb` still needs its migrations.
+- `docs/security.md`, the project record and the README are up to date.
+- Sonnet has its next tasks: the staff home pages, a public list of cleanup sites, and retesting F1–F3.
