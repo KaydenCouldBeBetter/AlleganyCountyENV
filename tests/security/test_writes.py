@@ -29,14 +29,20 @@ class ObservationWriteTests(SecurityTestCase):
                 self.insert(who, self.alfred_site)
 
     def test_steward_updates_in_own_town_only(self):
-        n = self.q('sam', "UPDATE core_observation SET value = 6 WHERE id = %s", [self.obs['alfred_P']])
-        self.assertEqual(n, 1)
+        correct = "UPDATE core_observation SET value = 6, correction_reason = 'Field sheet shows 6' WHERE id = %s"
+        self.assertEqual(self.q('sam', correct, [self.obs['alfred_P']]), 1)
         # Almond provisional is visible to Sam but not writable: the row is filtered out of the UPDATE.
-        self.assertEqual(self.q('sam', "UPDATE core_observation SET value = 6 WHERE id = %s", [self.obs['almond_P']]), 0)
+        self.assertEqual(self.q('sam', correct, [self.obs['almond_P']]), 0)
 
     def test_steward_cannot_move_observation_to_other_town(self):
+        """The web role may not change a reading's site at all (0032), and the policy would still refuse this move."""
+        move = "UPDATE core_observation SET site_id = %s WHERE id = %s"
+        with self.assertDbError('42501', 'permission denied'):
+            self.q('sam', move, [self.almond_site, self.obs['alfred_P']])
+        connections[DB].cursor().execute('RESET ROLE')
+        connections[DB].cursor().execute('GRANT UPDATE (site_id) ON core_observation TO envdb_web')  # rolled back with the test
         with self.assertDbError('42501', 'row-level security'):
-            self.q('sam', "UPDATE core_observation SET site_id = %s WHERE id = %s", [self.almond_site, self.obs['alfred_P']])
+            self.q('sam', move, [self.almond_site, self.obs['alfred_P']])
 
     def test_analyst_cannot_update_validate_or_reject(self):
         for sql in ("UPDATE core_observation SET value = 6 WHERE id = %s",
@@ -60,7 +66,13 @@ class ObservationWriteTests(SecurityTestCase):
         self.assertEqual(row, (self.sam, True))
 
     def test_review_stamp_cannot_be_forged(self):
-        self.q('sam', "UPDATE core_observation SET status = 'validated', reviewed_by_id = %s WHERE id = %s", [self.kayden, self.obs['alfred_P']])
+        """The web role may not write it (0032), and the trigger would still replace it."""
+        forge = "UPDATE core_observation SET status = 'validated', reviewed_by_id = %s WHERE id = %s"
+        with self.assertDbError('42501', 'permission denied'):
+            self.q('sam', forge, [self.kayden, self.obs['alfred_P']])
+        connections[DB].cursor().execute('RESET ROLE')
+        connections[DB].cursor().execute('GRANT UPDATE (reviewed_by_id) ON core_observation TO envdb_web')  # rolled back with the test
+        self.q('sam', forge, [self.kayden, self.obs['alfred_P']])
         self.assertEqual(self.scalar('kayden', 'SELECT reviewed_by_id FROM core_observation WHERE id = %s', [self.obs['alfred_P']]), self.sam)
 
     def test_value_outside_plausible_range_refused(self):

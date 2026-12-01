@@ -23,7 +23,7 @@ class AuditTests(SecurityTestCase):
         self.assertEqual(role, 'envdb_web')
 
     def test_correction_records_old_and_new_value(self):
-        self.q('sam', "UPDATE core_observation SET value = 9 WHERE id = %s", [self.obs['alfred_V']])
+        self.q('sam', "UPDATE core_observation SET value = 9, correction_reason = 'Field sheet shows 9' WHERE id = %s", [self.obs['alfred_V']])
         action, uid, old, new, pk, _ = self.rows('core_observation', 'UPDATE')[-1]
         self.assertEqual((action, uid, pk), ('UPDATE', self.sam, str(self.obs['alfred_V'])))
         self.assertEqual((float(old['value']), float(new['value'])), (5.0, 9.0))
@@ -62,7 +62,7 @@ class AuditTests(SecurityTestCase):
         self.assertEqual(new['first_name'], 'J')
 
     def test_only_admins_read_the_log(self):
-        self.q('sam', "UPDATE core_observation SET value = 9 WHERE id = %s", [self.obs['alfred_P']])
+        self.q('sam', "UPDATE core_observation SET value = 9, correction_reason = 'Field sheet shows 9' WHERE id = %s", [self.obs['alfred_P']])
         self.assertGreater(self.scalar('kayden', 'SELECT count(*) FROM audit.audit_log'), 0)
         for who in ('sam', 'casey', 'jordan', 'public', 'pat'):
             self.assertEqual(self.scalar(who, 'SELECT count(*) FROM audit.audit_log'), 0, who)
@@ -73,7 +73,7 @@ class AuditTests(SecurityTestCase):
                 self.q(who, "INSERT INTO audit.audit_log (user_id, db_role, table_name, row_pk, action) VALUES (%s,'x','t','1','INSERT')", [None])
 
     def test_nobody_updates_deletes_or_truncates_audit_rows(self):
-        self.q('sam', "UPDATE core_observation SET value = 9 WHERE id = %s", [self.obs['alfred_P']])
+        self.q('sam', "UPDATE core_observation SET value = 9, correction_reason = 'Field sheet shows 9' WHERE id = %s", [self.obs['alfred_P']])
         for role in ('envdb_web', 'envdb_owner', 'envdb_migrator', 'envdb_import', 'envdb_readonly', 'envdb_backup'):
             for sql in ("UPDATE audit.audit_log SET table_name = 'x'", "DELETE FROM audit.audit_log", "TRUNCATE audit.audit_log"):
                 with self.subTest(role=role, sql=sql), self.assertDbError('42501', 'permission denied'):
@@ -82,7 +82,7 @@ class AuditTests(SecurityTestCase):
     def test_triggers_block_modification_even_where_privileges_exist(self):
         """Trap 7: row triggers do not fire on TRUNCATE, so there must be a statement trigger too."""
         cur = connections[DB].cursor()
-        self.q('sam', "UPDATE core_observation SET value = 9 WHERE id = %s", [self.obs['alfred_P']])
+        self.q('sam', "UPDATE core_observation SET value = 9, correction_reason = 'Field sheet shows 9' WHERE id = %s", [self.obs['alfred_P']])
         cur.execute("RESET ROLE")
         cur.execute("GRANT UPDATE, DELETE, TRUNCATE ON audit.audit_log TO envdb_owner")  # rolled back with the test
         cur.execute("SET LOCAL ROLE envdb_owner")

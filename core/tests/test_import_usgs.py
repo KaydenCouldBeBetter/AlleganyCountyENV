@@ -92,6 +92,14 @@ class UsgsLoaderTestCase(TestCase):
         cur.execute('UPDATE core_observation SET status = %s, reject_reason = %s WHERE id = %s', [status, reason, obs.pk])
         self.as_importer()
 
+    def correct(self, obs, value, reason='Field sheet shows the decimal point moved'):
+        """A Steward corrects the value, the way the web app does."""
+        cur = connections[DB].cursor()
+        cur.execute('RESET ROLE')
+        cur.execute("SELECT set_config('app.user_id', %s, true)", [str(self.steward)])
+        cur.execute('UPDATE core_observation SET value = %s, correction_reason = %s WHERE id = %s', [value, reason, obs.pk])
+        self.as_importer()
+
     def obs(self, series, day):
         return Observation.objects.using(DB).get(source_record_id=f'{series.site_id}:{series.parameter_code}:00003:{day}')
 
@@ -191,6 +199,22 @@ class RerunTests(UsgsLoaderTestCase):
                 self.assertEqual((result.skipped, result.updated), (1, 0))
                 self.assertIn('kept 51.8, USGS now 60', ' '.join(result.notes))
 
+    def test_a_corrected_value_and_its_flags_are_kept_and_reported(self):
+        """0032: a correction doesn't change the status, so before this the next import put the old value back."""
+        for day, approval, status, flag in ((date(2026, 11, 17), 'Provisional', 'provisional', 'P'),
+                                            (date(2026, 11, 18), 'Approved', 'validated', 'A')):
+            with self.subTest(status=status):
+                value = dv(GAUGE, day, '281', approval)
+                self.run_import(FakeClient([GAUGE], [value]), start=day, end=day)
+                self.correct(self.obs(GAUGE, day), '28.1')
+                for again in (value, dv(GAUGE, day, '290', quals=['ESTIMATED'])):
+                    _, result = self.run_import(FakeClient([GAUGE], [again]), start=day, end=day)
+                    o = self.obs(GAUGE, day)
+                    self.assertEqual((o.value, o.status, self.flags(o)), (Decimal('28.1'), status, {flag}))
+                    self.assertEqual((o.corrected_by_id, o.reviewed_by_id), (self.steward, None))
+                    self.assertEqual((result.skipped, result.updated), (1, 0))
+                    self.assertIn('kept 28.1, USGS now', ' '.join(result.notes))
+
     def test_renamed_site_is_updated(self):
         self.run_import(FakeClient([GAUGE], []))
         renamed = Series(**{**GAUGE.__dict__, 'site_name': 'TEST CREEK NEAR WEST'})
@@ -208,6 +232,18 @@ class WindowTests(UsgsLoaderTestCase):
         self.run_import(client)
         self.assertEqual(client.calls, [('USGS-01', date(2026, 9, 1), TODAY),     # oldest 'P'
                                         ('USGS-02', date(2026, 10, 24), TODAY)])  # nothing provisional: 30 days
+
+    def test_values_a_person_reviewed_or_corrected_do_not_hold_the_window_open(self):
+        """They keep their 'P' flag, which the importer may no longer remove, so counting them would make every
+        later routine run fetch from that day on, for good."""
+        days = [date(2026, 8, 1), date(2026, 8, 2), date(2026, 8, 3), date(2026, 9, 1)]
+        self.run_import(FakeClient([GAUGE], [dv(GAUGE, day, '40', 'Provisional') for day in days]))
+        self.review(self.obs(GAUGE, days[0]), 'validated')
+        self.review(self.obs(GAUGE, days[1]), 'rejected', 'stuck sensor')
+        self.correct(self.obs(GAUGE, days[2]), '4')
+        client = FakeClient([GAUGE], [])
+        self.run_import(client)
+        self.assertEqual(client.calls, [('USGS-01', days[3], TODAY)])
 
     def test_explicit_start_and_end_win(self):
         client = FakeClient([GAUGE], [])

@@ -12,7 +12,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib.gis.geos import Point
 from django.core.exceptions import ImproperlyConfigured
-from django.db.models import Min
+from django.db.models import Min, Q
 
 from core.importers.runs import ImportResult, execute_run, start_run
 from core.importers.usgs import DAILY_MEAN, LOCAL_TZ
@@ -47,9 +47,15 @@ def import_usgs(alias, county, client, *, start=None, end=None, sites=None, toda
 
 
 def owned_by_importer(obs):
-    """Mirror of the 0014 policy: provisional, or validated by the importer itself (D54, D55)."""
-    return obs.status == 'provisional' or (
-        obs.status == 'validated' and obs.import_run_id is not None and obs.reviewed_by_id is None)
+    """Mirror of the import_update policy (0014, 0032): provisional, or validated by the importer itself (D54, D55),
+    and never corrected by a person."""
+    return obs.corrected_at is None and (obs.status == 'provisional' or (
+        obs.status == 'validated' and obs.import_run_id is not None and obs.reviewed_by_id is None))
+
+
+# The same rule as owned_by_importer, for queries.
+OWNED = Q(corrected_at__isnull=True) & (
+    Q(status='provisional') | Q(status='validated', import_run__isnull=False, reviewed_by__isnull=True))
 
 
 def plain(number):
@@ -144,12 +150,13 @@ class _Loader:
 
     def default_start(self, site, parameter):
         """D59: everything since 2016 on the first load; afterwards the earlier of 30 days ago and the oldest
-        value USGS has not approved yet, so approvals and revisions are picked up."""
+        value USGS has not approved yet, so approvals and revisions are picked up. Only values the importer may
+        still change count: one a person reviewed or corrected keeps its 'P' flag for good."""
         mine = Observation.objects.using(self.alias).filter(data_source=self.source, site=site, parameter=parameter)
         if not mine.exists():
             return HISTORY_START
         routine = self.today - timedelta(days=ROUTINE_DAYS)
-        oldest_provisional = mine.filter(qualifiers__code='P').aggregate(m=Min('observed_at'))['m']
+        oldest_provisional = mine.filter(OWNED, qualifiers__code='P').aggregate(m=Min('observed_at'))['m']
         if oldest_provisional is None:
             return routine
         return min(routine, oldest_provisional.astimezone(LOCAL_TZ).date())
@@ -214,7 +221,7 @@ class _Loader:
                 new_codes.append(codes)
                 continue
             if not owned_by_importer(obs):
-                self.result.skipped += 1  # D54: a person reviewed it
+                self.result.skipped += 1  # D54, 0032: a person reviewed or corrected it
                 if obs.value != number:
                     kept_reviewed.append(f'{value.day} (kept {plain(obs.value)}, USGS now {plain(number)})')
                 continue
@@ -251,5 +258,5 @@ class _Loader:
             self.result.warnings.append(f'{label}: {len(days)} value(s) rejected, {reason}: {examples}')
         if kept_reviewed:
             more = ' …' if len(kept_reviewed) > MAX_EXAMPLES else ''
-            self.result.notes.append(f'{label}: {len(kept_reviewed)} reviewed value(s) differ from USGS and were kept '
-                                     f'(D54): {"; ".join(kept_reviewed[:MAX_EXAMPLES])}{more}')
+            self.result.notes.append(f'{label}: {len(kept_reviewed)} reviewed or corrected value(s) differ from USGS and were '
+                                     f'kept (D54): {"; ".join(kept_reviewed[:MAX_EXAMPLES])}{more}')

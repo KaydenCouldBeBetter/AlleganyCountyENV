@@ -236,7 +236,7 @@ class _Loader:
                     added[r.parameter] += 1
                     continue
                 if not owned_by_importer(obs):
-                    self.result.skipped += 1   # D54: a person reviewed it
+                    self.result.skipped += 1   # D54, 0032: a person reviewed or corrected it
                     if obs.value != r.value:
                         kept_reviewed.append(f'{r.record_id} (kept {plain(obs.value)}, WQP now {plain(r.value)})')
                     continue
@@ -271,7 +271,7 @@ class _Loader:
         if add_flags:
             ObservationQualifier.objects.using(self.alias).bulk_create(add_flags, batch_size=1000)
         if kept_reviewed:
-            self.result.notes.append(f'{len(kept_reviewed)} reviewed value(s) differ from WQP and were kept (D54): '
+            self.result.notes.append(f'{len(kept_reviewed)} reviewed or corrected value(s) differ from WQP and were kept (D54): '
                                      f'{_examples(kept_reviewed)}')
 
     def report_vanished(self, seen_ids):
