@@ -1,6 +1,6 @@
 # S-02 to S-06 Readings: plan (US-14, US-15, US-17)
 
-**Branch:** `feature/staff-readings`, from `main` at `cc49b5d` · **Session:** Opus · **Status:** planned Dec 1, 2026; R1 and R2 open, nothing built.
+**Branch:** `feature/staff-readings`, from `main` at `cc49b5d` · **Session:** Opus · **Status:** planned and answered Dec 1, 2026; being built.
 
 Stewards (in their towns) and Admins review provisional readings, reject them with a reason, enter readings by hand, correct values and see each reading's history.
 
@@ -42,7 +42,7 @@ Stewards (in their towns) and Admins review provisional readings, reject them wi
 - Reversible, and checked by undoing and reapplying it in a throwaway database, as 0031 was.
 
 ### `core/admin_observations.py` (one import line in `core/admin.py`)
-- **S-02 queue:** it opens on provisional readings. Stewards list only readings in their towns (the database lets any signed-in role read provisional readings everywhere); Admins list all. Columns and filters follow the mockup, plus source. "Provenance" is "Import #12", "Manual · name" or "Submitted by name".
+- **S-02 queue:** it opens on provisional readings that aren't from USGS (R1). Stewards list only readings in their towns (the database lets any signed-in role read provisional readings everywhere); Admins list all. Columns and filters follow the mockup, plus source. "Provenance" is "Import #12", "Manual · name" or "Submitted by name".
 - **Validate and Reject (S-02, S-03)** each open a page that lists every reading, up to 200 at a time, and carries what it showed (value and status). On save, the readings are locked in id order and compared with that. If any has changed or can't be changed, nothing is saved, and the page says which. Validating clears an old rejection reason; the audit log keeps it.
 - **Reject reasons:** a choice plus details of at least 10 characters, saved as "Instrument fault: …". The mockup names only "Instrument fault"; the others will be "Sampling or handling error", "Wrong site, time or unit", "Implausible value", "Duplicate" and "Other".
 - **S-04 add:** monitoring sites only, and only the Steward's towns; any measure with a plausible range; Eastern date and time, not in the future; the value checked against the range, with its unit; optional `<`, `>` and `e` flags (the rest are USGS's), but not `<` and `>` together. It is provisional, entered by you, from Manual entry. The same site, measure and time from Manual entry, unless that one was rejected, is refused as a duplicate.
@@ -54,11 +54,8 @@ Stewards (in their towns) and Admins review provisional readings, reject them wi
 - **6 (Nov 30):** a correction needs a reason and is safe from re-imports. It doesn't change the status, so a corrected validated reading stays public.
 - **7 (Dec 1):** Stewards see the full history, with staff names but no emails, only for readings at sites in their towns.
 
-## Questions
-| # | Question | Recommended |
-|---|---|---|
-| R1 | What happens to USGS provisional readings in the queue, given problem 4? | Leave them out of the queue by default, with a filter to show them. The Validate and Reject pages say USGS updates to them will stop |
-| R2 | May someone validate a reading they entered themselves? | Yes, with a note on the confirmation page; the audit log shows both. The county may have only one Steward |
+- **R1 (Dec 1):** USGS provisional readings are left out of the queue by default, with a filter to show them. The Validate and Reject pages say USGS updates to them will stop. Until someone enters a reading, the queue on Fedora is empty.
+- **R2 (Dec 1):** someone may validate a reading they entered. The confirmation page says so, and the audit log shows who entered it and who validated it.
 
 ## Tests
 - **Database:** each rule above, allowed and refused, for Public, an Analyst, a Steward in and out of their towns, an Admin, an inactive Admin, the importer, readonly and the migrator. Every column the web role may no longer update. A correction without a reason, with a short one, with the old one, and with forged stamps.
