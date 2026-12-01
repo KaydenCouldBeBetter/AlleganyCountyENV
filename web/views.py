@@ -5,7 +5,7 @@ from collections import Counter
 
 from django.conf import settings
 from django.db import connection
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.http import urlencode
@@ -243,6 +243,8 @@ def town_detail(request, fips):
 
     Latest readings are the town's own sites', or, for a town without one, the nearest site's (no-site state).
     """
+    if not (fips.isascii() and fips.isdigit()):   # a FIPS is digits; the database refuses a NUL (%00) outright
+        raise Http404
     town = get_object_or_404(Locality.objects.select_related('parent'), level='town', fips=fips)
     county = town.parent
     nearest = town_nearest(town)
