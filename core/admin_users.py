@@ -8,12 +8,17 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import DatabaseError, transaction
 from django.db.models import Exists, OuterRef, Q
 from django.forms.models import BaseInlineFormSet
+from django.http import Http404, HttpResponseRedirect
+from django.template.response import TemplateResponse
+from django.urls import path, reverse
 from django.utils.html import format_html
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
+from accounts import twostep
 from accounts.registration import lock_user
 
 from .admin_text import eastern_minute
@@ -106,7 +111,7 @@ ROLE_CHOICES = [
 ]
 OWN_ACCOUNT = 'This is your own account. Another Admin has to change its role, status or localities.'
 UNCONFIRMED = ('This person has not confirmed their email, so this account can’t be switched on, promoted or given '
-               'localities.')
+               'localities. To stop it being confirmed, choose “Deactivate selected users” in the users list.')
 STALE = ('Someone else changed this account while you had it open. Nothing was saved. Open the account again to see it '
          'as it is now.')
 
@@ -188,7 +193,7 @@ class UserAdmin(RoleModelAdmin):
     search_fields = ('email', 'account__full_name')
     list_per_page = 50
     show_full_result_count = False
-    actions = None
+    actions = ['deactivate']
     form = UserForm
     inlines = [AssignmentInline]
     readonly_fields = ('email_text', 'full_name', 'organization', 'two_step', 'role_text', 'status_badge', 'last_sign_in')
@@ -254,6 +259,76 @@ class UserAdmin(RoleModelAdmin):
 
     def changelist_view(self, request, extra_context=None):
         return super().changelist_view(request, {'title': 'Users', **(extra_context or {})})
+
+    # --- deactivate ------------------------------------------------------------------------------------
+    @admin.action(description='Deactivate selected users', permissions=['change'])
+    def deactivate(self, request, queryset):
+        """All of them or none. This is also how an unconfirmed account is kept from being confirmed (review 8)."""
+        people = list(queryset.order_by('pk'))
+        if any(person.pk == request.user.pk for person in people):
+            messages.error(request, 'You can’t deactivate your own account. Nobody was deactivated.')
+            return None
+        if request.POST.get('confirmed') != 'yes':
+            for person in people:
+                person.never_confirmed = unconfirmed(person)
+            return TemplateResponse(request, 'admin/auth/user/deactivate.html', {
+                **self.admin_site.each_context(request), 'title': 'Deactivate these users?', 'opts': self.opts,
+                'people': people, 'checkbox_name': admin.helpers.ACTION_CHECKBOX_NAME})
+        changed = 0
+        try:
+            with transaction.atomic():
+                for person in people:  # in id order, so two Admins doing this at once can't deadlock
+                    user = lock_user(person.pk)
+                    had_link = AccountToken.objects.filter(user=user, purpose=AccountToken.VERIFY).exists()
+                    if user.is_active:
+                        user.is_active = False
+                        user.save(update_fields=['is_active'])
+                        changed += 1
+                    elif unconfirmed(user) and had_link:
+                        changed += 1
+                    switch_off_links(user)
+        except DatabaseError as error:
+            refused = self.refusal_message(request, error)
+            if not refused:
+                raise
+            messages.error(request, refused)
+            return None
+        messages.success(request, f'Deactivated {changed} user{"" if changed == 1 else "s"}.')
+        return None
+
+    # --- two-step reset (A-4, U2) ----------------------------------------------------------------------
+    def get_urls(self):
+        return [path('<int:user_id>/reset-two-step/', self.admin_site.admin_view(self.reset_two_step),
+                     name='auth_user_reset_two_step')] + super().get_urls()
+
+    def change_view(self, request, object_id, form_url='', extra_context=None):
+        person = self.get_object(request, object_id) if request.method == 'GET' else None
+        can_reset = bool(person) and self.has_change_permission(request, person) and twostep.has_devices(person)
+        return super().change_view(request, object_id, form_url, {**(extra_context or {}), 'can_reset_two_step': can_reset})
+
+    def reset_two_step(self, request, user_id):
+        person = self.get_object(request, str(user_id))  # locked for a POST
+        if not self.has_change_permission(request, person):
+            raise PermissionDenied
+        if person is None:
+            raise Http404
+        back = HttpResponseRedirect(reverse('admin:auth_user_change', args=[person.pk]))
+        if not twostep.has_devices(person):
+            messages.info(request, 'Two-step sign-in isn’t set up for this account. Nothing was changed.')
+            return back
+        if getattr(person, 'account', None) is None:
+            # Nowhere to record it, and a reset must never go unrecorded. Accounts made by registering or create_admin
+            # always have one.
+            messages.error(request, 'This account has no profile to record the reset on. Use manage.py reset_2fa.')
+            return back
+        if request.method != 'POST':
+            return TemplateResponse(request, 'admin/auth/user/reset_two_step.html', {
+                **self.admin_site.each_context(request), 'title': 'Reset two-step sign-in?', 'opts': self.opts,
+                'person': person})
+        twostep.remove_devices(person)
+        messages.success(request, 'Two-step sign-in was reset. If they are an Admin, they set it up again at their next '
+                                  'sign-in.')
+        return back
 
     @admin.display(description='Email', ordering='email')
     def email_text(self, obj):

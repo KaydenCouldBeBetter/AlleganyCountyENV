@@ -1,0 +1,6 @@
+{% extends "admin/change_form.html" %}
+
+{% block object-tools-items %}
+{% if can_reset_two_step %}<li><a href="{% url 'admin:auth_user_reset_two_step' original.pk %}">Reset two-step sign-in</a></li>{% endif %}
+{{ block.super }}
+{% endblock %}

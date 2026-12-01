@@ -20,6 +20,8 @@ from django_otp.models import Device
 from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
+from core.models import Account
+
 PENDING = 'accounts.twostep.pending'         # {user_id, backend, auth_hash, started, next, wrong}
 SETUP_DEVICE = 'accounts.twostep.setup'      # the unconfirmed TOTP device this pending is setting up
 PASSED = 'accounts.twostep.device'           # after both steps: the persistent id of the device that passed
@@ -167,7 +169,19 @@ def clean_recovery_code(code):
     return ''.join(code.split()).replace('-', '').lower()
 
 
-def remove_devices(user):
-    """reset_2fa: the authenticator and the recovery codes go; the next sign-in sets up again."""
-    TOTPDevice.objects.filter(user=user).delete()
-    StaticDevice.objects.filter(user=user).delete()
+def has_devices(user):
+    return TOTPDevice.objects.filter(user=user).exists() or StaticDevice.objects.filter(user=user).exists()
+
+
+def remove_devices(user, using=None):
+    """The authenticator and the recovery codes go; an Admin's next sign-in sets up again (reset_2fa and S-12). Returns
+    False when there were none.
+
+    The date goes on the account row because that table is audited and django-otp's are not (0031): the audit log then
+    shows who reset it and when, and holds no secret."""
+    apps, _ = TOTPDevice.objects.using(using).filter(user=user).delete()
+    codes, _ = StaticDevice.objects.using(using).filter(user=user).delete()
+    if not apps and not codes:
+        return False
+    Account.objects.using(using).filter(user=user).update(two_step_reset_at=timezone.now())
+    return True
