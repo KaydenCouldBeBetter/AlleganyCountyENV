@@ -102,7 +102,6 @@ class StewardCardTests(HomeCase):
         self.assertNotIn('2026-11-30', said)
         self.assertIn(f'href="/staff/core/importrun/{mine}/change/"', self.raw_card('sam', 'home-import'))
         self.assertIn('The latest run you can see.', said)
-        self.assertIsNone(self.card('kayden', 'home-import'))
 
     def test_a_county_run_hidden_from_a_town_steward_is_not_called_missing(self):
         """Every importer covers the whole county, which row-level security shows only to Admins and the county's
@@ -148,3 +147,35 @@ class AdminCardTests(HomeCase):
 
     def test_no_backup_card(self):
         self.assertNotIn('ackup', self.get('kayden').content.decode())
+
+
+class ImportCardTests(HomeCase):
+    """The card is for Admins and Stewards, and its link is for whoever may use the Run an import page."""
+    LINK = 'href="/staff/imports/run/">Run an import</a>'
+
+    def test_the_link_is_for_admins_and_the_countys_steward_only(self):
+        for who, shown in (('kayden', 1), ('casey', 1), ('sam', 0)):
+            with self.subTest(who=who):
+                self.assertEqual(self.raw_card(who, 'home-import').count(self.LINK), shown)
+                self.assertEqual(self.get(who).status_code, 200)
+
+    def test_it_follows_the_run_an_import_page(self):
+        for who in ('kayden', 'casey', 'sam'):
+            with self.subTest(who=who):
+                self.assertEqual(self.LINK in self.raw_card(who, 'home-import'), self.get(who, '/staff/imports/run/').status_code == 200)
+
+    def test_a_steward_who_loses_the_county_loses_the_link(self):
+        self.sql('DELETE FROM core_stewardassignment WHERE user_id = %s', [self.casey])
+        self.assertNotIn(self.LINK, self.raw_card('casey', 'home-import'))
+
+    def test_an_analyst_has_no_card_and_no_page(self):
+        self.assertEqual(self.get('jordan').status_code, 403)
+
+    def test_admins_see_the_latest_run_of_any_town_and_no_steward_wording(self):
+        self.assertIn('No imports have run yet.', self.card('kayden', 'home-import'))
+        run = self.add_run(self.casey, self.almond, '2026-11-30 10:00+00')
+        said = self.card('kayden', 'home-import')
+        self.assertIn('Almond', said)
+        self.assertIn('2026-11-30', said)
+        self.assertNotIn('you can see', said)
+        self.assertIn(f'href="/staff/core/importrun/{run}/change/"', self.raw_card('kayden', 'home-import'))

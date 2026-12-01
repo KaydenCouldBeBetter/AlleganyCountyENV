@@ -37,6 +37,7 @@ page only.{% endcomment %}
       {% endif %}
     </div>
   </section>
+  {% endif %}
 
   <section class="module" aria-labelledby="home-import">
     <h2 id="home-import">Latest import</h2>
@@ -45,14 +46,16 @@ page only.{% endcomment %}
       <p><a href="{% url 'admin:core_importrun_change' home.run.pk %}">{{ home.run.source }} · {{ home.run.area }}</a></p>
       <p>{{ home.run.when }} ET <span class="ae-badge ae-badge--{{ home.run.badge }}">{{ home.run.status }}</span></p>
       <p>{{ home.run.counts }}</p>
-      <p class="help">The latest run you can see.</p>
+      {% if home.role == 'steward' %}<p class="help">The latest run you can see.</p>{% endif %}
+      {% elif home.role == 'admin' %}
+      <p>No imports have run yet.</p>
       {% else %}
       <p>No import runs you can see. Imports cover the whole county, so they’re shown to Admins and the county’s Stewards.</p>
       {% endif %}
       <p><a href="{% url 'admin:core_importrun_changelist' %}">All import runs</a></p>
+      {% if home.may_import %}<p><a href="{% url 'staff_import_run' %}">Run an import</a></p>{% endif %}
     </div>
   </section>
-  {% endif %}
 
   {% if home.role == 'admin' %}
   <section class="module" aria-labelledby="home-audit">
