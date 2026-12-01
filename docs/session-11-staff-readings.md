@@ -34,11 +34,11 @@ Stewards (in their towns) and Admins review provisional readings, reject them wi
 - **Imports leave corrected readings alone:** `corrected_at IS NULL` is added to the update policy and both qualifier policies, and to `owned_by_importer`. The loaders report a kept correction as they report a kept review. `default_start` looks only at readings the importer still owns.
 - **Grants:** `envdb_web` may update only `value`, `status`, `reject_reason` and `correction_reason`. `envdb_readonly` may read every column except the three new ones.
 - **`staff_insert`:** a reading from the web must be provisional, entered by the person signed in, and have no import run or source record id.
-- **`public.observation_history(bigint)`:** SECURITY DEFINER, owner `envdb_definer`, pinned `search_path`, EXECUTE for `envdb_web` only.
+- **`public.observation_history(bigint)` (its own migration, 0033):** SECURITY DEFINER, owner `envdb_definer`, pinned `search_path`, EXECUTE for `envdb_web` only.
   - **Who:** Admins for any reading; Stewards only if its site is now in their towns. Anyone else gets no rows.
   - **What:** when, what happened, old and new value and status, the reasons, flags added or removed, the import run, and who. "Who" is the name in `core_account`, or "User #12" without one (a username is an email), or the import.
   - **New rights for the definer, and no others:** SELECT on the audit log limited by policy to the two readings tables; `core_site` (id, locality) and `core_account` (user, name). Nothing new on `core_observation`. It takes the site from the audit rows, which 0032's grants keep true for web changes. A test checks that `series_last_reported` still ignores rejected readings.
-  - **An index** finds flag rows by reading in the audit log. Importing a year of data is timed before and after.
+  - **No index for flags** (planned, tried and dropped). Under row-level security PostgreSQL can't search by `->>`, so an index on the reading's id in the JSON still read and filtered every flag entry. Without it: 3 ms for the 15,305 entries in `envdb`, 33 ms for ten times as many.
 - Reversible, and checked by undoing and reapplying it in a throwaway database, as 0031 was.
 
 ### `core/admin_observations.py` (one import line in `core/admin.py`)
@@ -67,7 +67,7 @@ Stewards (in their towns) and Admins review provisional readings, reject them wi
 
 ## Steps (one commit each)
 1. 0032: corrections, grants and the insert rule, with the import rules, loaders and their tests. The undo and reapply check.
-2. `observation_history` (in 0032 unless that is already merged), its tests, and the import timing.
+2. 0033: `observation_history` and its tests.
 3. S-02 queue.
 4. Validate and Reject (S-02, S-03).
 5. S-04 add.
