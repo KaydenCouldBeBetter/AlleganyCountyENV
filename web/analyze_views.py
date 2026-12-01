@@ -770,7 +770,7 @@ def compare_table(filters, county):
     if measure == 'exceedances':
         label += f', {filters["period_text"]}'
     return {'rows': [shown(r) for r in rows], 'total': shown(total), 'extra_headings': [headings[k] for k in extra],
-            'chart': {'label': label, 'towns': [r['town'].name for r in rows], 'values': values}}
+            'chart': {'label': label, 'towns': [r['town'].name for r in rows], 'values': values, 'whole': not per_km2}}
 
 
 def compare_sources(county, filters):

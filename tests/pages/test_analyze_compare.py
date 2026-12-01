@@ -163,6 +163,7 @@ class ComparePageTests(CompareFixture):
         data = self.chart(towns(ALMOND, ALFRED) + '&basis=per_km2')
         self.assertEqual(data['values'], [0, 0.03])
         self.assertIn('per km²', data['label'])
+        self.assertEqual((data['whole'], self.chart(towns(ALMOND, ALFRED))['whole']), (False, True))
         self.assertEqual(self.chart(towns(ALMOND, ALFRED) + '&measure=spills')['values'], [1, 0])
 
     def test_dates_apply_to_exceedances_only(self):

@@ -1,5 +1,6 @@
 // A-05 bar chart (templates/analyze/compare.html), Chart.js 4.6.1 core only (D80). Reads one json_script block,
-// compare-chart-data, built by web.analyze_views.compare_table: {label, towns: [names, as picked], values: [...]}.
+// compare-chart-data, built by web.analyze_views.compare_table: {label, towns: [names, as picked], values: [...],
+// whole: values are counts, so the axis has no fractions}.
 // Colors come from the design-system tokens (--chart-*); this file sets none. Without JavaScript, or if Chart.js fails
 // to load, the figure stays hidden and the table is the page; with them, the Chart/Table buttons switch between the two.
 (function () {
@@ -21,7 +22,7 @@
       responsive: true, maintainAspectRatio: false, animation: reducedMotion ? false : { duration: 300 },
       scales: {
         x: { ticks: { color: token('--chart-axis') }, grid: { display: false } },
-        y: { beginAtZero: true, ticks: { color: token('--chart-axis') }, grid: { color: token('--chart-grid') } },
+        y: { beginAtZero: true, ticks: { color: token('--chart-axis'), ...(data.whole ? { precision: 0 } : {}) }, grid: { color: token('--chart-grid') } },
       },
       plugins: {
         legend: { display: false },   // the heading says what the bars are
