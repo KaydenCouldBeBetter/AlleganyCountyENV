@@ -127,7 +127,7 @@ The chart (static/js/analyze-trend-chart.js, Chart.js core) is hidden until draw
       </tbody>
     </table>
   </div>
-  <p class="ae-caption">Each day’s flow against this gage’s own history for that time of year (validated years only, the same for everyone). <a href="{% url 'web:methods' %}#typical-ranges">How typical ranges work</a></p>
+  <p class="ae-caption">Each day’s flow against this gage’s own history for that time of year (validated years only, the same for everyone).{% if unclassed %} {{ unclassed }} day{{ unclassed|pluralize }} had no typical range yet and {{ unclassed|pluralize:"is,are" }} not counted.{% endif %} <a href="{% url 'web:methods' %}#typical-ranges">How typical ranges work</a></p>
 </section>
 {% endif %}
 <p class="ae-caption">Each period’s mean is the mean of its {{ filters.by }}ly means, so {{ filters.by }}s with many readings don’t outweigh the rest. <a href="{% url 'web:methods' %}#trends">How trends are calculated</a></p>

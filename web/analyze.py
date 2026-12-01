@@ -192,7 +192,8 @@ GROUP BY 1 ORDER BY 1
 FLOW_SHARES_SQL = """
 SELECT CASE WHEN f.local_date BETWEEN %(a_from)s AND %(a_to)s THEN 'a' ELSE 'b' END,
        count(*) FILTER (WHERE f.flow_class = 'lower_than_usual'), count(*) FILTER (WHERE f.flow_class = 'normal'),
-       count(*) FILTER (WHERE f.flow_class = 'higher_than_usual'), count(*) FILTER (WHERE f.flow_class <> 'no_baseline')
+       count(*) FILTER (WHERE f.flow_class = 'higher_than_usual'), count(*) FILTER (WHERE f.flow_class <> 'no_baseline'),
+       count(*) FILTER (WHERE f.flow_class = 'no_baseline')
 FROM analysis.flow_condition f
 WHERE f.site_id = %(site)s AND f.parameter_id = %(parameter)s
   AND (f.local_date BETWEEN %(a_from)s AND %(a_to)s OR f.local_date BETWEEN %(b_from)s AND %(b_to)s)
@@ -232,7 +233,7 @@ def trend_series(site, parameter, start, end, by):
 
 
 def flow_class_shares(site, parameter, a_from, a_to, b_from, b_to):
-    """{'a' or 'b': (lower, normal, higher, days with a class)} for a gage's streamflow."""
+    """{'a' or 'b': (lower, normal, higher, days with a class, days without one)} for a gage's streamflow."""
     with connection.cursor() as cursor:
         cursor.execute(FLOW_SHARES_SQL, {'site': site, 'parameter': parameter, 'a_from': a_from, 'a_to': a_to,
                                          'b_from': b_from, 'b_to': b_to})
