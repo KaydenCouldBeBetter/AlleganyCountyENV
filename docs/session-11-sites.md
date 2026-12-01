@@ -82,7 +82,11 @@ All tests; break the important rules on purpose; both pages at 1440 and 390 px, 
 - Headless Chrome at 1440 and 390 px, with and without JavaScript, on pages rendered by a rolled-back test and served with the real static files: list, add, refused, hand-entered, imported, well and spill. No sideways page scroll, no script errors; click, drag and typing keep pin and fields in sync; the map and both fields are reached by Tab.
 - Not checked: saving through a live server in a browser (tests post the forms); real county data on the map; Firefox, Edge, Safari; a screen reader.
 
-## Found: the shared staff theme (`static/css/admin-theme.css`)
-Both affect screens already on `main`, so they are not changed here.
-1. Named form sections have white heading text on a light background, so "Site", "Location" and "Water class" are nearly invisible. The theme styles `fieldset.module > h2`'s background but not its text colour.
-2. Lists leave a 260 px column empty: the theme's `#changelist` grid expects markup Django no longer produces. On Sites, with filters, only Name, Type and part of Town show at 1440 px; the rest scrolls.
+## The shared staff theme (`static/css/admin-theme.css`)
+Found while checking Sites; all four were already on `main` and affect other staff screens. Kayden chose to fix the first two here; the other two are the same file and made Sites hard to use. Fixed as their own commit; `bundle.css` (the design system) is unchanged.
+1. Named form sections had white heading text on a light background.
+2. Lists left a 260 px column empty (a grid for markup Django no longer produces), and a wide table could widen the page.
+3. Long names stayed on one line; on a phone the pinned name column covered the whole table.
+4. On a phone the search icon filled the search bar and left the input a few pixels wide.
+
+Checked on the Sites list and form, the Parameters list and the Standard add form, at 1440 and 390 px. Other staff screens were not looked at. List links are still the text colour, as before.
