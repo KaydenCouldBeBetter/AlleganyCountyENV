@@ -1,6 +1,6 @@
 # S-09 Run an import: plan (US-13)
 
-**Branch:** `feature/staff-imports`, from `main` at `f2b7556` · **Session:** Opus · **Status:** built Dec 1, 2026; in review.
+**Branch:** `feature/staff-imports`, from `main` at `f2b7556` · **Session:** Opus · **Status:** merged Dec 1, 2026 (PR #32, `d547fc3`).
 
 An Admin, or a Steward assigned the whole county, asks for an import in the staff site. The web app only saves the request. A separate worker, signed in as `envdb_import`, runs it, and the page shows the result (Kayden's answers 8 and 9).
 
@@ -122,10 +122,13 @@ An Admin, or a Steward assigned the whole county, asks for an import in the staf
 - Without a worker, requests stay waiting; after 2 minutes, their page says it may not be running.
 - **Deployment (Phase 7):** run it as a service that restarts if it stops, and give each process only its own database login. Today one `.env` holds every login, so the web process can read the import password (see "Accepted limits").
 
-## When this is merged
-1. Back up `envdb` and read the backup to the end, then apply 0034 and compare. Only then update the preview. The Mac's `envdb` needs it too.
-2. Update the shared docs after #28 is merged:
-   - **`docs/security.md`:** the request table and the web role's new limits on `core_importrun`.
-   - **Project record:** D118, D119 and D140 to D144, plus the current status.
-   - **README:** the worker, the test count and the number of models.
-3. Ask Sonnet to retest F9, F10 and Log out on phones, check the S-09 pages for Phase 6, and add a link to S-09 on the staff home page's import card.
+## After the merge (Dec 1)
+- **`main` (`d547fc3`, with #28 to #32):** all 1,450 tests pass, and no migrations are missing.
+- **Fedora's `envdb`:**
+  - It was backed up and the backup read to the end. All 39 tables compared below are in it.
+  - 0034 was applied. No row changed in those tables: every one in `public` and `audit` except PostGIS's `spatial_ref_sys` and three of Django's own. Those three gained only what a new table adds: 1 row in the migration list (69 to 70), 1 content type (38 to 39) and 4 permissions (152 to 156). I compared only their row counts.
+  - Its owners, permissions, policies, constraints, indexes, triggers and functions match `envdb_test` (880 entries). Before comparing, I sorted both lists and treated two ways PostgreSQL writes the same `ARRAY[...]` cast as equal.
+  - No worker or staff import has been run there.
+- **The preview (port 8000)** was moved to `d547fc3` after that. Signed out, the home page and Towns load, and `/staff/imports/run/` goes to sign-in. I didn't sign in.
+- **The Mac's `envdb` still needs 0034** and any earlier migrations it doesn't have.
+- **Sonnet's next branch:** retest F9, F10 and Log out on phones, run the Phase 6 checks for these pages, and add a link to S-09 on the staff home page's import card.
