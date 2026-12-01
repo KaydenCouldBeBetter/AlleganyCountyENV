@@ -9,7 +9,8 @@ Above Django's list of the screens each role may open (which stays), a row of ca
 |---|---|---|
 | Review queue: how many readings wait, the oldest one, a link to S-02 | their towns | every town |
 | Your towns | their assignments | — |
-| Latest import | the newest run row-level security shows them, saying so; a town Steward sees no county-wide runs | — |
+| Latest import | the newest run row-level security shows them, saying so; a town Steward sees no county-wide runs | the newest run |
+| “Run an import” link in the Latest import card | the county's Steward only | yes |
 | Recent audit entries: the latest 4, and a link to S-16 | — | yes |
 
 Django's "Recent actions" stays beside them. No backup panel (S-18 is on hold).
@@ -22,6 +23,7 @@ A template tag in `web/templatetags/staff_home.py` gives the template its data, 
 |---|---|
 | D136 | The home page's review count is `review_queue`, so it leaves out USGS provisional readings, and the card says so. "Oldest" is the reading sampled longest ago: imports record no time a reading began waiting |
 | D137 | The cards are the mockups' without "Last backup": nothing makes backups yet |
+| D138 | The Latest import card is for Admins too, and carries a "Run an import" link for whoever `core.admin_imports.import_counties(request)` says may use that page (an Admin, or the county's Steward), so the card and the page can't disagree. The Admin mockup (S-11) has no import card; Kayden chose to add it (Dec 1) |
 
 ## Files
 `web/templatetags/`, `templates/admin/index.html`, `static/css/staff-home.css`, `tests/security/test_staff_home.py`. No migration; no Opus file.
@@ -40,3 +42,6 @@ Both have tests that failed before the change; all 1,349 tests pass.
 
 ## Noticed, not changed
 At 390 px, when the signed-in name is long, the shared header's theme button drops onto the page title (shared staff header).
+
+## Added after S-09 (Dec 1)
+The Latest import card now shows for Admins as well (their newest run, or "No imports have run yet."), and has a "Run an import" link for an Admin or the county's Steward, not for a town Steward. Tests in `test_staff_home.py` (`ImportCardTests`); broken on purpose three ways (link for everyone, for Admins only, for Stewards only), each caught. Seen at 390 px as an Admin; the Phase 6 pass (`docs/phase-6-testing.md`) checked the staff home with axe, contrast and what a click reaches. The page's access rule is Opus's (`core/admin_imports.py`, unchanged).
