@@ -66,3 +66,8 @@ class GunicornTests(SimpleTestCase):
         self.assertEqual((conf['workers'], conf['worker_class'], conf['threads']), (4, 'gthread', 4))
         self.assertIsNone(conf['accesslog'])
         self.assertEqual(conf['errorlog'], '-')
+
+    def test_no_control_socket(self):
+        """Gunicorn's control socket is created under $HOME, which is read-only in the container; nothing uses it."""
+        conf = runpy.run_path(str(BASE / 'deploy' / 'gunicorn.conf.py'))
+        self.assertIs(conf['control_socket_disable'], True)

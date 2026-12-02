@@ -15,3 +15,4 @@ graceful_timeout = 30
 keepalive = 5
 accesslog = None
 errorlog = '-'
+control_socket_disable = True   # gunicornc's socket (25.1+) isn't used, and $HOME is read-only in the container
