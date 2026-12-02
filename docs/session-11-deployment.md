@@ -62,7 +62,7 @@ visitor ─HTTPS─▶ front (Cloudflare Tunnel's cloudflared container, or Tail
 | 3 | Gunicorn, static files, the web and worker images | Opus | **Built Dec 2** (below) |
 | 4 | Production Compose and Caddy, without the front; a practice run in its own project | Opus | **Built and run Dec 2** (below) |
 | 5 | Daily jobs, and starting after a reboot | Opus | **Built Dec 2** (below); a real reboot is still to check |
-| 6 | The front: cloudflared's container and tunnel settings, or Tailscale Funnel | Opus, then Kayden in the dashboard | **Q1**, and a domain on Cloudflare |
+| 6 | The front: cloudflared's container and the tunnel (Cloudflare Tunnel; Funnel isn't possible from the server's `vmbr1`) | Opus, then Kayden in the dashboard | a domain on Cloudflare (walkthrough) |
 | 7 | An email account, with the domain verified (SPF and DKIM records) | Kayden | the domain |
 | 8 | The production `.env`: a new key, new database passwords, SMTP details. Never pasted into a chat | Kayden, from a list | 6 and 7 |
 | 9 | The live database (Q3), then the county, towns and imports | Kayden runs the commands | Q3 |
@@ -137,6 +137,25 @@ Every development `.env` that runs a dev server needs `DJANGO_DEBUG=1` before st
   ```
 - **Daily jobs for the live site** (when it exists): `echo <live checkout> > ~/.config/alleganycountyenv/live.checkout`, copy both unit files to `~/.config/systemd/user/`, then `systemctl --user daemon-reload && systemctl --user enable --now alleganyenv-daily@live.timer`. `systemctl --user list-timers` shows the next run, and `journalctl --user -u alleganyenv-daily@live` shows what happened.
 - A daily import and an import someone asked for can run at the same time, because commands have no lock (D142). Imports are safe to repeat, so the worst case is one of them recorded as failed.
+
+## The server (Dec 2)
+Kayden chose to host the live site on his Proxmox server (`streiffserver` on his Tailscale network), not on this development computer. Development stays on Fedora.
+
+- **Host:** Proxmox VE 9.2 on Debian 13, x86-64, 12 cores, 23 GB of memory. It already runs `site1` (LXC 110), a site published through Cloudflare Tunnel from `vmbr1`.
+- **Container:** LXC **103, `alleganyenv`**: unprivileged Debian 13 with `nesting` and `keyctl` (needed for Docker), 4 cores, 4 GB of memory and 1 GB of swap, 32 GB on `local-lvm`. It starts with the host (`onboot`, order 4).
+- **Network:** `vmbr1`, at **10.10.20.30**. Like `site1`, it reaches the internet through the host's NAT, can't reach the other networks, and accepts no connection from outside. So the site is published only through Cloudflare Tunnel (cloudflared connects outward). Tailscale Funnel isn't possible from `vmbr1`, which blocks Tailscale's addresses.
+- **Software:** Debian updates; Docker Engine 29.10.1 and Compose 5.8.1 from Docker's Debian repository, its signing key checked against Docker's published fingerprint (`9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88`). Docker runs as root's system service inside the container, so its restart policies bring the stack back at boot with no linger.
+- **Code:** `/opt/alleganyenv`, copied from this computer with `git archive origin/main | ssh root@streiffserver "pct exec 103 -- tar -x -C /opt/alleganyenv"`, so the server needs no GitHub access. `DEPLOYED_COMMIT` there names the commit (`5382867`).
+- **Secrets:** `/root/.config/alleganycountyenv/live.env` (mode 600), generated inside the container; its values never left it. Two values are stand-ins until step 6 and step 7: `DJANGO_ALLOWED_HOSTS=pending.invalid`, and the mail server (the Mailpit overlay, `deploy/compose.practice.yml`).
+- **Built and loaded** there with the README's commands: images in 47 s; migrations through 0035; the county and its 29 towns; the five imports (the same counts as the practice run). No Admin yet: `create_admin` refuses once an active Admin exists, so Kayden makes the first one.
+- **Checks on the server,** through Caddy:
+  - 14 of the practice checks passed: the redirect, HSTS, no `Server` header, Secure cookies, compression, hashed static files cached for a year, unknown host 400, a 404 with no debug details, and registration with its `https://` link through Mailpit.
+  - With `CADDY_CLIENT_IP_HEADER=CF-Connecting-IP`, the address in that header was recorded, and a forged `X-Real-IP` and `X-Forwarded-For` were ignored. (The practice check that sends only `X-Forwarded-For` fails here by design.)
+- **Load,** 25 visitors pausing 3 to 10 s: median 0.48 s, 95th percentile 0.92 s, slowest 1.6 s, none over 2 s.
+- **Reboot:** `pct reboot 103` brought all five services back, and the site answered within 25 s.
+- **Daily jobs:** the units are system units in the container (`/etc/systemd/system`), with a drop-in, `alleganyenv-daily@.service.d/docker.conf`, that points `DOCKER_HOST` at Docker's socket. `alleganyenv-daily@live.timer` is enabled; a manual run succeeded.
+- **Before going live:** the registration and failed sign-ins from these checks are test rows in this database. Wipe and rebuild it at go-live (`down -v`, then the README's steps, about 2 minutes), with the real host name and mail server in the env file.
+- **To update the server later:** back up, then copy the new `main` with the same `git archive` command, rebuild both images, migrate with `tools`, and `up -d --no-build`.
 
 ## Not checked yet
 - What cloudflared sends as `X-Forwarded-Proto` and `CF-Connecting-IP`, and how Tailscale Funnel passes on the visitor's address. Each will be checked with real requests once the front exists.
