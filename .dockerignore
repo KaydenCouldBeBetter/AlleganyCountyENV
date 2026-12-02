@@ -1,0 +1,11 @@
+# Only what the images need. Never .env: secrets reach containers through Compose, at run time.
+.env
+.env.*
+!.env.example
+.git
+.idea
+.venv
+**/__pycache__
+staticfiles
+allegany-env-ui
+docs

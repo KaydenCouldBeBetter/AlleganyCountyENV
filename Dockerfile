@@ -1,0 +1,36 @@
+# Production images (Phase 7, docs/session-11-deployment.md), built by compose.production.yml.
+# app:   the web app (Gunicorn) and the import worker, one image with different commands.
+# caddy: Caddy with the collected static files and deploy/Caddyfile.
+# Base images are pinned by digest (checked Dec 2, 2026); update the digest and the comment together.
+
+# python:3.14-slim-trixie, Python 3.14.10 (the version the project is developed and tested on)
+FROM docker.io/library/python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    DJANGO_SETTINGS_MODULE=config.settings
+
+# GeoDjango needs the GDAL, GEOS and PROJ libraries (README, "Set up from a clean checkout").
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libgdal36 libgeos-c1t64 libproj25 \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements.txt .
+# Every package is pinned with its hashes, and only published wheels are used: nothing is compiled here.
+RUN pip install --require-hashes --only-binary=:all: -r requirements.txt
+
+COPY . .
+# Static files with hashed names. The settings need production values to load; these exist only during this step,
+# and nothing here touches a database or sends mail.
+RUN DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(50))')" \
+    DJANGO_ALLOWED_HOSTS=build DJANGO_SMTP_HOST=build DJANGO_FROM_EMAIL=build@localhost \
+    python manage.py collectstatic --noinput --verbosity 0
+
+# Not root, and the code is read-only to it.
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+USER app
+EXPOSE 8000
+CMD ["gunicorn", "--config", "deploy/gunicorn.conf.py", "config.wsgi"]

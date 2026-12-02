@@ -46,7 +46,7 @@ visitor ─HTTPS─▶ front (Cloudflare Tunnel's cloudflared container, or Tail
 - **db, web, worker, caddy, and cloudflared if Cloudflare is chosen.** No port is published to the outside. Caddy is published only on `127.0.0.1` (for Tailscale Funnel), and the database port isn't published at all. Images are pinned by digest, and our own containers don't run as root.
 - **Its own project, container and volume names,** so it never touches the development `envdb` or its `allegany-env-db` container.
 - **Web:** Gunicorn with **one process and several threads**, so they share one cache (problem 8). Restarting it resets the email limits. If the 25-user load test is too slow, the next step is a shared database cache, which needs a migration.
-- **Gunicorn version:** pinned and hash-checked like the other packages, using a release a few weeks old. 27.0.0 rejects some `Transfer-Encoding` headers that 26.x accepted; whether that fixes a known security problem still needs checking before choosing.
+- **Gunicorn version: 27.0.1** (Nov 12), pinned and hash-checked. No published advisory affects 26.2.0 (GitHub's advisory database lists none after 22.0.0), but 27.0 rejects malformed `Transfer-Encoding`, `Content-Length` and header lines, which are request-smuggling defences, and fixes the `gthread` worker used here.
 - **Host header:** Caddy, and cloudflared before it, must pass on the visitor's `Host` header unchanged (both do by default). Django checks a form's origin against it, so a changed host would refuse every form.
 - **Static files:** `collectstatic` adds a hash to each file name, so browsers don't keep old styles after an update (this caught us out during S-09). Caddy serves them and compresses pages.
 - **Worker:** `run_import_requests`, restarted if it stops.
@@ -59,7 +59,7 @@ visitor ─HTTPS─▶ front (Cloudflare Tunnel's cloudflared container, or Tail
 |---|---|---|---|
 | 1 | Settings: safe defaults, new key, hosts, separate logins, logging | Opus | **Built Dec 2** (below) |
 | 2 | HTTPS behind a proxy, visitor addresses, email settings and sender | Opus | **Built Dec 2** (below) |
-| 3 | Gunicorn, static files, the web and worker images | Opus | nothing |
+| 3 | Gunicorn, static files, the web and worker images | Opus | **Built Dec 2** (below) |
 | 4 | Production Compose and Caddy, without the front; a practice run in its own project | Opus | nothing |
 | 5 | Daily jobs, and starting after a reboot | Opus | Kayden's OK to turn on linger and the restart service |
 | 6 | The front: cloudflared's container and tunnel settings, or Tailscale Funnel | Opus, then Kayden in the dashboard | **Q1**, and a domain on Cloudflare |
@@ -93,6 +93,12 @@ Every development `.env` that runs a dev server needs `DJANGO_DEBUG=1` before st
 - `check --deploy` with production values reports only W005 and W021, which are left off on purpose (above).
 - `tests/security/test_proxy_and_email.py`, 16 tests, including a real SMTP conversation with a fake mail server in the test. Broken on purpose 10 ways, and each was caught by the test meant for it: no proxy header, no redirect, development trusting `X-Real-IP`, any header text accepted, the middleware after `SecurityMiddleware`, production falling back to the console, STARTTLS off, the sender ignored, production without a sender, and no timeout.
 - In tests, requests "from Caddy" carry a `Host` header. Without one, Django builds the host from the port (`testserver:80`) and refuses the form's origin. That is why the Host header note above matters.
+
+## Step 3: built (Dec 2)
+- **Gunicorn** (`deploy/gunicorn.conf.py`): one process, the `gthread` worker with 8 threads, errors to stderr, and **no access log**, because it would keep every visitor's address.
+- **Static files:** `STATIC_ROOT` (`staticfiles/`, ignored by git), with hashed names in production. `config/storage.py` leaves `sourceMappingURL` comments alone. Without that, Django refuses to run, because the vendored Chart.js and Leaflet name `.map` files we don't ship. Their bytes stay as published, so the hashes checked when they were vendored still hold.
+- **`Dockerfile`:** one `app` image for web and worker, with Python 3.14.10 slim (Debian trixie) pinned by digest, Debian's GDAL 3.10.3, GEOS 3.13.1 and PROJ, packages installed with `--require-hashes --only-binary=:all:`, `collectstatic` at build time, and user `app` (uid 10001), which can't write to the code. `.dockerignore` keeps `.env`, `.git`, `docs` and the mockups out. Built with `docker build --load` (this machine's builder doesn't keep the image without `--load`): 452 MB, no `.env` inside, and a coordinate transform through GDAL and PROJ works.
+- `tests/security/test_production_static.py`, 6 tests: collectstatic with production's storage, every `{% static %}` a template names, rewritten CSS references, vendored scripts byte for byte, and Gunicorn's settings. Broken on purpose 6 ways, and each was caught.
 
 ## Not checked yet
 - What cloudflared sends as `X-Forwarded-Proto` and `CF-Connecting-IP`, and how Tailscale Funnel passes on the visitor's address. Each will be checked with real requests once the front exists.

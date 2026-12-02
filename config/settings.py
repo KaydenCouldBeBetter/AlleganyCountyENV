@@ -273,6 +273,14 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+# collectstatic writes here. In production the files get a hash in their names (ManifestStaticFilesStorage), so a
+# browser never keeps an old stylesheet after an update, and Caddy serves them (Dockerfile, deploy/Caddyfile).
+STATIC_ROOT = Path(os.environ.get('DJANGO_STATIC_ROOT') or BASE_DIR / 'staticfiles')
+if not (DEBUG or TESTING):
+    STORAGES = {
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'config.storage.StaticFilesStorage'},     # hashed names; config/storage.py
+    }
 
 
 # Email
