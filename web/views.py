@@ -22,7 +22,7 @@ from .sources import source_rows
 from .search import search, towns_matching
 from .sites import LABELS as SITE_LABELS
 from .sites import (latest_flow, nearest_monitoring, pressure_facts, pressures_near, readings_table, site_header,
-                    site_selection, source_retrieved, town_cleanup_sites)
+                    site_selection, source_retrieved, town_cleanup_sites, town_sites_without_readings)
 
 LAYER_GROUPS = [('monitoring', 'Measured conditions'), ('pressure', 'Pressures')]
 MAX_QUERY = 100  # characters; longer search text is cut, never folded or matched in full
@@ -255,6 +255,8 @@ def town_detail(request, fips):
     else:
         status = []
     status = _status_rows(status)
+    # The town's own monitoring sites with no row above: drawn and counted, so listed too (NFR A2).
+    no_reading = town_sites_without_readings(town, {r['site_id'] for r in status}) if nearest['sites_in_town'] else []
     pressures = town_pressures(town)
     for p in pressures:
         for key in ('per_km2', 'county_per_km2'):
@@ -266,6 +268,7 @@ def town_detail(request, fips):
         'nearest': nearest,
         'pressures': pressures,
         'status_rows': status,
+        'no_reading_rows': no_reading,
         'any_live': any(r['live'] for r in status),
         'any_newer': any(r['newer_hidden'] for r in status),
         'towns_geojson': town_outlines(county),
