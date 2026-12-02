@@ -61,7 +61,7 @@ visitor ─HTTPS─▶ front (Cloudflare Tunnel's cloudflared container, or Tail
 | 2 | HTTPS behind a proxy, visitor addresses, email settings and sender | Opus | **Built Dec 2** (below) |
 | 3 | Gunicorn, static files, the web and worker images | Opus | **Built Dec 2** (below) |
 | 4 | Production Compose and Caddy, without the front; a practice run in its own project | Opus | **Built and run Dec 2** (below) |
-| 5 | Daily jobs, and starting after a reboot | Opus | Kayden's OK to turn on linger and the restart service |
+| 5 | Daily jobs, and starting after a reboot | Opus | **Built Dec 2** (below); a real reboot is still to check |
 | 6 | The front: cloudflared's container and tunnel settings, or Tailscale Funnel | Opus, then Kayden in the dashboard | **Q1**, and a domain on Cloudflare |
 | 7 | An email account, with the domain verified (SPF and DKIM records) | Kayden | the domain |
 | 8 | The production `.env`: a new key, new database passwords, SMTP details. Never pasted into a chat | Kayden, from a list | 6 and 7 |
@@ -125,10 +125,23 @@ Every development `.env` that runs a dev server needs `DJANGO_DEBUG=1` before st
   One process renders one page at a time, because Python runs one thread at a time per process. Hence four processes, and the shared cache: **migration 0035** adds `django_cache` (outside RLS like `django_session`; only the web login writes it, and the backup login reads it like every table). `tests/security/test_shared_cache.py` has 5 tests, and 4 breaks were each caught. The map pages (home, towns, a town) are the heaviest, at about 0.25 s of CPU each; they could be cached if the live machine is slower.
 - **After this is merged:** back up `envdb`, then apply 0035 there, as for earlier migrations.
 
+## Step 5: built (Dec 2)
+- **`deploy/daily-jobs.sh <env file>`:** the five imports, each as a one-off worker container with the import login, then `purge_unconfirmed --days 7` with the migrator login. Each job runs even if an earlier one failed, the failures are named at the end, and the exit code is 1 if any failed.
+- **`deploy/systemd/alleganyenv-daily@.service` and `.timer`:** a systemd user timer, daily at 05:30 Eastern (`America/New_York`, so daylight saving time doesn't move it), up to 15 minutes later at random, and `Persistent`, so a run missed while the computer was off happens at the next start. The instance name is the deployment: `alleganyenv-daily@live` uses `~/.config/alleganycountyenv/live.env` and runs the checkout named in `live.checkout`. The unit sets `DOCKER_HOST` to the Podman socket, which a user service doesn't get from the shell.
+- **Checked with the practice stack:** `systemctl --user start alleganyenv-daily@practice.service` ran all six jobs in 20 s, every one succeeded, and the re-runs changed nothing (0 added, 0 updated). With one job name broken on purpose, that job failed and was named, the other five still ran, and the exit code was 1.
+- **Starting after a reboot:** linger is on for the user (`loginctl enable-linger`), and `podman-restart.service` is enabled. It starts every container whose restart policy is `unless-stopped` or `always`, so the development database (`allegany-env-db`) and Docker's build helper start at boot too. **Not yet checked with a real reboot.** After the next reboot, check before logging in (over SSH) or right after:
+  ```bash
+  systemctl --user status podman-restart.service
+  docker ps --format '{{.Names}} {{.Status}}'
+  curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: env.practice.test' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8090/towns/
+  ```
+- **Daily jobs for the live site** (when it exists): `echo <live checkout> > ~/.config/alleganycountyenv/live.checkout`, copy both unit files to `~/.config/systemd/user/`, then `systemctl --user daemon-reload && systemctl --user enable --now alleganyenv-daily@live.timer`. `systemctl --user list-timers` shows the next run, and `journalctl --user -u alleganyenv-daily@live` shows what happened.
+- A daily import and an import someone asked for can run at the same time, because commands have no lock (D142). Imports are safe to repeat, so the worst case is one of them recorded as failed.
+
 ## Not checked yet
 - What cloudflared sends as `X-Forwarded-Proto` and `CF-Connecting-IP`, and how Tailscale Funnel passes on the visitor's address. Each will be checked with real requests once the front exists.
 - Whether Cloudflare can serve plain `http://` through the tunnel. Django's redirect covers it either way.
-- Whether rootless Podman starts everything after a real reboot with linger and `podman-restart.service`.
+- Whether rootless Podman starts everything after a real reboot with linger and `podman-restart.service` (step 5 has the commands).
 - Everything in the design. So far, only the problems above have been checked.
 
 ## Sources (read through search results, Dec 1 and 2)

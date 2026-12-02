@@ -1,0 +1,14 @@
+# The daily jobs for one deployment (Phase 7 step 5). The instance name is the deployment: alleganyenv-daily@live runs
+# with ~/.config/alleganycountyenv/live.env, from the checkout named in ~/.config/alleganycountyenv/live.checkout.
+# Install: docs/session-11-deployment.md, "Daily jobs".
+[Unit]
+Description=Allegany Env Data daily imports and clean-up (%i)
+Wants=network-online.target
+After=network-online.target podman.socket
+
+[Service]
+Type=oneshot
+# The docker command talks to rootless Podman through its socket, as in Kayden's shell.
+Environment=DOCKER_HOST=unix://%t/podman/podman.sock
+ExecStart=/usr/bin/bash -c 'exec "$(cat %h/.config/alleganycountyenv/%i.checkout)/deploy/daily-jobs.sh" %h/.config/alleganycountyenv/%i.env'
+TimeoutStartSec=1h
