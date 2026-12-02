@@ -1,71 +1,101 @@
 # Phase 7 Deployment: plan
 
-**Branch:** `feature/deployment`, from `main` at `d547fc3` · **Session:** Opus · **Status:** planned Dec 1, 2026. Nothing is built until Q1 and Q2 are answered.
+**Branch:** `feature/deployment` · **Session:** Opus · **Planned:** Dec 1, 2026; revised Dec 2 after #40 (`main` `a24015b`). Since the first version, `main` has changed only tests, staff pages and docs, so the problems below still apply. On Dec 2, `check --deploy` gave the same errors and warnings as before.
 
-**Requirements:** S2 (HTTPS only, HSTS, Secure cookies), S5, S8 (secrets only in the environment), P1, P3 (about 25 users at once, Should), M1 (can be rebuilt with Docker Compose), US-13. **Earlier decisions:** D8 (own hardware, with an Oracle VM as the fallback), D31 (Caddy, to be confirmed in this phase), D36 (Compose services: caddy, web, db, backup). Backups are on hold, so there is no backup service.
+**Requirements:** S2 (HTTPS only, HSTS, Secure cookies), S5, S8 (secrets only in the environment), P1, P3 (about 25 users at once, Should), M1 (can be rebuilt with Docker Compose), US-05b (email confirmation), US-13. **Earlier decisions:** D8 (own hardware), D31 (Caddy, to be confirmed in this phase), D36 (Compose services). Backups are on hold, so there is no backup service.
+
+## Kayden's answers (Dec 1)
+| # | Question | Answer |
+|---|---|---|
+| Q1 | How will people reach the site? | **Not decided.** Most likely a named Cloudflare Tunnel, once Kayden has a domain on Cloudflare (a free or student one). Tailscale Funnel is the fallback and needs no domain. The design below works with either one in front, so building can start now |
+| Q2 | How will it send email? | **Kayden will set up an email provider** (SMTP). Pick the domain first: providers usually ask you to verify the domain you send from |
+| Q3 | A new database for the live site? | Not asked yet; needed only before going live. Recommended: a new one, built by following the README |
 
 ## What is wrong now
 | # | Problem | How I know |
 |---|---|---|
-| 1 | **Behind an HTTPS proxy, every form is refused (403), sign-in included.** Emailed links start with `http://`, and HSTS isn't sent even with `DJANGO_HTTPS=1`. Django can't tell that the visitor used HTTPS | Simulated with Django's own middleware. With `SECURE_PROXY_SSL_HEADER`, all three are right |
+| 1 | **Behind an HTTPS proxy, every form is refused (403), sign-in included.** Emailed links start with `http://`, and HSTS isn't sent even with `DJANGO_HTTPS=1`. Django can't tell that the visitor used HTTPS | Simulated with Django's own middleware (Dec 1). With `SECURE_PROXY_SSL_HEADER`, all three are right |
 | 2 | `SECRET_KEY` is in the code and in the repo's history (F6), `DEBUG` is on, and `ALLOWED_HOSTS` is empty | `check --deploy`: W009, W018, W020 |
 | 3 | **Emails are only printed in the console, so nobody can confirm an account or reset a password** | `check --deploy`: mail.E001, an error |
-| 4 | Settings don't load without the web, migrator and import passwords, so every process must have all three | `config/settings.py` |
-| 5 | The hourly email limit uses `REMOTE_ADDR`. Behind a proxy that is the proxy's address, so all visitors share one limit of 10 | `accounts/limits.py` |
-| 6 | Each process has its own cache, so with several processes the email limits are counted separately in each | `accounts/limits.py`, `accounts/emails.py` |
-| 7 | There is no production server (Gunicorn), and `STATIC_ROOT` isn't set. Django doesn't serve static files with `DEBUG` off | `requirements.txt`, `config/settings.py` |
-| 8 | Compose only has the database. Its project, container and volume names are fixed, so starting it from any checkout uses the real `envdb` | `docker-compose.yml` |
+| 4 | **No sender address is set**, so mail would come from Django's default, `webmaster@localhost`, which providers refuse | No `DEFAULT_FROM_EMAIL` in `config/settings.py` (Dec 2) |
+| 5 | **No logging is set up.** With `DEBUG` off, Django emails 500 errors to `ADMINS`, which is empty, so they would be lost | No `LOGGING` or `ADMINS` in settings (Dec 2) |
+| 6 | Settings don't load without the web, migrator and import passwords, so every process must have all three | `config/settings.py` |
+| 7 | The hourly email limit uses `REMOTE_ADDR`. Behind a proxy that is the proxy's address, so all visitors share one limit of 10 | `accounts/limits.py` |
+| 8 | Each process has its own cache, so with several processes the email limits are counted separately in each | `accounts/limits.py`, `accounts/emails.py` |
+| 9 | There is no production server (Gunicorn), and `STATIC_ROOT` isn't set. Django doesn't serve static files with `DEBUG` off | `requirements.txt`, `config/settings.py` |
+| 10 | Compose only has the database. Its project, container and volume names are fixed, so starting it from any checkout uses the real `envdb` | `docker-compose.yml` |
+| 11 | **After a reboot, nothing starts until Kayden logs in.** `docker` here is rootless Podman 5.8.9 (through its socket, with Docker Compose 5.7.1). "Linger" is off for the user and `podman-restart.service` isn't enabled | `docker info`, `loginctl`, `systemctl --user` (Dec 2) |
 
-`check --deploy` also suggests HSTS for subdomains and preload (W005, W021). I'll leave both off, because they also affect other sites on the same domain. It also suggests redirecting HTTP to HTTPS in Django (W008), which the proxy does instead.
+`check --deploy` also suggests HSTS for subdomains and preload (W005, W021). I'll leave both off, because they also affect other sites on the same domain.
 
 ## Design
+```
+visitor ─HTTPS─▶ front (Cloudflare Tunnel's cloudflared container, or Tailscale Funnel) ─▶ Caddy ─▶ Gunicorn (web) ─▶ PostgreSQL
+                                                                                          worker ─▶ PostgreSQL
+```
 ### Settings
 - **Safe by default:** `DEBUG` is on only with `DJANGO_DEBUG=1`. Otherwise the site won't start without `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`. Development and tests use a key made only for them. The old key isn't used anywhere.
-- **Before this is merged, every development `.env` needs `DJANGO_DEBUG=1`:** this checkout, the preview, Sonnet's and the Mac. A new key signs everyone out and ends unused password-reset links. Authenticator apps and recovery codes don't depend on it.
-- **HTTPS:** `DJANGO_HTTPS=1` also sets `SECURE_PROXY_SSL_HEADER`. That is safe only if visitors can't reach Gunicorn directly and the proxy replaces any `X-Forwarded-Proto` they send. Caddy does by default, unless told to trust another proxy. With Q1's Tailscale option, TLS ends before Caddy, so Caddy would see plain HTTP. The header must then be set for that route only. Real requests will test it.
-- **Visitor addresses:** the proxy passes on one address it has checked, and Django uses it only in production. A test sends a forged header. How Tailscale passes it on isn't confirmed yet.
+- **Before this is merged, every development `.env` that runs a dev server needs `DJANGO_DEBUG=1`:** this checkout, the preview (before it's updated), Sonnet's and the Mac. Tests don't need it: they always use the development key. A new key signs everyone out and ends unused password-reset links. Authenticator apps and recovery codes don't depend on it.
+- **HTTPS:** TLS ends at the front, so Caddy sees plain HTTP. Caddy accepts `X-Forwarded-Proto` only from the front's address and replaces it from anyone else, and Django trusts it only when `DJANGO_HTTPS=1`. Django also redirects to HTTPS, so a visitor who types `http://` is moved to HTTPS whichever front is used.
+- **Visitor addresses:** Caddy finds the visitor's address once and passes it on in a header it always replaces (`X-Real-IP`). With Cloudflare, Caddy reads it from `CF-Connecting-IP`, but only on requests from the cloudflared container. Django reads that header only in production, and the email limits use it. A test sends forged headers.
+- **Email:** the SMTP host, port, user and password come from the environment, with TLS on. `DEFAULT_FROM_EMAIL` uses Kayden's domain. Development keeps the console.
+- **Logging:** errors and warnings go to the container's log (stderr), with no personal data beyond what Django already logs. `docker compose logs web` shows them.
 - **Logins:** each database alias exists only if its password is set, as the superuser alias does now. Web gets only `envdb_web`, the worker and daily imports only `envdb_import`, and migrations only `envdb_migrator`. The database container still needs them all to create the roles. A test starts each process with only its own login.
 
-### Services
-- **db, web, worker and caddy.** Only Caddy can be reached from outside the Compose network, and the database port stays on `127.0.0.1`. Images are pinned by digest, and our own containers don't run as root.
-- **Web:** Gunicorn with **one process and several threads**, so they share one cache (problem 6). Restarting it resets the email limits. If the 25-user load test is too slow, the next step is a shared database cache, which needs a migration.
-- **Gunicorn version:** pinned and hash-checked like the other packages. 26.2.0 (Aug 24) fits the rule of using releases a few weeks old. 27.0.1 came out on Nov 12. First I'll check whether 27.x fixes any security problem that affects 26.2.0.
-- **Static files:** `collectstatic` adds a hash to each file name, so browsers don't keep old styles after an update (this caught us out during S-09). Caddy serves the files and compresses pages.
-- **Worker:** restarts if it stops. A daily system timer runs the five import commands (answer I1). Each failure is recorded as a failed run, and one failure doesn't stop the others.
-- **Order:** back up, migrate, then update the code, as for `envdb`.
+### Services (a Compose file for production, separate from development)
+- **db, web, worker, caddy, and cloudflared if Cloudflare is chosen.** No port is published to the outside. Caddy is published only on `127.0.0.1` (for Tailscale Funnel), and the database port isn't published at all. Images are pinned by digest, and our own containers don't run as root.
+- **Its own project, container and volume names,** so it never touches the development `envdb` or its `allegany-env-db` container.
+- **Web:** Gunicorn with **one process and several threads**, so they share one cache (problem 8). Restarting it resets the email limits. If the 25-user load test is too slow, the next step is a shared database cache, which needs a migration.
+- **Gunicorn version:** pinned and hash-checked like the other packages, using a release a few weeks old. 27.0.0 rejects some `Transfer-Encoding` headers that 26.x accepted; whether that fixes a known security problem still needs checking before choosing.
+- **Static files:** `collectstatic` adds a hash to each file name, so browsers don't keep old styles after an update (this caught us out during S-09). Caddy serves them and compresses pages.
+- **Worker:** `run_import_requests`, restarted if it stops.
+- **Daily jobs (a systemd user timer):** the five import commands (answer I1), each recorded as its own run, so one failure doesn't stop the others; and `purge_unconfirmed` (D93).
+- **Starting after a reboot:** turn on linger for the user and enable `podman-restart.service`. Check it with a real reboot.
+- **Order for an update:** back up, migrate, then update the code, as for `envdb`.
 
-### Practice run
-The whole setup runs in **its own Compose project, with its own container, volume and ports**. It never uses `allegany-env-db`, its volume, or the unrelated Supabase containers. It starts empty and follows the README, which also tests M1.
+## What must be done before going live
+| # | Item | Who | Waits for |
+|---|---|---|---|
+| 1 | Settings: safe defaults, new key, hosts, separate logins, logging | Opus | **Built Dec 2, not committed** (below) |
+| 2 | HTTPS behind a proxy, visitor addresses, email settings and sender | Opus | nothing (tested with a test mail server) |
+| 3 | Gunicorn, static files, the web and worker images | Opus | nothing |
+| 4 | Production Compose and Caddy, without the front; a practice run in its own project | Opus | nothing |
+| 5 | Daily jobs, and starting after a reboot | Opus | Kayden's OK to turn on linger and the restart service |
+| 6 | The front: cloudflared's container and tunnel settings, or Tailscale Funnel | Opus, then Kayden in the dashboard | **Q1**, and a domain on Cloudflare |
+| 7 | An email account, with the domain verified (SPF and DKIM records) | Kayden | the domain |
+| 8 | The production `.env`: a new key, new database passwords, SMTP details. Never pasted into a chat | Kayden, from a list | 6 and 7 |
+| 9 | The live database (Q3), then the county, towns and imports | Kayden runs the commands | Q3 |
+| 10 | The Admin account and its 2FA on the live site | Kayden | 9 |
+| 11 | Checks on the live site (below) | Opus and Kayden | 10 |
+| 12 | Docs: README (running it in production), `docs/security.md`, the project record, D145 onward, and the cover page notes (backups left out) | Opus | 11 |
 
-## Questions for Kayden
-| # | Question | Recommended |
-|---|---|---|
-| Q1 | How will people reach the site? | **Tailscale Funnel.** Tailscale is already installed and connected on this computer. Funnel gives a permanent public HTTPS address ending in `.ts.net`, with no domain to buy and no router ports to open. It isn't turned on yet, and you would turn it on. Its bandwidth is limited, and the site works only while this computer is on. The other choices are your own domain (with Caddy handling HTTPS and ports 80 and 443 open on your router, or a named Cloudflare Tunnel, whose domain must be on Cloudflare) or the Oracle VM (D8) |
-| Q2 | How will it send email? | **A real email provider (SMTP).** You create the account and put its password in `.env`. Otherwise new people can't register themselves and nobody can reset a password. The README would have to say so, because registration is an approved feature |
-| Q3 | Should the live site use a new database, or today's `envdb`? **Needed only before going live** | **A new one,** built by following the README. Development then can't affect the live site, and it proves the setup works from nothing. You would create your Admin account there again |
+Every development `.env` that runs a dev server needs `DJANGO_DEBUG=1` before step 1 is merged. Going live is a separate step, and only when Kayden says so.
 
 ## Tests
 - **Settings:** the site won't start without its key and hosts, development settings still work, and each process starts with only its own login.
-- **Proxy:** over HTTPS, forms work, links use `https://`, HSTS is sent and cookies are Secure. Forged `X-Forwarded-Proto` and `X-Forwarded-For` headers change nothing. An unknown host gets a 400, and a 404 or 500 page shows no debug details.
-- **Email:** the limits count each visitor separately, and each worker thread shares the same count. Messages go to a test mail server, never to real people.
+- **Proxy:** over HTTPS, forms work, links use `https://`, HSTS is sent, cookies are Secure, and `http://` redirects. Forged `X-Forwarded-Proto`, `X-Forwarded-For`, `X-Real-IP` and `CF-Connecting-IP` headers change nothing. An unknown host gets a 400, and a 404 or 500 page shows no debug details.
+- **Email:** the limits count each visitor separately, and each worker thread shares the same count. Messages go to a test mail server, never to real people. The sender is the configured address.
+- **Logging:** a 500 error appears in the log.
 - Break each rule on purpose, after the same tests pass unbroken.
-- **Practice run:** start from nothing, sign in (with 2FA for the Admin), request an import, restart each service and reboot the stack, check that only Caddy can be reached, load-test with 25 users (P1, P3), and look at the pages at 1440 and 390 px.
+- **Practice run (step 4):** start from nothing in its own project, following the README (M1); sign in (with 2FA for the Admin); request an import; restart each service; check that the database and Gunicorn can't be reached from outside; load-test with 25 users (P1, P3); look at the pages at 1440 and 390 px.
+- **On the live site (step 11):** a real HTTPS request through the front (proxy headers, visitor address, redirect); a real confirmation email and password reset; a reboot; the Phase 6 checks that waited for this (S2, P3, US-05b email arrives, M1). A person still checks Firefox, Safari, Edge, a screen reader and a real phone.
 
-## Steps (one commit each)
-1. Settings and separate logins.
-2. The proxy, visitor addresses and email.
-3. Gunicorn, static files, and the web and worker images.
-4. Compose and Caddy, then the practice run and load test.
-5. The daily imports.
-6. Docs (D145 onward) and a PR. **Going live is a separate step, and only when Kayden says so.**
+## Step 1: built (Dec 2)
+- `config/settings.py`: `DEBUG` only with `DJANGO_DEBUG=1`. Production refuses to start without `DJANGO_SECRET_KEY` (50 characters or more, never the development key) and `DJANGO_ALLOWED_HOSTS`. The committed key is gone. Each database login exists only where its password is set; without the web login, `default` is Django's placeholder, which refuses every query. Production logs warnings and errors to stderr. `.env.example` lists the new variables.
+- `tests/security/test_production_settings.py`, 15 tests. The web, import and migrator logins each start Django on their own in a new process, against the test database, with read-only commands only (`check`, `import_status`, `migrate --check`). The real worker isn't started, because a waiting request would make it fetch real data.
+- Broken on purpose 9 ways, after the same tests passed unbroken, and each was caught: the development key accepted in production, no host check, any value turning `DEBUG` on, the web or the import login always defined, the migrator losing its owner role, no production logging, Django's logger silenced, and tests needing the production key (the run refuses to start).
 
 ## Not checked yet
-- How Tailscale Funnel passes on the visitor's address and `X-Forwarded-Proto`, and whether its bandwidth limit is enough.
-- Whether rootless Podman starts the services again after a reboot. Here it can't use ports below 1024, which affects the own-domain option only.
+- What cloudflared sends as `X-Forwarded-Proto` and `CF-Connecting-IP`, and how Tailscale Funnel passes on the visitor's address. Each will be checked with real requests once the front exists.
+- Whether Cloudflare can serve plain `http://` through the tunnel. Django's redirect covers it either way.
+- Whether rootless Podman starts everything after a real reboot with linger and `podman-restart.service`.
 - Everything in the design. So far, only the problems above have been checked.
 
-## Sources (read through search results, Dec 1)
-- [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel)
+## Sources (read through search results, Dec 1 and 2)
+- [Cloudflare Tunnel: get started](https://developers.cloudflare.com/tunnel/get-started/) and [routing](https://developers.cloudflare.com/tunnel/concepts/routing/) (a domain on Cloudflare; several hostnames on one tunnel)
+- [Cloudflare HTTP request headers](https://developers.cloudflare.com/fundamentals/reference/http-request-headers/) (`CF-Connecting-IP`; `X-Forwarded-For` is appended to)
+- [cloudflared issue 1426](https://github.com/cloudflare/cloudflared/issues/1426) (forged `X-Forwarded-For` entries reach the origin), which is why Caddy reads `CF-Connecting-IP` instead
+- Caddy forum threads on [Caddy behind Cloudflare Tunnel](https://caddy.community/t/caddy-cloudflare-tunnel-not-getting-correct-remote-ip-and-client-ip/26254) and [`trusted_proxies`](https://caddy.community/t/multiple-trusted-proxies-directives/23765): trust the cloudflared container's address, not Cloudflare's address ranges
 - [Caddy `reverse_proxy`](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
-- [Cloudflare quick tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/): temporary addresses, for testing only, so not an option here
-- [Gunicorn: deploying](https://gunicorn.org/deploy/) and [2026 changes](https://gunicorn.org/2026-news/)
+- [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel)
+- [Gunicorn: deploying](https://gunicorn.org/deploy/) and [27.0.0 release notes](https://newreleases.io/project/pypi/gunicorn/release/27.0.0)
