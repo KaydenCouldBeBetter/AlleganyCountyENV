@@ -65,6 +65,10 @@ Opus reviews each Sonnet branch before Kayden merges it.
 | #30 | Cleanup sites listed on each town page (F5) | `docs/session-11-cleanup-list.md` |
 | #31 | Phase 6 results: readings | `docs/phase-6-testing.md` |
 | #32 | S-09 Run an import, its worker and migration 0034; F9, F10 and Log out on phones | `docs/session-11-staff-imports.md` |
+| #33 to #38 | Shared docs; Phase 6 third pass; F11, F12; the Run an import link on the staff home | `docs/phase-6-testing.md` |
+| #40 | The useful tests from #39 (closed) | `docs/session-11-staff-home.md` |
+| #41 to #44 | Date tests in Eastern time; Phase 6 U2, A2 and the TIGER file; F13; `import_status` in Eastern days | `docs/phase-6-testing.md` |
+| #45 | Phase 7 deployment, steps 1 to 5, and migration 0035 | `docs/session-11-deployment.md` |
 
 Every feature in the agreed order is merged. The Phase 6 retests and the checks for S-01, S-09 and S-11 are done and merged (#34 to #37; F11 and F12 found and fixed, S-09 linked from the staff home page): see `docs/phase-6-testing.md`. **Next:** the rest of testing, deployment (its questions are in `docs/session-11-deployment.md`) and the demo.
 

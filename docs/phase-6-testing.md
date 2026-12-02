@@ -47,7 +47,7 @@ Test files are under `tests/` (`pages`, `security`, `accounts`, `analysis`) and 
 | F3 | Unlabelled delete box and broken description reference on the user page | **Passed** after retest: no axe finding; `test_staff_labels::every_field_has_a_name…`, `a_delete_box_names_its_town` | |
 | F4 | Scrolling tables not reachable by keyboard; unnamed maps; 20 px map markers | **Passed** after retest on `main` (#24 merged) | |
 | F5 | Cleanup sites have no table or list for Public (NFR A2) | **Passed** after retest on `main` (#30): see the third pass | Kayden approved a list on Dec 1 |
-| F6 | `SECRET_KEY` is committed (NFR S8) | **Failed** | known to the Opus session; deployment |
+| F6 | `SECRET_KEY` is committed (NFR S8) | **Passed** after #45: the key is gone from the code, and production refuses to start without its own (`test_production_settings::test_production_needs_its_own_long_key`, `test_the_old_committed_key_is_gone`). The old key is still in the git history, and nothing uses it | |
 | F7 | In-app alerts (US-25, Should) are not built | **Failed** | A-09 |
 | F8 | A county added with `add_locality` doesn’t appear in the public or Analyst pickers (US-21b, Should) | **Accepted limitation** (Kayden, Dec 1): one county is enough for this submission | |
 | N1 | Backups and restore (US-23, NFR R1) | **Not checked**: on hold | Kayden |
@@ -139,18 +139,18 @@ Page access for all four roles is asserted by `test_phase6::every_page_by_every_
 | ID | Result | Evidence |
 |---|---|---|
 | S1 Argon2, 12 characters | Passed | `test_settings::new_passwords_are_hashed_with_argon2`, `twelve_characters_pass`, `eleven_characters_are_too_short` |
-| S2 HTTPS, HSTS, secure cookies | Not checked | The switch is tested (`test_settings::https_switch…`); nothing is deployed. HttpOnly and SameSite pass |
+| S2 HTTPS, HSTS, secure cookies | Passed behind Caddy; **the real front isn't checked** | `test_proxy_and_email` (forms over HTTPS, `https://` links, HSTS, Secure cookies, the redirect). Practice run through Caddy, with requests sent as the front would: the same, plus no `Server` header (`docs/session-11-deployment.md`, step 4). Through Cloudflare Tunnel or Funnel: after step 6 |
 | S3 CSRF on all forms; 30-minute staff idle | Passed | `test_phase6::every_form_target_refuses_a_post_without_the_token` (now with the reading add, change, validate and reject forms, and the import form); no `csrf_exempt` in the code; `test_staff::staff_idle_for_31_minutes…` |
 | S4 Lockout | Passed | `test_lockout::the_fifth_failure_locks…`, `even_the_right_password_is_refused…`, `guessing_during_the_lock…` |
 | S5 Least-privilege roles, none superuser | Passed | `envdb` read: no `envdb_*` role is superuser; owner and definer can't log in; only backup bypasses RLS |
 | S6 RLS | Passed | `test_structure::every_protected_table_has_enabled_and_forced_rls`, `test_owner_only::each_user_sees_only_their_own` |
 | S7 Parameterized queries | Passed by review | No `raw`/`extra`/`RawSQL`; the only formatted SQL inserts fixed function and table names (`web/analyze.py`) |
-| S8 Secrets in the environment | **Failed** (F6) | `config/settings.py` |
+| S8 Secrets in the environment | Passed (F6) | `test_production_settings`; production's secrets are only in its env file |
 | S9 Append-only audit log | Passed | `test_audit::nobody_updates_deletes_or_truncates_audit_rows`, `web_cannot_write_the_log_directly` |
 | S10 Two-factor for Admins | Passed | `test_two_step::after_an_admins_password…`, `the_right_code_turns_it_on…`, `an_admin_session_without_the_second_step…` |
 | P1 Pages < 2 s, analyses < 3 s | Passed on this machine | Below |
 | P2 GiST on geometry; (site, parameter, time) index | Passed | `envdb`: GiST on site location (and its geography) and locality boundary; `observation_spt_idx` |
-| P3 25 concurrent users | Not checked | No load test (not run against the shared server) |
+| P3 25 concurrent users | Passed on this machine | Practice run, 25 visitors pausing 3 to 10 s on each page: median 0.34 s, 95th percentile 0.96 s, none over 2 s (four Gunicorn processes; one process had 18 of 328 pages over 2 s). On the live machine: after going live |
 | U1 Town status within 3 clicks | Passed | `test_phase6::home_to_a_towns_status_in_two_clicks…` |
 | U2 Methods linked everywhere | Passed | Footer on every page: `test_phase6::every_page_has_the_footers_disclaimer…` |
 | U2 Units always shown | Passed for every place that shows a measured value, with one limit below | Page by page, in this pass. **Town:** `test_town` (status table value). **Site:** `test_site` (latest and readings tables, the standard, the chart data and the measure list). **Exceedances:** `test_units_shown::ExceedanceUnitTests` (value, standard and difference of every row carry that measure's own unit; the CSV's `unit` on every row matches the database). **Trends:** `TrendUnitTests` (every mean in the table; `unit` on all 10 CSV rows) and `test_analyze_trends` (stat labels, “per decade”). **Proximity and Compare:** `km`, `/km²` and the column names `distance_km`, `land_area_km2`, `per_km2`. **Staff:** `test_staff_units` (queue, change page, add form's 17 measures, parameters list: four readings on four units, each shown with its own). The fixtures give each measure a different unit, so one unit for all would fail. Pages with no measured value: Home, Towns list, Watchlist (read in the templates, not by test). Methods has only worked examples, and they carry units (“&lt; 1 µg/L”, “wells per km²”). **Limit:** on the staff add and correction forms, the box you type a number into doesn't name the unit. The measure picker (add) and the current value (correction) name it beside it, and the add form's help says “In the measure's unit”. The standard form says “In the parameter's canonical unit”. Kayden to say if that is enough |
@@ -161,7 +161,7 @@ Page access for all four roles is asserted by `test_phase6::every_page_by_every_
 | D3 Geography distances | Passed | `test_proximity::pressures_within_radius_nearest_first`, `test_analyze_proximity::distances_are_postgis_geography…` |
 | D4 Provenance; reject, never delete | Passed | `test_writes::nobody_deletes_observations_through_the_web`, export provenance tests |
 | R1 Nightly backups | Not checked: on hold | |
-| M1 Rebuildable with Docker Compose and README | Not checked | Rebuilding is not allowed from a worktree; do it before the demo |
+| M1 Rebuildable with Docker Compose and README | Passed: the practice run rebuilt the whole site from an empty volume with `compose.production.yml` and the README's commands (migrate, the county, the five imports, the Admin). A clean machine is still to try | |
 | C1 Chrome, and phone width | Passed | Headless Chrome at 1440, 390 and 320 px |
 | C1 Firefox, Edge, Safari | Not checked | Needs a person |
 

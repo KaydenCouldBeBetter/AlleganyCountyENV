@@ -14,7 +14,7 @@ web app for environmental data in Allegany County, NY. Compares pressures (oil a
 PostgreSQL 18 + PostGIS (row-level security, triggers and audit log in SQL) · Django 6.1 (server-rendered) · Leaflet maps and Chart.js charts (both vendored in `static/vendor/`) · Docker Compose for the database. All open source.
 
 ## Status
-Phase 5 (implementation) is in progress. Built and tested (1,450 tests):
+Phases 5 (implementation) and 6 (testing) are done apart from the checks that need a person. Phase 7 (deployment) is in progress: the production setup is built and was tested in a practice run, and going live waits for a domain and an email account (`docs/session-11-deployment.md`). Built and tested (1,527 tests):
 - the database, security layer and audit log;
 - reference data, including New York's water classes and numeric water-quality standards;
 - town boundaries;
@@ -23,7 +23,8 @@ Phase 5 (implementation) is in progress. Built and tested (1,450 tests):
 - the staff site at `/staff/`: a home page for Stewards and for Admins, the review queue (validate, reject, add and correct readings, and see their history), users and their roles and towns, sites, running an import, import runs, localities, reference data, standards, the audit log and the export log;
 - importers for USGS daily values, DEC oil and gas wells, DEC cleanup sites, DEC spills and Water Quality Portal samples;
 - accounts: register with email confirmation, sign in with a lockout, password reset, two-step sign-in for Admins, staff access by role with a 30-minute idle sign-out, and My account (signed-in Analysts can include provisional data on the site pages);
-- Analyze, for signed-in Analysts, Stewards and Admins at `/analyze/`: exceedances, proximity, trends and compare towns, each with a logged CSV export, plus saved comparisons and a watchlist.
+- Analyze, for signed-in Analysts, Stewards and Admins at `/analyze/`: exceedances, proximity, trends and compare towns, each with a logged CSV export, plus saved comparisons and a watchlist;
+- production: Gunicorn and Caddy in Compose (`compose.production.yml`), behind Cloudflare Tunnel or Tailscale Funnel for HTTPS, with daily imports from a systemd timer.
 
 Not built: alerts, climate data and letting Analysts submit readings. The first two will be added only if there is time. **Backups (US-23) are on hold and not built.** The database is ready for more counties, but the public and Analyst pages show one county, Allegany. That was accepted for this submission (US-21b). Phase 6 test results so far are in `docs/phase-6-testing.md`. Air data is left out by decision (D78). See `docs/session-11-plan.md` (current work), the other `docs/session-11-*.md` files (one per feature), `docs/session-9-progress.md` and `docs/staff-session-progress.md`, the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
 
@@ -71,6 +72,21 @@ Admins, and Stewards assigned the whole county, can also ask for an import at `/
 In development, emails (confirmation, reset and email-change links) are printed in the runserver console.
 `USGS_API_KEY` in `.env` is optional; without it USGS rate-limits requests (free key: https://api.waterdata.usgs.gov/signup/).
 
+## Run in production
+Production uses its own Compose file and its own env file, never the development `.env`. Each process gets only its own database login. Details, the checks and what is still open: `docs/session-11-deployment.md`.
+```bash
+cp deploy/production.env.example ~/.config/alleganycountyenv/live.env    # chmod 600, then replace every change-me
+P="docker compose -f compose.production.yml --env-file $HOME/.config/alleganycountyenv/live.env"
+docker build --load --target app -t alleganyenv-live-app . && docker build --load --target caddy -t alleganyenv-live-caddy .
+$P up -d db                                                     # then, as in development, with the tools service:
+$P run --rm tools python manage.py migrate --database=migrator
+$P run --rm tools python manage.py add_locality 36003 --name "Allegany County"
+$P run --rm tools python manage.py create_admin --email you@example.org --full-name "Your Name"
+$P up -d --no-build                                             # web, worker and Caddy (127.0.0.1:8080)
+deploy/daily-jobs.sh ~/.config/alleganycountyenv/live.env      # the imports; daily from deploy/systemd/
+```
+Update in this order: back up, migrate, then rebuild and restart.
+
 ## Run the tests
 ```bash
 .venv/bin/python manage.py test tests core
@@ -82,7 +98,8 @@ Tests run in a separate database (`envdb_test`) and never touch real data. If th
 |---|---|
 | `core/` | Django app: 25 models plus the audit log, hand-written SQL migrations (`core/sql/`), identity middleware, `add_locality` and the `import_*` commands, importers and the import worker (`core/importers/`) |
 | `web/` | Public pages (home map, towns, town summary, site pages, search, Methods, Data sources) and Analyze (`analyze*.py`, `export.py`) |
-| `config/` | Django settings, URLs, test runner |
+| `config/` | Django settings, URLs, test runner, the proxy middleware and static file storage |
+| `deploy/`, `Dockerfile`, `compose.production.yml` | Production: Gunicorn and Caddy settings, the daily jobs and their systemd timer, the env file template, and the practice-run overlay |
 | `db/` | Docker init scripts (`db/init`), bootstrap scripts for existing volumes (`db/bootstrap`), role checks (`db/tests`) |
 | `tests/` | Role, RLS, trigger and audit tests (`security/`), analysis tests (`analysis/`), page tests (`pages/`); importer tests live in `core/tests/` |
 | `docs/` | Security design and per-session progress notes |
