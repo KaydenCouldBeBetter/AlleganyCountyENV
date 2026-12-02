@@ -73,6 +73,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'config.middleware.RealClientAddressMiddleware',  # first: everything after it sees the visitor's address
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -226,7 +227,7 @@ OTP_TOTP_ISSUER = 'Allegany Env Data'   # the name authenticator apps show
 OTP_ADMIN_HIDE_SENSITIVE_DATA = True    # django-otp's own admin pages must never show a key
 
 # Review 9: register, "Send the link again" and password reset share this many emails per IP address per hour
-# (accounts/limits.py). Behind Caddy (Phase 7) the real client address must reach Django for this to mean anything.
+# (accounts/limits.py). Behind Caddy, config.middleware.RealClientAddressMiddleware gives Django the visitor's address.
 ACCOUNTS_EMAILS_PER_IP_PER_HOUR = 10
 
 # A-6: Analysts stay signed in for 2 weeks (Django's default, stated on purpose). The 30-minute idle limit for
@@ -244,6 +245,15 @@ HTTPS_ONLY = os.environ.get('DJANGO_HTTPS') == '1'
 SESSION_COOKIE_SECURE = HTTPS_ONLY
 CSRF_COOKIE_SECURE = HTTPS_ONLY
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365 if HTTPS_ONLY else 0
+
+# Phase 7: in production, HTTPS ends at the front (Cloudflare Tunnel or Tailscale Funnel), and Caddy passes requests
+# on to Gunicorn over plain HTTP. Caddy sets X-Forwarded-Proto and X-Real-IP, replacing any a visitor sends, so with
+# DJANGO_HTTPS=1, and only then, Django trusts both. That is safe only while Gunicorn can be reached through Caddy
+# alone (docs/session-11-deployment.md). Django also sends plain-HTTP visitors to HTTPS, whichever front is used.
+if HTTPS_ONLY:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+TRUST_X_REAL_IP = HTTPS_ONLY      # config/middleware.py
 
 
 # Internationalization
@@ -268,11 +278,38 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# Production sends through the SMTP server in DJANGO_SMTP_HOST, from DJANGO_FROM_EMAIL (an address on a domain the
+# mail provider has verified), and won't start without both. DJANGO_SMTP_SECURITY is starttls (the default, port 587),
+# ssl (port 465) or none (only for a test mail server on the same machine). Without a host, development prints
+# emails in the runserver console, and tests keep them in django.core.mail.outbox.
+DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_FROM_EMAIL') or 'Allegany Env Data <noreply@localhost>'
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+SMTP_SECURITY = os.environ.get('DJANGO_SMTP_SECURITY') or 'starttls'
+if SMTP_SECURITY not in ('starttls', 'ssl', 'none'):
+    raise ImproperlyConfigured('DJANGO_SMTP_SECURITY must be starttls, ssl or none.')
+if os.environ.get('DJANGO_SMTP_HOST'):
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': os.environ['DJANGO_SMTP_HOST'],
+                'port': int(os.environ['DJANGO_SMTP_PORT']) if os.environ.get('DJANGO_SMTP_PORT') else None,
+                'username': os.environ.get('DJANGO_SMTP_USER') or None,
+                'password': os.environ.get('DJANGO_SMTP_PASSWORD') or None,
+                'use_tls': SMTP_SECURITY == 'starttls',
+                'use_ssl': SMTP_SECURITY == 'ssl',
+                'timeout': 20,      # seconds; a stuck mail server must not hold a page open
+            },
+        },
+    }
+elif DEBUG or TESTING:
+    MAILERS = {'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'}}
+else:
+    raise ImproperlyConfigured('DJANGO_SMTP_HOST must name the mail server in production, or nobody can confirm an '
+                               'account or reset a password. In development, set DJANGO_DEBUG=1 in .env.')
+if not (DEBUG or TESTING or os.environ.get('DJANGO_FROM_EMAIL')):
+    raise ImproperlyConfigured('DJANGO_FROM_EMAIL must be set in production, to an address on a domain the mail '
+                               'provider has verified, such as "Allegany Env Data <noreply@example.org>".')
 
 # USGS Water Data APIs (manage.py import_usgs). Optional: without a key USGS rate-limits requests (HTTP 429).
 # Free key: https://api.waterdata.usgs.gov/signup/. Sent only as the X-Api-Key header, never in a URL.

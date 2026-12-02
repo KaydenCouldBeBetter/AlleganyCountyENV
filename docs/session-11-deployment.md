@@ -47,6 +47,7 @@ visitor ─HTTPS─▶ front (Cloudflare Tunnel's cloudflared container, or Tail
 - **Its own project, container and volume names,** so it never touches the development `envdb` or its `allegany-env-db` container.
 - **Web:** Gunicorn with **one process and several threads**, so they share one cache (problem 8). Restarting it resets the email limits. If the 25-user load test is too slow, the next step is a shared database cache, which needs a migration.
 - **Gunicorn version:** pinned and hash-checked like the other packages, using a release a few weeks old. 27.0.0 rejects some `Transfer-Encoding` headers that 26.x accepted; whether that fixes a known security problem still needs checking before choosing.
+- **Host header:** Caddy, and cloudflared before it, must pass on the visitor's `Host` header unchanged (both do by default). Django checks a form's origin against it, so a changed host would refuse every form.
 - **Static files:** `collectstatic` adds a hash to each file name, so browsers don't keep old styles after an update (this caught us out during S-09). Caddy serves them and compresses pages.
 - **Worker:** `run_import_requests`, restarted if it stops.
 - **Daily jobs (a systemd user timer):** the five import commands (answer I1), each recorded as its own run, so one failure doesn't stop the others; and `purge_unconfirmed` (D93).
@@ -56,8 +57,8 @@ visitor ─HTTPS─▶ front (Cloudflare Tunnel's cloudflared container, or Tail
 ## What must be done before going live
 | # | Item | Who | Waits for |
 |---|---|---|---|
-| 1 | Settings: safe defaults, new key, hosts, separate logins, logging | Opus | **Built Dec 2, not committed** (below) |
-| 2 | HTTPS behind a proxy, visitor addresses, email settings and sender | Opus | nothing (tested with a test mail server) |
+| 1 | Settings: safe defaults, new key, hosts, separate logins, logging | Opus | **Built Dec 2** (below) |
+| 2 | HTTPS behind a proxy, visitor addresses, email settings and sender | Opus | **Built Dec 2** (below) |
 | 3 | Gunicorn, static files, the web and worker images | Opus | nothing |
 | 4 | Production Compose and Caddy, without the front; a practice run in its own project | Opus | nothing |
 | 5 | Daily jobs, and starting after a reboot | Opus | Kayden's OK to turn on linger and the restart service |
@@ -84,6 +85,14 @@ Every development `.env` that runs a dev server needs `DJANGO_DEBUG=1` before st
 - `config/settings.py`: `DEBUG` only with `DJANGO_DEBUG=1`. Production refuses to start without `DJANGO_SECRET_KEY` (50 characters or more, never the development key) and `DJANGO_ALLOWED_HOSTS`. The committed key is gone. Each database login exists only where its password is set; without the web login, `default` is Django's placeholder, which refuses every query. Production logs warnings and errors to stderr. `.env.example` lists the new variables.
 - `tests/security/test_production_settings.py`, 15 tests. The web, import and migrator logins each start Django on their own in a new process, against the test database, with read-only commands only (`check`, `import_status`, `migrate --check`). The real worker isn't started, because a waiting request would make it fetch real data.
 - Broken on purpose 9 ways, after the same tests passed unbroken, and each was caught: the development key accepted in production, no host check, any value turning `DEBUG` on, the web or the import login always defined, the migrator losing its owner role, no production logging, Django's logger silenced, and tests needing the production key (the run refuses to start).
+
+## Step 2: built (Dec 2)
+- **HTTPS:** with `DJANGO_HTTPS=1`, Django trusts `X-Forwarded-Proto` from Caddy and redirects plain HTTP to HTTPS. Forms work over HTTPS (the 403 is gone), emailed links start with `https://`, and HSTS and Secure cookies are sent. In development the header changes nothing.
+- **Visitor addresses:** `config/middleware.py`, first in `MIDDLEWARE`, puts Caddy's `X-Real-IP` in `REMOTE_ADDR`, only with `DJANGO_HTTPS=1` and only when the header is a single valid address. The email limit and django-axes read `REMOTE_ADDR`, so each visitor now has their own limit (before, everyone shared Caddy's).
+- **Email:** `DJANGO_SMTP_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_SECURITY` (STARTTLS by default) and `DJANGO_FROM_EMAIL`, with a 20-second timeout. Production won't start without the host and the sender. Development still prints emails.
+- `check --deploy` with production values reports only W005 and W021, which are left off on purpose (above).
+- `tests/security/test_proxy_and_email.py`, 16 tests, including a real SMTP conversation with a fake mail server in the test. Broken on purpose 10 ways, and each was caught by the test meant for it: no proxy header, no redirect, development trusting `X-Real-IP`, any header text accepted, the middleware after `SecurityMiddleware`, production falling back to the console, STARTTLS off, the sender ignored, production without a sender, and no timeout.
+- In tests, requests "from Caddy" carry a `Host` header. Without one, Django builds the host from the port (`testserver:80`) and refuses the form's origin. That is why the Host header note above matters.
 
 ## Not checked yet
 - What cloudflared sends as `X-Forwarded-Proto` and `CF-Connecting-IP`, and how Tailscale Funnel passes on the visitor's address. Each will be checked with real requests once the front exists.

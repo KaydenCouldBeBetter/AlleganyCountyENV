@@ -17,7 +17,10 @@ from django.test import SimpleTestCase
 
 BASE = Path(settings.BASE_DIR)
 KEY = 'k' * 20 + 'production-test-key-' + 'x' * 20          # 60 characters, made up for these tests
-PRODUCTION = {'DJANGO_DEBUG': '', 'DJANGO_SECRET_KEY': KEY, 'DJANGO_ALLOWED_HOSTS': 'env.example.org'}
+PRODUCTION = {'DJANGO_DEBUG': '', 'DJANGO_SECRET_KEY': KEY, 'DJANGO_ALLOWED_HOSTS': 'env.example.org',
+              'DJANGO_HTTPS': '', 'DJANGO_SMTP_HOST': 'smtp.example.org', 'DJANGO_SMTP_PORT': '', 'DJANGO_SMTP_USER': '',
+              'DJANGO_SMTP_PASSWORD': '', 'DJANGO_SMTP_SECURITY': '',
+              'DJANGO_FROM_EMAIL': 'Allegany Env Data <noreply@env.example.org>'}
 PASSWORDS = ('ENVDB_WEB_PASSWORD', 'ENVDB_MIGRATOR_PASSWORD', 'ENVDB_IMPORT_PASSWORD', 'POSTGRES_PASSWORD')
 
 
