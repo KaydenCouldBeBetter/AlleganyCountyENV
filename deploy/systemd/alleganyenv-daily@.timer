@@ -1,0 +1,12 @@
+# Once a day, early morning Eastern (Phase 7 step 5). Persistent: a run missed while the computer was off happens at
+# the next start.
+[Unit]
+Description=Allegany Env Data daily jobs (%i)
+
+[Timer]
+OnCalendar=*-*-* 05:30:00 America/New_York
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

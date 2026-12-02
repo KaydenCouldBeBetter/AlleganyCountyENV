@@ -8,8 +8,9 @@ PER_HOUR, counted from the first request in the hour.
 
 The cap is per network, not per address, so hitting it says nothing about which emails have accounts.
 
-Two Phase 7 notes: the count lives in Django's cache, so several workers need a shared cache; and behind Caddy
-REMOTE_ADDR is Caddy's own address unless the real client address is passed on (django-axes needs the same).
+The count lives in Django's cache, which is per process, so production runs one Gunicorn process with several
+threads (docs/session-11-deployment.md). Behind Caddy, config.middleware.RealClientAddressMiddleware puts the visitor's
+address in REMOTE_ADDR, which django-axes reads too.
 """
 from hashlib import sha256
 

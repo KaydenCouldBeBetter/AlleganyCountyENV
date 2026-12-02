@@ -15,6 +15,7 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -28,16 +29,27 @@ GDAL_LIBRARY_PATH = os.environ.get('GDAL_LIBRARY_PATH')
 GEOS_LIBRARY_PATH = os.environ.get('GEOS_LIBRARY_PATH')
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-m68ed3!i8x)lm*8h#p#(!td2bv#nw_r2a8!-$b-(6c7f@o_98l'
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = []
+# Safe by default (Phase 7, docs/session-11-deployment.md). DEBUG is on only with DJANGO_DEBUG=1, which every
+# development .env sets. Without it this is production: the site refuses to start without its own long secret key
+# and the host names it answers to. Test runs always use the development key, so they need neither.
+# An empty value counts as unset everywhere here, because load_dotenv() fills in any variable missing from os.environ.
+TESTING = sys.argv[1:2] == ['test']
+DEBUG = os.environ.get('DJANGO_DEBUG') == '1'
+DEVELOPMENT_SECRET_KEY = 'development-only-never-in-production-0f3c9a1e7b2d4c6e8a0b2d4f6a8c0e2f4b6d8f0a'
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or ''
+ALLOWED_HOSTS = [host.strip() for host in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if host.strip()]
+if DEBUG or TESTING:
+    SECRET_KEY = SECRET_KEY or DEVELOPMENT_SECRET_KEY
+    ALLOWED_HOSTS = ALLOWED_HOSTS or ['localhost', '127.0.0.1', '[::1]']
+else:
+    if len(SECRET_KEY) < 50 or SECRET_KEY == DEVELOPMENT_SECRET_KEY:
+        raise ImproperlyConfigured(
+            'DJANGO_SECRET_KEY must be set to a secret of at least 50 characters for production. Make one with: '
+            "python -c 'import secrets; print(secrets.token_urlsafe(50))'. In development, set DJANGO_DEBUG=1 in .env.")
+    if not ALLOWED_HOSTS:
+        raise ImproperlyConfigured(
+            'DJANGO_ALLOWED_HOSTS must list the host names the site answers to, separated by commas. '
+            'In development, set DJANGO_DEBUG=1 in .env.')
 
 
 # Application definition
@@ -61,6 +73,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'config.middleware.RealClientAddressMiddleware',  # first: everything after it sees the visitor's address
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -100,62 +113,49 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-# The running app connects as envdb_web (no DDL rights). Migrations run as
-# envdb_migrator: `python manage.py migrate --database=migrator`.
-DATABASES = {
-    'default': {
+# Each login is defined only where its password is set (NFR S5), so each process gets only its own: the web app
+# envdb_web (default), the import worker and import commands envdb_import (import), migrations and the account
+# commands envdb_migrator (migrator). A process without the web login gets a placeholder default that refuses every
+# query, so nothing can use the web login by accident. Development and tests set every password in .env.
+def _database(user, password, **extra):
+    return {
         'ENGINE': 'django.contrib.gis.db.backends.postgis',
         'NAME': os.environ['POSTGRES_DB'],
-        'USER': 'envdb_web',
-        'PASSWORD': os.environ['ENVDB_WEB_PASSWORD'],
+        'USER': user,
+        'PASSWORD': password,
         'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
         'PORT': os.environ.get('POSTGRES_PORT', '5432'),
-        'ATOMIC_REQUESTS': True,
+        **extra,
+    }
+
+
+DATABASES = {'default': {}}   # Django's placeholder backend: any query raises ImproperlyConfigured
+if os.environ.get('ENVDB_WEB_PASSWORD'):
+    DATABASES['default'] = _database(
+        'envdb_web', os.environ['ENVDB_WEB_PASSWORD'], ATOMIC_REQUESTS=True,
         # JIT compiling added 0.7-0.9 s to the analysis views (their row-level-security cost estimates cross
         # jit_above_cost) and never pays off at this data size. See docs/analysis.md, section 6.
-        'OPTIONS': {'options': '-c jit=off'},
-    },
-    'migrator': {
-        'ENGINE': 'django.contrib.gis.db.backends.postgis',
-        'NAME': os.environ['POSTGRES_DB'],
-        'USER': 'envdb_migrator',
-        'PASSWORD': os.environ['ENVDB_MIGRATOR_PASSWORD'],
-        'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
-        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
-        # Everything a migration creates is owned by the NOLOGIN envdb_owner (D41).
-        'OPTIONS': {'options': '-c role=envdb_owner'},
-    },
-    # Importer commands (e.g. the USGS streamflow importer) connect as envdb_import, the only
-    # role allowed to write observations. Use it with `.using('import')` / `transaction.atomic(using='import')`.
-    'import': {
-        'ENGINE': 'django.contrib.gis.db.backends.postgis',
-        'NAME': os.environ['POSTGRES_DB'],
-        'USER': 'envdb_import',
-        'PASSWORD': os.environ['ENVDB_IMPORT_PASSWORD'],
-        'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
-        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
-    },
-}
+        OPTIONS={'options': '-c jit=off'})
+if os.environ.get('ENVDB_MIGRATOR_PASSWORD'):
+    # Everything a migration creates is owned by the NOLOGIN envdb_owner (D41). `manage.py migrate --database=migrator`
+    DATABASES['migrator'] = _database('envdb_migrator', os.environ['ENVDB_MIGRATOR_PASSWORD'],
+                                      OPTIONS={'options': '-c role=envdb_owner'})
+if os.environ.get('ENVDB_IMPORT_PASSWORD'):
+    # The only role allowed to write observations: `.using('import')` / `transaction.atomic(using='import')`.
+    DATABASES['import'] = _database('envdb_import', os.environ['ENVDB_IMPORT_PASSWORD'])
 
 # Test-only: the security tests log in as the Postgres superuser and SET ROLE to
 # each envdb role, so fixtures and role switching share one rolled-back transaction.
 # The app never uses this alias; it exists only where the superuser password is known.
 if os.environ.get('POSTGRES_PASSWORD'):
-    DATABASES['superuser'] = {
-        'ENGINE': 'django.contrib.gis.db.backends.postgis',
-        'NAME': os.environ['POSTGRES_DB'],
-        'USER': os.environ.get('POSTGRES_USER', 'postgres'),
-        'PASSWORD': os.environ['POSTGRES_PASSWORD'],
-        'HOST': os.environ.get('POSTGRES_HOST', '127.0.0.1'),
-        'PORT': os.environ.get('POSTGRES_PORT', '5432'),
-    }
+    DATABASES['superuser'] = _database(os.environ.get('POSTGRES_USER', 'postgres'), os.environ['POSTGRES_PASSWORD'])
 
 # `manage.py test` runs against ${POSTGRES_DB}_test, never the working database: the tests assert exact
 # row counts and write fixtures, which cannot share a database with real data. A second checkout (a git worktree)
 # sets POSTGRES_TEST_DB in its own .env, so both can run tests at the same time. Created by
 # db/init/01-roles-schemas.sh on a fresh volume and db/bootstrap/test-database.sh on an existing one.
 # config/test_runner.py refuses to run if any alias still points somewhere else.
-if sys.argv[1:2] == ['test']:
+if TESTING:
     for _db in DATABASES.values():
         _db['NAME'] = os.environ.get('POSTGRES_TEST_DB') or f"{os.environ['POSTGRES_DB']}_test"
 
@@ -227,7 +227,7 @@ OTP_TOTP_ISSUER = 'Allegany Env Data'   # the name authenticator apps show
 OTP_ADMIN_HIDE_SENSITIVE_DATA = True    # django-otp's own admin pages must never show a key
 
 # Review 9: register, "Send the link again" and password reset share this many emails per IP address per hour
-# (accounts/limits.py). Behind Caddy (Phase 7) the real client address must reach Django for this to mean anything.
+# (accounts/limits.py). Behind Caddy, config.middleware.RealClientAddressMiddleware gives Django the visitor's address.
 ACCOUNTS_EMAILS_PER_IP_PER_HOUR = 10
 
 # A-6: Analysts stay signed in for 2 weeks (Django's default, stated on purpose). The 30-minute idle limit for
@@ -245,6 +245,15 @@ HTTPS_ONLY = os.environ.get('DJANGO_HTTPS') == '1'
 SESSION_COOKIE_SECURE = HTTPS_ONLY
 CSRF_COOKIE_SECURE = HTTPS_ONLY
 SECURE_HSTS_SECONDS = 60 * 60 * 24 * 365 if HTTPS_ONLY else 0
+
+# Phase 7: in production, HTTPS ends at the front (Cloudflare Tunnel or Tailscale Funnel), and Caddy passes requests
+# on to Gunicorn over plain HTTP. Caddy sets X-Forwarded-Proto and X-Real-IP, replacing any a visitor sends, so with
+# DJANGO_HTTPS=1, and only then, Django trusts both. That is safe only while Gunicorn can be reached through Caddy
+# alone (docs/session-11-deployment.md). Django also sends plain-HTTP visitors to HTTPS, whichever front is used.
+if HTTPS_ONLY:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+TRUST_X_REAL_IP = HTTPS_ONLY      # config/middleware.py
 
 
 # Internationalization
@@ -264,16 +273,51 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+# collectstatic writes here. In production the files get a hash in their names (ManifestStaticFilesStorage), so a
+# browser never keeps an old stylesheet after an update, and Caddy serves them (Dockerfile, deploy/Caddyfile).
+STATIC_ROOT = Path(os.environ.get('DJANGO_STATIC_ROOT') or BASE_DIR / 'staticfiles')
+if not (DEBUG or TESTING):
+    STORAGES = {
+        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+        'staticfiles': {'BACKEND': 'config.storage.StaticFilesStorage'},     # hashed names; config/storage.py
+    }
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# Production sends through the SMTP server in DJANGO_SMTP_HOST, from DJANGO_FROM_EMAIL (an address on a domain the
+# mail provider has verified), and won't start without both. DJANGO_SMTP_SECURITY is starttls (the default, port 587),
+# ssl (port 465) or none (only for a test mail server on the same machine). Without a host, development prints
+# emails in the runserver console, and tests keep them in django.core.mail.outbox.
+DEFAULT_FROM_EMAIL = os.environ.get('DJANGO_FROM_EMAIL') or 'Allegany Env Data <noreply@localhost>'
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+SMTP_SECURITY = os.environ.get('DJANGO_SMTP_SECURITY') or 'starttls'
+if SMTP_SECURITY not in ('starttls', 'ssl', 'none'):
+    raise ImproperlyConfigured('DJANGO_SMTP_SECURITY must be starttls, ssl or none.')
+if os.environ.get('DJANGO_SMTP_HOST'):
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': os.environ['DJANGO_SMTP_HOST'],
+                'port': int(os.environ['DJANGO_SMTP_PORT']) if os.environ.get('DJANGO_SMTP_PORT') else None,
+                'username': os.environ.get('DJANGO_SMTP_USER') or None,
+                'password': os.environ.get('DJANGO_SMTP_PASSWORD') or None,
+                'use_tls': SMTP_SECURITY == 'starttls',
+                'use_ssl': SMTP_SECURITY == 'ssl',
+                'timeout': 20,      # seconds; a stuck mail server must not hold a page open
+            },
+        },
+    }
+elif DEBUG or TESTING:
+    MAILERS = {'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'}}
+else:
+    raise ImproperlyConfigured('DJANGO_SMTP_HOST must name the mail server in production, or nobody can confirm an '
+                               'account or reset a password. In development, set DJANGO_DEBUG=1 in .env.')
+if not (DEBUG or TESTING or os.environ.get('DJANGO_FROM_EMAIL')):
+    raise ImproperlyConfigured('DJANGO_FROM_EMAIL must be set in production, to an address on a domain the mail '
+                               'provider has verified, such as "Allegany Env Data <noreply@example.org>".')
 
 # USGS Water Data APIs (manage.py import_usgs). Optional: without a key USGS rate-limits requests (HTTP 429).
 # Free key: https://api.waterdata.usgs.gov/signup/. Sent only as the X-Api-Key header, never in a URL.
@@ -281,6 +325,25 @@ USGS_API_KEY = os.environ.get('USGS_API_KEY', '')
 
 # The county the home map shows (P-01). Locality is data (D1): another county loaded with add_locality can be shown here.
 HOME_COUNTY_FIPS = os.environ.get('HOME_COUNTY_FIPS', '36003')
+
+# Production runs several Gunicorn processes (deploy/gunicorn.conf.py), so the email limits (accounts/limits.py,
+# accounts/emails.py) must count in one place: Django's database cache, in the django_cache table (migration 0035),
+# used through the web login only. Development and tests keep Django's in-memory cache.
+if not (DEBUG or TESTING):
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 'LOCATION': 'django_cache'}}
+
+# Production logs (Phase 7): warnings and errors, 500s included, go to stderr, which the container keeps
+# (`docker compose logs web`). Without this, Django mails 500s to ADMINS, which is empty, and they would be lost.
+# Development and tests keep Django's defaults (the runserver console; quiet tests).
+if not DEBUG and not TESTING:
+    LOGGING = {
+        'version': 1,
+        'disable_existing_loggers': False,
+        'formatters': {'plain': {'format': '{asctime} {levelname} {name}: {message}', 'style': '{'}},
+        'handlers': {'stderr': {'class': 'logging.StreamHandler', 'formatter': 'plain'}},
+        'loggers': {'django': {'handlers': ['stderr'], 'level': 'WARNING', 'propagate': False}},
+        'root': {'handlers': ['stderr'], 'level': 'WARNING'},
+    }
 
 # Tests run inside rolled-back transactions on the existing database (no role can CREATEDB).
 TEST_RUNNER = 'config.test_runner.ExistingDatabaseRunner'

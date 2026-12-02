@@ -1,0 +1,12 @@
+# The practice run (Phase 7 step 4): production's stack plus a test mail server, so no email leaves this machine.
+#   docker compose -f compose.production.yml -f deploy/compose.practice.yml --env-file <practice env> up -d --build
+# Its env file sets DJANGO_SMTP_HOST=mailpit, DJANGO_SMTP_PORT=1025 and DJANGO_SMTP_SECURITY=none. Mailpit's page and
+# API are on 127.0.0.1:${MAILPIT_PORT:-8025}.
+services:
+  mailpit:
+    # axllent/mailpit:v1.33.1
+    image: docker.io/axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    networks: [egress]

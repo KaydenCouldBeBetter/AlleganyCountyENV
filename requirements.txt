@@ -173,6 +173,12 @@ django-otp==1.7.5 \
 segno==1.6.6 \
     --hash=sha256:28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7 \
     --hash=sha256:e60933afc4b52137d323a4434c8340e0ce1e58cec71439e46680d4db188f11b3
+# Gunicorn, the production web server (Phase 7, docs/session-11-deployment.md). 27.0.1 (Nov 12, 2026): no published
+# advisory affects 26.2.0, but 27.0 rejects malformed Transfer-Encoding, Content-Length and header lines (request
+# smuggling) and fixes the gthread worker used here. No dependencies outside its extras.
+gunicorn==27.0.1 \
+    --hash=sha256:378b26b9a38adcf4592f28828233c1716acc55e833ea06bf48719782efaa0d10 \
+    --hash=sha256:b1514965361c8b7e8107a80aa2a92636878df1ccfac6dd204a676426e04d9e3e
 psycopg==3.3.7 \
     --hash=sha256:6574f23fd79bf129ee0616b49f6e358faf7ae1bf3a362d2ad599cf8f9c3d4935 \
     --hash=sha256:d592e88a077e01ff57f22d59f16e828b92f2b2d9f439b6679d582b48d74cf306
