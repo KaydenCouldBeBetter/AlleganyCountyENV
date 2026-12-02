@@ -34,3 +34,12 @@ RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 USER app
 EXPOSE 8000
 CMD ["gunicorn", "--config", "deploy/gunicorn.conf.py", "config.wsgi"]
+
+# caddy:2-alpine, Caddy 2.11.9
+FROM docker.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS caddy
+COPY --from=app /app/staticfiles /srv/static
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+# Not root: it listens on 8080, so it needs no privilege, and keeps nothing (admin off, no certificates here).
+ENV XDG_DATA_HOME=/tmp/caddy XDG_CONFIG_HOME=/tmp/caddy
+USER 10001
+EXPOSE 8080

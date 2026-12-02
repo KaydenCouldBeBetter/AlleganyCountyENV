@@ -1,0 +1,38 @@
+# Caddy in production (Phase 7, docs/session-11-deployment.md). HTTPS ends at the front (Cloudflare Tunnel's
+# cloudflared, or Tailscale Funnel), so Caddy serves plain HTTP on :8080 inside its container, and Compose publishes it
+# on 127.0.0.1 only. Nothing outside this machine reaches it except through the front.
+#
+# CADDY_CLIENT_IP_HEADER names the header the front puts the visitor's address in: CF-Connecting-IP for Cloudflare,
+# which Cloudflare always sets itself; X-Forwarded-For otherwise, read from the right, so an address a visitor made up
+# and sent first is never used. Requests come only from private addresses (the front's container, or the host through
+# the published port), so those are the trusted proxies.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers {$CADDY_CLIENT_IP_HEADER:X-Forwarded-For}
+	}
+}
+
+:8080 {
+	encode zstd gzip
+	header -Server
+
+	# Collected static files (Dockerfile). Hashed names never change, so browsers may keep them for a year.
+	handle_path /static/* {
+		root * /srv/static
+		@hashed path_regexp \.[0-9a-f]{12}\.[A-Za-z0-9]+$
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		reverse_proxy web:8000 {
+			# Always replaced, so Django (config/middleware.py) can trust it. Caddy also keeps the Host header and sets
+			# X-Forwarded-Proto: the front's value when the request comes from it, "http" otherwise.
+			header_up X-Real-IP {client_ip}
+		}
+	}
+}

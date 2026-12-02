@@ -60,9 +60,9 @@ class CollectStaticTests(SimpleTestCase):
 
 
 class GunicornTests(SimpleTestCase):
-    def test_one_process_with_threads_and_no_access_log(self):
-        """The email limits live in a per-process cache (accounts/limits.py); an access log would keep every address."""
+    def test_processes_with_threads_and_no_access_log(self):
+        """Several processes need the shared cache (test_shared_cache.py); an access log would keep every address."""
         conf = runpy.run_path(str(BASE / 'deploy' / 'gunicorn.conf.py'))
-        self.assertEqual((conf['workers'], conf['worker_class'], conf['threads']), (1, 'gthread', 8))
+        self.assertEqual((conf['workers'], conf['worker_class'], conf['threads']), (4, 'gthread', 4))
         self.assertIsNone(conf['accesslog'])
         self.assertEqual(conf['errorlog'], '-')

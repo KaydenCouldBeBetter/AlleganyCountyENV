@@ -45,7 +45,7 @@ visitor ─HTTPS─▶ front (Cloudflare Tunnel's cloudflared container, or Tail
 ### Services (a Compose file for production, separate from development)
 - **db, web, worker, caddy, and cloudflared if Cloudflare is chosen.** No port is published to the outside. Caddy is published only on `127.0.0.1` (for Tailscale Funnel), and the database port isn't published at all. Images are pinned by digest, and our own containers don't run as root.
 - **Its own project, container and volume names,** so it never touches the development `envdb` or its `allegany-env-db` container.
-- **Web:** Gunicorn with **one process and several threads**, so they share one cache (problem 8). Restarting it resets the email limits. If the 25-user load test is too slow, the next step is a shared database cache, which needs a migration.
+- **Web:** Gunicorn with **four processes of four threads**, sharing the email limits through Django's database cache (migration 0035). One process was too slow in the load test (step 4).
 - **Gunicorn version: 27.0.1** (Nov 12), pinned and hash-checked. No published advisory affects 26.2.0 (GitHub's advisory database lists none after 22.0.0), but 27.0 rejects malformed `Transfer-Encoding`, `Content-Length` and header lines, which are request-smuggling defences, and fixes the `gthread` worker used here.
 - **Host header:** Caddy, and cloudflared before it, must pass on the visitor's `Host` header unchanged (both do by default). Django checks a form's origin against it, so a changed host would refuse every form.
 - **Static files:** `collectstatic` adds a hash to each file name, so browsers don't keep old styles after an update (this caught us out during S-09). Caddy serves them and compresses pages.
@@ -60,7 +60,7 @@ visitor ─HTTPS─▶ front (Cloudflare Tunnel's cloudflared container, or Tail
 | 1 | Settings: safe defaults, new key, hosts, separate logins, logging | Opus | **Built Dec 2** (below) |
 | 2 | HTTPS behind a proxy, visitor addresses, email settings and sender | Opus | **Built Dec 2** (below) |
 | 3 | Gunicorn, static files, the web and worker images | Opus | **Built Dec 2** (below) |
-| 4 | Production Compose and Caddy, without the front; a practice run in its own project | Opus | nothing |
+| 4 | Production Compose and Caddy, without the front; a practice run in its own project | Opus | **Built and run Dec 2** (below) |
 | 5 | Daily jobs, and starting after a reboot | Opus | Kayden's OK to turn on linger and the restart service |
 | 6 | The front: cloudflared's container and tunnel settings, or Tailscale Funnel | Opus, then Kayden in the dashboard | **Q1**, and a domain on Cloudflare |
 | 7 | An email account, with the domain verified (SPF and DKIM records) | Kayden | the domain |
@@ -99,6 +99,31 @@ Every development `.env` that runs a dev server needs `DJANGO_DEBUG=1` before st
 - **Static files:** `STATIC_ROOT` (`staticfiles/`, ignored by git), with hashed names in production. `config/storage.py` leaves `sourceMappingURL` comments alone. Without that, Django refuses to run, because the vendored Chart.js and Leaflet name `.map` files we don't ship. Their bytes stay as published, so the hashes checked when they were vendored still hold.
 - **`Dockerfile`:** one `app` image for web and worker, with Python 3.14.10 slim (Debian trixie) pinned by digest, Debian's GDAL 3.10.3, GEOS 3.13.1 and PROJ, packages installed with `--require-hashes --only-binary=:all:`, `collectstatic` at build time, and user `app` (uid 10001), which can't write to the code. `.dockerignore` keeps `.env`, `.git`, `docs` and the mockups out. Built with `docker build --load` (this machine's builder doesn't keep the image without `--load`): 452 MB, no `.env` inside, and a coordinate transform through GDAL and PROJ works.
 - `tests/security/test_production_static.py`, 6 tests: collectstatic with production's storage, every `{% static %}` a template names, rewritten CSS references, vendored scripts byte for byte, and Gunicorn's settings. Broken on purpose 6 ways, and each was caught.
+
+## Step 4: built and run (Dec 2)
+- **`compose.production.yml`:** db, web, worker, caddy, `tools` (profile; the migrator login, for migrate, add_locality, create_admin and the other account commands) and `cloudflared` (profile, step 6). It is always started with its own env file, which names the project (`deploy/production.env.example` lists every value). There are four networks:
+  - `data` (internal): the database, the app and the tools;
+  - `app` (internal): Caddy and the web app;
+  - `edge`: Caddy's port and cloudflared;
+  - `egress`: the web app's mail, and the worker's and the tools' downloads.
+
+  App containers are read-only, drop every capability, and can't gain privileges.
+- **`deploy/Caddyfile`:** plain HTTP on :8080 (published on 127.0.0.1 only), compression, a year's caching for hashed static files, no `Server` header, admin API off. It trusts forwarded headers from private addresses only, reads the visitor's address from `CADDY_CLIENT_IP_HEADER` (`CF-Connecting-IP` for Cloudflare; otherwise `X-Forwarded-For`, read from the right), and always replaces `X-Real-IP`. Caddy runs as uid 10001 from an image that carries the static files.
+- **Images:** this machine's builder keeps an image only with `--load`, so build with `docker build --load --target app -t <project>-app .` and the same for `caddy`, then `up -d --no-build`.
+- **Practice run** (project `alleganyenv-practice`, env file `~/.config/alleganycountyenv/practice.env`, mode 600, with throwaway secrets; `deploy/compose.practice.yml` adds a Mailpit test mail server). It started from an empty volume and followed the README:
+  - migrate, `add_locality` (29 towns), and the five imports as one-off worker containers (2,686 wells, 18 cleanup sites, 1,616 spills, 890 water-quality results, 14,754 USGS daily values), then `create_admin`.
+  - Through Caddy, acting as the front, **20 of 20 checks passed**: plain HTTP redirects; HSTS; no `Server` header; Secure and HttpOnly cookies; compression; a hashed CSS file cached for a year; an unknown host gets 400; a 404 page with no debug details; the visitor's address recorded by django-axes (a forged `X-Real-IP` and a made-up left-hand `X-Forwarded-For` were both ignored); registration emailed from the configured sender with an `https://` link that confirmed the account; the Admin's password, then 2FA set up with a code computed from the shown key; the staff home; an import asked for in the staff site and run by the worker container.
+  - Restarting each service, and `down` then `up`, kept the data (15,644 readings) and the site answering. Only Caddy (8090) and the practice-only Mailpit (8026) are published, both on 127.0.0.1. The database has no internet, Caddy can't reach the database, and the web app can send mail. The development `allegany-env-db` kept running untouched.
+  - `import_status` reports "Census TIGER/Line" as STALE, because `add_locality` records no import run. That was already the case and is unchanged.
+- **Load (NFR P1, P3),** through Caddy, 25 visitors at once on the home map and table, the town list, a town, the busiest gage (3,987 readings), a water site, Methods and search:
+
+  | | 1 process | 4 processes |
+  |---|---|---|
+  | 3 to 10 s on each page | median 0.36 s, 95th percentile 2.07 s, 18 of 328 over 2 s | median 0.34 s, 95th percentile 0.96 s, slowest 1.5 s, **none over 2 s** |
+  | No pauses (stress) | 3.8 pages/s, median 5.9 s | 11.1 pages/s, median 1.4 s |
+
+  One process renders one page at a time, because Python runs one thread at a time per process. Hence four processes, and the shared cache: **migration 0035** adds `django_cache` (outside RLS like `django_session`; only the web login writes it, and the backup login reads it like every table). `tests/security/test_shared_cache.py` has 5 tests, and 4 breaks were each caught. The map pages (home, towns, a town) are the heaviest, at about 0.25 s of CPU each; they could be cached if the live machine is slower.
+- **After this is merged:** back up `envdb`, then apply 0035 there, as for earlier migrations.
 
 ## Not checked yet
 - What cloudflared sends as `X-Forwarded-Proto` and `CF-Connecting-IP`, and how Tailscale Funnel passes on the visitor's address. Each will be checked with real requests once the front exists.

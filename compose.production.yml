@@ -1,0 +1,127 @@
+# Production (Phase 7, docs/session-11-deployment.md). Separate from docker-compose.yml, which is development's.
+# Always started with its own env file, never the development .env:
+#
+#   docker compose -f compose.production.yml --env-file ~/.config/alleganycountyenv/live.env up -d --build
+#
+# The env file names the project (COMPOSE_PROJECT_NAME), so its containers, volume and networks never share names
+# with development's (allegany-env-db, alleganycountyenv_pgdata). deploy/production.env.example lists every value.
+#
+# Networks: data (internal: the database, the app and the tools), app (internal: Caddy and the web app), edge (Caddy's
+# published port and cloudflared), egress (internet: the web app's mail, the worker's and the tools' downloads).
+# Only Caddy publishes a port, and only on 127.0.0.1.
+name: ${COMPOSE_PROJECT_NAME:?set COMPOSE_PROJECT_NAME in the env file}
+
+x-django: &django
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:?}
+  DJANGO_HTTPS: "1"
+  DJANGO_SMTP_HOST: ${DJANGO_SMTP_HOST:?}
+  DJANGO_SMTP_PORT: ${DJANGO_SMTP_PORT:-}
+  DJANGO_SMTP_USER: ${DJANGO_SMTP_USER:-}
+  DJANGO_SMTP_PASSWORD: ${DJANGO_SMTP_PASSWORD:-}
+  DJANGO_SMTP_SECURITY: ${DJANGO_SMTP_SECURITY:-starttls}
+  DJANGO_FROM_EMAIL: ${DJANGO_FROM_EMAIL:?}
+  HOME_COUNTY_FIPS: ${HOME_COUNTY_FIPS:-36003}
+  POSTGRES_DB: ${POSTGRES_DB:?}
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+
+x-app: &app
+  build: {context: ., target: app}
+  image: ${COMPOSE_PROJECT_NAME}-app
+  restart: unless-stopped
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  depends_on:
+    db: {condition: service_healthy}
+
+services:
+  db:
+    # postgis/postgis:18-3.6, as in development
+    image: docker.io/postgis/postgis:18-3.6@sha256:4a43e3c3e5d55b9208240fc71db543b79c638766280c625a425bd0a2390989c4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      ENVDB_MIGRATOR_PASSWORD: ${ENVDB_MIGRATOR_PASSWORD:?}
+      ENVDB_WEB_PASSWORD: ${ENVDB_WEB_PASSWORD:?}
+      ENVDB_IMPORT_PASSWORD: ${ENVDB_IMPORT_PASSWORD:?}
+      ENVDB_READONLY_PASSWORD: ${ENVDB_READONLY_PASSWORD:?}
+      ENVDB_BACKUP_PASSWORD: ${ENVDB_BACKUP_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro,z
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    <<: *app
+    environment:
+      <<: *django
+      ENVDB_WEB_PASSWORD: ${ENVDB_WEB_PASSWORD:?}
+    networks: [data, app, egress]
+
+  worker:
+    <<: *app
+    command: ["python", "manage.py", "run_import_requests"]
+    stop_grace_period: 30s       # a stopped import is undone and marked failed (run_import_requests)
+    environment:
+      <<: *django
+      ENVDB_IMPORT_PASSWORD: ${ENVDB_IMPORT_PASSWORD:?}
+      USGS_API_KEY: ${USGS_API_KEY:-}
+    networks: [data, egress]
+
+  # One-off commands as envdb_migrator: migrate, add_locality, create_admin, reset_2fa, purge_unconfirmed.
+  #   docker compose -f compose.production.yml --env-file … run --rm tools python manage.py migrate --database=migrator
+  tools:
+    <<: *app
+    restart: "no"
+    profiles: [tools]
+    command: ["python", "manage.py", "help"]
+    environment:
+      <<: *django
+      ENVDB_MIGRATOR_PASSWORD: ${ENVDB_MIGRATOR_PASSWORD:?}
+    networks: [data, egress]
+
+  caddy:
+    build: {context: ., target: caddy}
+    image: ${COMPOSE_PROJECT_NAME}-caddy
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      CADDY_CLIENT_IP_HEADER: ${CADDY_CLIENT_IP_HEADER:-X-Forwarded-For}
+    ports:
+      - "127.0.0.1:${CADDY_PORT:-8080}:8080"
+    depends_on: [web]
+    networks: [app, edge]
+
+  # Cloudflare Tunnel (step 6), only with `--profile cloudflare`. The token comes from Cloudflare's dashboard.
+  cloudflared:
+    # cloudflare/cloudflared:2026.11.0
+    image: docker.io/cloudflare/cloudflared:2026.11.0@sha256:b94b96edf2c9c4360f8879c8580cfaa99077f19c849ec595ca2f711b27d4f344
+    profiles: [cloudflare]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}     # needed only with this profile
+    depends_on: [caddy]
+    networks: [edge]
+
+networks:
+  data: {internal: true}
+  app: {internal: true}
+  edge: {}
+  egress: {}
+
+volumes:
+  pgdata:

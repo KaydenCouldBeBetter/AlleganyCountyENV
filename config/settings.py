@@ -326,6 +326,12 @@ USGS_API_KEY = os.environ.get('USGS_API_KEY', '')
 # The county the home map shows (P-01). Locality is data (D1): another county loaded with add_locality can be shown here.
 HOME_COUNTY_FIPS = os.environ.get('HOME_COUNTY_FIPS', '36003')
 
+# Production runs several Gunicorn processes (deploy/gunicorn.conf.py), so the email limits (accounts/limits.py,
+# accounts/emails.py) must count in one place: Django's database cache, in the django_cache table (migration 0035),
+# used through the web login only. Development and tests keep Django's in-memory cache.
+if not (DEBUG or TESTING):
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 'LOCATION': 'django_cache'}}
+
 # Production logs (Phase 7): warnings and errors, 500s included, go to stderr, which the container keeps
 # (`docker compose logs web`). Without this, Django mails 500s to ADMINS, which is empty, and they would be lost.
 # Development and tests keep Django's defaults (the runserver console; quiet tests).
