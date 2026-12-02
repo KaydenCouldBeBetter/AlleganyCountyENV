@@ -83,6 +83,7 @@ $P run --rm tools python manage.py migrate --database=migrator
 $P run --rm tools python manage.py add_locality 36003 --name "Allegany County"
 $P run --rm tools python manage.py create_admin --email you@example.org --full-name "Your Name"
 $P up -d --no-build                                             # web, worker and Caddy (127.0.0.1:8080)
+$P --profile cloudflare up -d --no-build                        # the same, plus cloudflared (TUNNEL_TOKEN), as on the server
 deploy/daily-jobs.sh ~/.config/alleganycountyenv/live.env      # the imports; daily from deploy/systemd/
 ```
 Update in this order: back up, migrate, then rebuild and restart.

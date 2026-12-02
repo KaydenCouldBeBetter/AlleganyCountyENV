@@ -7,8 +7,8 @@
 ## Kayden's answers (Dec 1)
 | # | Question | Answer |
 |---|---|---|
-| Q1 | How will people reach the site? | **Not decided.** Most likely a named Cloudflare Tunnel, once Kayden has a domain on Cloudflare (a free or student one). Tailscale Funnel is the fallback and needs no domain. The design below works with either one in front, so building can start now |
-| Q2 | How will it send email? | **Kayden will set up an email provider** (SMTP). Pick the domain first: providers usually ask you to verify the domain you send from |
+| Q1 | How will people reach the site? | **Answered Dec 2:** `allegany.streiffseas.com`, a subdomain of Kayden's existing domain, through its own Cloudflare Tunnel (D154, step 6 below). Before: **not decided.** Most likely a named Cloudflare Tunnel, once Kayden has a domain on Cloudflare (a free or student one). Tailscale Funnel is the fallback and needs no domain. The design below works with either one in front, so building can start now |
+| Q2 | How will it send email? | **Answered Dec 2:** Resend's free plan, over SMTP, from `noreply@allegany.streiffseas.com` (D155, step 7 below). Before: **Kayden will set up an email provider** (SMTP). Pick the domain first: providers usually ask you to verify the domain you send from |
 | Q3 | A new database for the live site? | Not asked yet; needed only before going live. Recommended: a new one, built by following the README |
 
 ## What is wrong now
@@ -62,9 +62,9 @@ visitor ─HTTPS─▶ front (Cloudflare Tunnel's cloudflared container, or Tail
 | 3 | Gunicorn, static files, the web and worker images | Opus | **Built Dec 2** (below) |
 | 4 | Production Compose and Caddy, without the front; a practice run in its own project | Opus | **Built and run Dec 2** (below) |
 | 5 | Daily jobs, and starting after a reboot | Opus | **Built Dec 2** (below); a real reboot is still to check |
-| 6 | The front: cloudflared's container and the tunnel (Cloudflare Tunnel; Funnel isn't possible from the server's `vmbr1`) | Opus, then Kayden in the dashboard | a domain on Cloudflare (walkthrough) |
-| 7 | An email account, with the domain verified (SPF and DKIM records) | Kayden | the domain |
-| 8 | The production `.env`: a new key, new database passwords, SMTP details. Never pasted into a chat | Kayden, from a list | 6 and 7 |
+| 6 | The front: cloudflared's container and the tunnel (Cloudflare Tunnel; Funnel isn't possible from the server's `vmbr1`) | Opus, then Kayden in the dashboard | **Done Dec 2** (below) |
+| 7 | An email account, with the domain verified (SPF and DKIM records) | Kayden | **Done Dec 2** (below) |
+| 8 | The production `.env`: a new key, new database passwords, SMTP details. Never pasted into a chat | Kayden, from a list | **Done Dec 2**: the key and passwords were generated on the server, and Kayden pasted the tunnel token and the Resend key there |
 | 9 | The live database (Q3), then the county, towns and imports | Kayden runs the commands | Q3 |
 | 10 | The Admin account and its 2FA on the live site | Kayden | 9 |
 | 11 | Checks on the live site (below) | Opus and Kayden | 10 |
@@ -123,7 +123,7 @@ Every development `.env` that runs a dev server needs `DJANGO_DEBUG=1` before st
   | No pauses (stress) | 3.8 pages/s, median 5.9 s | 11.1 pages/s, median 1.4 s |
 
   One process renders one page at a time, because Python runs one thread at a time per process. Hence four processes, and the shared cache: **migration 0035** adds `django_cache` (outside RLS like `django_session`; only the web login writes it, and the backup login reads it like every table). `tests/security/test_shared_cache.py` has 5 tests, and 4 breaks were each caught. The map pages (home, towns, a town) are the heaviest, at about 0.25 s of CPU each; they could be cached if the live machine is slower.
-- **After this is merged:** back up `envdb`, then apply 0035 there, as for earlier migrations.
+- **After this is merged:** back up `envdb`, then apply 0035 there, as for earlier migrations. The Mac: done Dec 2, after a backup (it was also missing 0032 to 0034); its `.env` now has `DJANGO_DEBUG=1`, and all 1,527 tests pass there.
 
 ## Step 5: built (Dec 2)
 - **`deploy/daily-jobs.sh <env file>`:** the five imports, each as a one-off worker container with the import login, then `purge_unconfirmed --days 7` with the migrator login. Each job runs even if an earlier one failed, the failures are named at the end, and the exit code is 1 if any failed.
@@ -146,7 +146,7 @@ Kayden chose to host the live site on his Proxmox server (`streiffserver` on his
 - **Network:** `vmbr1`, at **10.10.20.30**. Like `site1`, it reaches the internet through the host's NAT, can't reach the other networks, and accepts no connection from outside. So the site is published only through Cloudflare Tunnel (cloudflared connects outward). Tailscale Funnel isn't possible from `vmbr1`, which blocks Tailscale's addresses.
 - **Software:** Debian updates; Docker Engine 29.10.1 and Compose 5.8.1 from Docker's Debian repository, its signing key checked against Docker's published fingerprint (`9DC8 5822 9FC7 DD38 854A E2D8 8D81 803C 0EBF CD88`). Docker runs as root's system service inside the container, so its restart policies bring the stack back at boot with no linger.
 - **Code:** `/opt/alleganyenv`, copied from this computer with `git archive origin/main | ssh root@streiffserver "pct exec 103 -- tar -x -C /opt/alleganyenv"`, so the server needs no GitHub access. `DEPLOYED_COMMIT` there names the commit (`5382867`).
-- **Secrets:** `/root/.config/alleganycountyenv/live.env` (mode 600), generated inside the container; its values never left it. Two values are stand-ins until step 6 and step 7: `DJANGO_ALLOWED_HOSTS=pending.invalid`, and the mail server (the Mailpit overlay, `deploy/compose.practice.yml`).
+- **Secrets:** `/root/.config/alleganycountyenv/live.env` (mode 600), generated inside the container; its values never left it. Two values were stand-ins until steps 6 and 7 replaced them on Dec 2 (below): `DJANGO_ALLOWED_HOSTS=pending.invalid`, and the mail server (the Mailpit overlay, `deploy/compose.practice.yml`). The earlier versions are kept beside it as `live.env.before-tunnel` and `live.env.before-email`.
 - **Built and loaded** there with the README's commands: images in 47 s; migrations through 0035; the county and its 29 towns; the five imports (the same counts as the practice run). No Admin yet: `create_admin` refuses once an active Admin exists, so Kayden makes the first one.
 - **Checks on the server,** through Caddy:
   - 14 of the practice checks passed: the redirect, HSTS, no `Server` header, Secure cookies, compression, hashed static files cached for a year, unknown host 400, a 404 with no debug details, and registration with its `https://` link through Mailpit.
@@ -157,9 +157,48 @@ Kayden chose to host the live site on his Proxmox server (`streiffserver` on his
 - **Before going live:** the registration and failed sign-ins from these checks are test rows in this database. Wipe and rebuild it at go-live (`down -v`, then the README's steps, about 2 minutes), with the real host name and mail server in the env file.
 - **To update the server later:** back up, then copy the new `main` with the same `git archive` command, rebuild both images, migrate with `tools`, and `up -d --no-build`.
 
+## Step 6: the front (Dec 2)
+- **Address:** `https://allegany.streiffseas.com` (D154). `streiffseas.com` is Kayden's domain for another site and already uses Cloudflare's nameservers. Cloudflare's free certificate (Universal SSL) covers the domain and one level of subdomain, so a deeper name such as `allegany.app.streiffseas.com` would need a paid certificate.
+- **Its own tunnel, `alleganyenv`** (ID `d9fb0003-…`), not the other site's. That tunnel's connector runs in `site1` (LXC 110), which can't reach Caddy: Caddy listens only on 127.0.0.1 inside LXC 103, and the route names `caddy` by its Compose name. Every connector of a tunnel serves all its routes, so sharing one would send each site's visitors to the other's container too.
+- **Set up:** in the dashboard (now **Networking → Tunnels**, no longer under Zero Trust), the Docker option, with only its token kept. The token is `TUNNEL_TOKEN` in `live.env`, and the stack runs with `--profile cloudflare`. One route: **Published application** `allegany.streiffseas.com` → `http://caddy:8080`, which also made the DNS record. `cloudflared` logged four connections (Chicago and Newark) and `Updated to new configuration` with that one route and a 404 for anything else. Its ICMP warnings (`ping_group_range`) only mean it can't proxy ping, which isn't used.
+- **The first route didn't save**: the tunnel was Healthy with 0 routes, and Cloudflare answered NXDOMAIN for the name. Adding the route again from the tunnel's page worked. A tunnel with no route answers nothing, so check the Routes count after setup.
+- **Checks through the real tunnel,** from the Mac, all passed:
+
+  | Check | Result |
+  |---|---|
+  | HTTPS | 200, TLS 1.3, HTTP/2 |
+  | `http://` | 301 to `https://`, sent by Cloudflare itself (Server: cloudflare, no Django headers), before Caddy |
+  | HSTS, cookies | `max-age=31536000` for this host only; `Secure; HttpOnly; SameSite=Lax` |
+  | A form over HTTPS | The sign-in form was accepted (no 403), so `X-Forwarded-Proto` reaches Django as `https` |
+  | The visitor's address | django-axes recorded the Mac's own public address, the one Cloudflare's `/cdn-cgi/trace` gave |
+  | Forged `X-Real-IP`, `X-Forwarded-For` | Ignored: the real address was recorded each time |
+  | Forged `X-Forwarded-Proto: http` | Ignored: the form still worked |
+  | Forged `CF-Connecting-IP` | Refused by Cloudflare (403, error 1000) before reaching the server |
+  | Static files, compression | Hashed CSS cached for a year with gzip; pages with zstd |
+  | 404 | No debug details |
+
+- The site is public from here on, still with the test data of the server checks.
+
+## Step 7: email (Dec 2)
+- **Provider: Resend, free plan** (D155): 3,000 emails a month and 100 a day, far above confirmations and resets for about 25 users. Cloudflare Email Service was checked first: on the free plan it sends only to addresses verified in the account, so anyone else needs Workers Paid. Brevo (300 a day, account approval first) is the fallback. Ports 587 and 465 to `smtp.resend.com`, and 587 to Brevo, are open from LXC 103.
+- **Sending domain: `allegany.streiffseas.com`, not `streiffseas.com`,** so its records stay apart from the other site's (a domain may have only one SPF record). Region US East. The records Resend asked for were added in Cloudflare (`streiffseas.com` → DNS → Records, DNS only): DKIM `resend._domainkey.allegany` (TXT), and `send.allegany` and `rsend.allegany` (CNAMEs to Resend's servers, which give the SPF and bounce records). Kayden added DMARC by hand: `_dmarc.allegany`, `v=DMARC1; p=none;`. Resend showed the domain Verified within minutes.
+- **The key** has sending access only, for that domain. It is `DJANGO_SMTP_PASSWORD` in `live.env`, pasted there by Kayden. The rest: `DJANGO_SMTP_HOST=smtp.resend.com`, port 587, user `resend`, `starttls`, and `DJANGO_FROM_EMAIL=Allegany Env Data <noreply@allegany.streiffseas.com>`.
+- **Mailpit is gone**: the stack now starts without `deploy/compose.practice.yml`, with `--remove-orphans`:
+  ```bash
+  cd /opt/alleganyenv
+  docker compose -f compose.production.yml --env-file /root/.config/alleganycountyenv/live.env --profile cloudflare up -d --no-build --remove-orphans
+  ```
+- **Checks, to Kayden's Gmail** (the test account used a `+alleganytest` address, which Gmail delivers to the same inbox):
+  - `manage.py sendtestemail` from the web container: arrived in the inbox.
+  - Registration through the site: the confirmation email arrived in the inbox, from the configured sender, and its link confirmed the account.
+  - Password reset through the site: the email arrived, its link set a new password, and signing in with it worked.
+  - The first reset request sent nothing, and the first sign-ins failed, because the address was typed without `+alleganytest`, and that one has no account. That is the intended behaviour (the same page either way, and lockouts by address), not a fault.
+- **Gunicorn's control socket** (new in 25.1, for `gunicornc`) was logging `Read-only file system: '/home/app'` at every start, because it is made under `$HOME`. Nothing uses it, so it is turned off (D156, #49). It reaches the server with the next deploy.
+- **Test rows now in the live database:** the server checks' registration, the sign-in failures of steps 6 and 7, and the `+alleganytest` account. All go with the rebuild before going live.
+
 ## Not checked yet
-- What cloudflared sends as `X-Forwarded-Proto` and `CF-Connecting-IP`, and how Tailscale Funnel passes on the visitor's address. Each will be checked with real requests once the front exists.
-- Whether Cloudflare can serve plain `http://` through the tunnel. Django's redirect covers it either way.
+- ~~What cloudflared sends as `X-Forwarded-Proto` and `CF-Connecting-IP`~~: checked Dec 2 (step 6). Tailscale Funnel isn't used (D153).
+- ~~Whether Cloudflare can serve plain `http://` through the tunnel~~: it redirects to HTTPS itself (step 6).
 - Whether rootless Podman starts everything after a real reboot with linger and `podman-restart.service` (step 5 has the commands).
 - Everything in the design. So far, only the problems above have been checked.
 
@@ -171,3 +210,4 @@ Kayden chose to host the live site on his Proxmox server (`streiffserver` on his
 - [Caddy `reverse_proxy`](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy)
 - [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel)
 - [Gunicorn: deploying](https://gunicorn.org/deploy/) and [27.0.0 release notes](https://newreleases.io/project/pypi/gunicorn/release/27.0.0)
+- Dec 2: [Universal SSL limitations](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/) (one level of subdomain), [adding a published application to a tunnel](https://developers.cloudflare.com/cloudflare-one/networks/routes/add-routes/), [Cloudflare Email Service limits](https://developers.cloudflare.com/email-service/platform/limits/) (free plan: verified addresses only), [Resend's free plan](https://markrelay.com/research/site.resend.com-pricing-free-plan) and [Brevo's](https://markrelay.com/research/site.brevo.com-pricing-free-plan); Gunicorn's `control_socket` settings read from the installed 27.0.1 (`gunicorn/config.py`)
