@@ -24,6 +24,7 @@ SIGNED_OUT_PAGES = ('/accounts/login/', '/accounts/register/')   # someone signe
 ANALYST_PAGES = ('/analyze/', '/analyze/exceedances/', '/analyze/proximity/', '/analyze/trends/', '/analyze/compare/',
                  '/saved/', '/watchlist/', '/accounts/profile/')
 STEWARD_PAGES = ('/staff/', '/staff/core/site/', '/staff/core/site/add/', '/staff/core/importrun/')
+IMPORT_ROLES = (None, 'jordan', 'sam', 'casey', 'kayden')   # Public, Analyst, Steward of Alfred, Steward of the county, Admin
 ADMIN_PAGES = tuple(f'/staff/core/{model}/' for model in (
     'auditlog', 'exportlog', 'locality', 'datasource', 'unit', 'parameter', 'waterclass', 'standard', 'sitetype',
     'qualifier')) + ('/staff/auth/user/',)
@@ -77,6 +78,49 @@ class ReadingPageTests(Phase6Case):
         self.assertEqual(self.status('kayden', f'{self.LIST}{self.obs["almond_R"]}/change/'), 200)
 
 
+class ImportPageTests(Phase6Case):
+    """S-09 (US-13, role matrix row 9): Admins and Stewards assigned the whole county. sam has one town, so is refused."""
+    def request(self, status):
+        """A request in any state, with the columns that state must have (import_request_status_consistent)."""
+        started, ended = status != 'waiting', status in ('succeeded', 'failed')
+        run = self.sql(
+            "INSERT INTO core_importrun (data_source_id, locality_id, run_by_id, started_at, finished_at, status, "
+            "rows_added, rows_updated, rows_rejected, rows_skipped, file_sha256, error_message) "
+            "VALUES (%s, %s, %s, now(), now(), %s, 0, 0, 0, 0, '', '') RETURNING id",
+            [self.source, self.county, self.kayden, status])[0][0] if ended else None
+        return self.sql(
+            'INSERT INTO core_importrequest (importer, locality_id, requested_by_id, status, started_at, finished_at, '
+            "import_run_id) VALUES (%s, %s, %s, %s, CASE WHEN %s THEN now() END, CASE WHEN %s THEN now() END, %s) "
+            'RETURNING id',
+            ['wqp' if status == 'running' else 'usgs',      # one waiting or running request for each importer
+             self.county, self.kayden, status, started, ended, run])[0][0]
+
+    def test_the_import_pages_by_every_role(self):
+        pages = {'/staff/imports/run/': (302, 403, 403, 200, 200)}
+        for state in ('waiting', 'running', 'succeeded', 'failed'):
+            pages[f'/staff/imports/{self.request(state)}/'] = (302, 403, 404, 200, 200)   # sam can't see a county request
+        self.assertEqual(len(pages), 5)
+        for path, wanted in pages.items():
+            for who, status in zip(IMPORT_ROLES, wanted):
+                with self.subTest(path=path, who=who or 'public'):
+                    self.assertEqual(self.status(who, path), status)
+
+    def test_the_staff_home_is_for_stewards_and_admins_only(self):
+        for who, status in zip(IMPORT_ROLES, (302, 403, 200, 200, 200)):
+            with self.subTest(who=who or 'public'):
+                self.assertEqual(self.status(who, '/staff/'), status)
+
+    def test_every_link_on_the_staff_home_works_for_the_role_that_sees_it(self):
+        """A card or a menu entry that leads to a 403 or a 404 is a dead end on the page every Steward and Admin lands on."""
+        for who in ('sam', 'casey', 'kayden'):
+            html = self.get('/staff/', who).content.decode()
+            links = sorted(set(re.findall(r'<a [^>]*href="(/[^"]*)"', html)) - {'/staff/logout/'})
+            self.assertGreater(len(links), 5)
+            for link in links:
+                with self.subTest(who=who, link=link):
+                    self.assertEqual(self.status(who, link.replace('&amp;', '&')), 200)
+
+
 class CsrfTests(Phase6Case):
     def test_every_form_target_refuses_a_post_without_the_token(self):
         paths = ['/accounts/login/', '/accounts/logout/', '/accounts/register/', '/accounts/password-reset/',
@@ -85,7 +129,8 @@ class CsrfTests(Phase6Case):
                  *(f'/analyze/{t}/export/' for t in ('exceedances', 'proximity', 'trends', 'compare')),
                  '/staff/core/site/add/', '/staff/core/unit/add/', '/staff/login/', '/staff/logout/',
                  '/staff/core/observation/add/', f'/staff/core/observation/{self.obs["alfred_P"]}/change/',
-                 '/staff/core/observation/review/validate/', '/staff/core/observation/review/reject/']
+                 '/staff/core/observation/review/validate/', '/staff/core/observation/review/reject/',
+                 '/staff/imports/run/']
         cur = connections[DB].cursor()
         cur.execute('RESET ROLE')
         client = Client(enforce_csrf_checks=True)

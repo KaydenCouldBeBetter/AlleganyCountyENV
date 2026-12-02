@@ -26,13 +26,16 @@ R read, I insert, U update, D delete. "own" = rows where `user_id` is the signed
 | export_log | — | I own (role must match), R own | same | I own, R all | — | — |
 | steward_assignment | — | — | R own | R/I/U/D | — | — |
 | auth_user_groups | I Analyst membership only | R own | R own | R/I/D all | — | — |
-| import_run ★ | — (date of the latest succeeded run per source only, via `source_last_retrieved`, 0025) | same | R own or own localities; I/U own | all | R/I/U | — (same function) |
+| import_run ★ | — (date of the latest succeeded run per source only, via `source_last_retrieved`, 0025) | same | R own or own localities | R all | R/I/U | — (same function) |
+| import_run, web role (0034, D119) | read only, for every role: 0009's insert and update policies and grants are gone. No page used them, and the public "last retrieved" dates come from this table |
+| import_request (0034, D118) | — | — | R own or own localities; I if assigned the county itself | R/I all | R; U only `status`, `started_at`, `finished_at`, `import_run_id` and `error_message` | — |
+| import_request, adding one | The web role may insert only `importer`, `locality_id` and `requested_by_id` (column grants), for a county and as the person signed in. Being assigned every town isn't enough. The import role can't add a request, or change who asked or what for. Only one request per importer and county can be waiting or running (unique index). Neither role can delete one. Not audited: like the export log, the table is the record |
 | backup_log ★ | — | — | — | R/I/U | — | — |
 | audit.audit_log | — | — | — | R | — | — |
 
 **Importer's own rows (0014, 0032, D54–D56, D112):** unless a person has corrected it, an observation belongs to the importer while it is provisional, or validated with `import_run_id` set and `reviewed_by_id` NULL (USGS approval). `observation_stamp_review` sets `reviewed_by` to the acting web user on any status change, so once a Steward or Admin validates or rejects a row, re-runs can no longer change it or its flags. This replaced the session-3 rule "import may only write provisional observations". Limitation: a status change made directly in SQL by the migrator or a superuser also leaves `reviewed_by` NULL, so only the web UI and the importer should change status.
 
-**Water classes set by the WQP importer (0022, D73):** `envdb_import` may update `core_site` (matrix row above), which includes `water_class` and `water_class_citation`. The WQP loader sets them only on a site that has none, so a Steward's classification (US-16) survives re-runs. That rule is in the loader (`core/importers/wqp_loader.py`, covered by `core/tests/test_import_wqp.py`), **not** in a database policy: the database would let the import role change a class. This is accepted because the import role runs only from the command line (no web user can reach it) and the audit log records every class change with `db_role = envdb_import`. The database still enforces that a class always comes with a citation (`site_water_class_needs_citation`).
+**Water classes set by the WQP importer (0022, D73):** `envdb_import` may update `core_site` (matrix row above), which includes `water_class` and `water_class_citation`. The WQP loader sets them only on a site that has none, so a Steward's classification (US-16) survives re-runs. That rule is in the loader (`core/importers/wqp_loader.py`, covered by `core/tests/test_import_wqp.py`), **not** in a database policy: the database would let the import role change a class. This is accepted because web requests never use the import role (section 14) and the audit log records every class change with `db_role = envdb_import`. Since S-09, staff can ask for this import, but a request passes the importer only its source and county. The download client is fixed in the code, and the classes come from `core/importers/water_classes.py`, so a request can't choose a class or a site. The database still enforces that a class always comes with a citation (`site_water_class_needs_citation`).
 
 **Censored readings (0023, D76):** `analysis.censored_observation` reads `core_observationqualifier` under the caller's row-level security. A reading's flags are visible to exactly those who may see the reading (`read_follows_observation`, `readonly_read`), so Public, Analysts, Stewards and `envdb_readonly` get the same verdict for the same reading (tested in `tests/analysis/test_standards.py`).
 
@@ -67,7 +70,7 @@ Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) 
 7. **TRUNCATE:** statement trigger plus revoked privileges.
 8. **Secrets in audit:** stripped; tested.
 9. **RETURNING / upserts need SELECT visibility** (found while writing policies); duplicate-key errors can reveal that an invisible row exists (accepted).
-10. **Non-web writers in audit:** imports and migrations have `user_id` NULL; `db_role` shows the effective role.
+10. **Non-web writers in audit:** imports and migrations have `user_id` NULL; `db_role` shows the effective role. That includes imports staff ask for: the run's `run_by` and its request say who asked.
 11. **Inactive users in owner-only tables:** `app_user_id()` is NULL for them.
 
 ## 5. Limitations
@@ -80,6 +83,8 @@ Django infrastructure tables (`django_session`, `auth_user`, `auth_group`, …) 
 - **TOTP secrets and recovery codes are stored in plain text** by django-otp, so database backups contain them; whoever can read a backup could sign in as an Admin with that Admin's password. Backups are protected accordingly (Phase 8).
 - **Whoever registers an unconfirmed address last picks its password** (review 11). Registering again while an address is still waiting for its link replaces the name, organization and password and sends a new link, so a typo in the first password doesn't lock its owner out (an inactive account can't use password reset). The effect is small: only an Analyst account, and if the owner opens a link a stranger triggered, they can reset the password after confirming. Within 60 seconds of the last link nothing is replaced.
 - **The 30-minute idle sign-out and the Admin second-step check are middleware, not database rules** (sections 11 and 12). The database cannot tell how long ago a session was used; a bug that skipped the middleware would leave those sessions working, though still only with their own role's rows.
+- **One `.env` holds every database login,** so the web process can read the import password, although web requests never use that login. At deployment, each process gets only its own login (section 14).
+- **If someone loses their role after asking for an import,** a request still waiting is still run (section 14). The importers are safe to re-run, and the run records who asked.
 - **Email is development-only until Phase 7:** links are printed in the runserver console. A failed send is logged (never the address) and the visitor sees the normal page.
 
 ## 6. SQLSTATEs and messages the UI should translate
@@ -172,7 +177,7 @@ Stewards sign in with a password only (A-4).
 - Signed in without a staff role: 403. Signed out: the one sign-in page, `/accounts/login/?next=…`.
 - **`/staff/login/` never signs anyone in** (review finding 1): every request, POST included, is redirected without reading a password, so the stock admin login (which would call `login()` after a password alone) is closed. Tested with an Admin's correct password and `is_staff` set.
 - **Idle sign-out (NFR S3):** `StaffIdleTimeoutMiddleware` keeps the time of a Steward's or Admin's last request in the session; after 30 minutes the next request signs them out and goes to `/accounts/login/?expired=1&next=…`, with the email waiting in the new session (never in the URL). Both account middlewares must follow the identity middleware, because they ask `app_role()`; a test pins that order.
-- **What each role may do to a model** is named on its admin class (`core/staff_access.py`, `RoleModelAdmin`: `view_roles`, `add_roles`, `change_roles`, `delete_roles`) and answered by `app_role()`, not by Django's permission rows (groups sit under row-level security, permission rows do not). Built so far: the audit log, export log, localities and the reference tables and standards (Admin only; reference data and standards have no delete), import runs (Steward and Admin, read-only; row-level security decides which runs a Steward sees), sites, users and readings (below). See `docs/staff-session-progress.md` and the `docs/session-11-*.md` files.
+- **What each role may do to a model** is named on its admin class (`core/staff_access.py`, `RoleModelAdmin`: `view_roles`, `add_roles`, `change_roles`, `delete_roles`) and answered by `app_role()`, not by Django's permission rows (groups sit under row-level security, permission rows do not). Built so far: the audit log, export log, localities and the reference tables and standards (Admin only; reference data and standards have no delete), import runs (Steward and Admin, read-only; row-level security decides which runs a Steward sees), sites, users and readings (below), and running an import (section 14). See `docs/staff-session-progress.md` and the `docs/session-11-*.md` files.
 - **Users (S-12, D107–D111; Admins only):**
   - It replaces Django's user and group pages. It has no password, permission, add or delete form, and a person's own account is view-only.
   - The URL can't filter the list by a field: `?password__startswith=…` would give away password hashes a character at a time.
@@ -186,6 +191,8 @@ Stewards sign in with a password only (A-4).
   - A correction checks the same things, then writes only the value and its reason.
   - Adding a reading takes a lock on its site, measure and time, so the same form sent twice at once can't add two. Times are typed in Eastern time and converted explicitly, because `TIME_ZONE` is UTC.
   - The URL can't filter by a field.
+- **Home page (S-01, S-11, D136–D137):** every card's query runs under the signed-in person's row-level security. The review count is S-02's own (`review_queue`), which limits a Steward to their towns, because row-level security alone lets them read provisional readings everywhere. The audit card is for Admins only.
+- **Names:** pages that show a Steward other people's names use `person_name()`, because a username is an email. The import runs list (S-10) showed usernames until S-09 (D143).
 
 ## 13. Analyze and CSV exports (session 9, D94–D98)
 - **Who gets in:** `web.analyze_views.analyst_required`: signed out, to the sign-in page with `next` (the filters kept);
@@ -201,3 +208,13 @@ Stewards sign in with a password only (A-4).
   (`web.export.cell`). Numbers and dates are written by the app and are left alone, so `-0.4` stays a number.
 - **The hub's "Last run"** lives in the session (Q2): gone at sign-out, nothing stored in the database.
 
+## 14. Imports from the staff site (S-09, D118–D119, D140–D143)
+- **The web app never runs an import.** It saves a request (section 2). A separate worker, `manage.py run_import_requests`, signed in as `envdb_import`, runs it. Web requests never use the import login.
+- **Who may ask:** an Admin, or a Steward assigned the county itself. `staff_insert` (0034) decides. The page also checks, so it can say why not.
+- **One worker at a time:** it holds a session-level advisory lock. Every change it makes to a request checks for the lock in the same transaction, because Django can reconnect without it. If the worker loses its connection, it stops.
+- **A run and its link to the request are saved in one transaction,** before the import starts. The run decides the result: once its data is saved, it has succeeded, whatever goes wrong afterwards. `mark_failed` changes a run only while it is "running".
+- **After a crash:** the import's data is one transaction, so PostgreSQL undoes it when the connection ends. When the worker next starts, it settles any request left running from its run, and never restarts one by itself. It never touches runs started by a command, which have no request.
+- **The 10-minute wait** for each importer and county is a form rule, not a database one. The commands don't have it.
+- **Error text** from an import has its NUL characters removed, is cut to 4,000 characters, and is escaped on the page.
+
+Tested in `tests/security/test_import_requests.py`, `tests/security/test_import_pages.py`, `core/tests/test_import_worker.py` and `core/tests/test_import_registry.py`. What was checked with real processes, and what wasn't checked: `docs/session-11-staff-imports.md`.

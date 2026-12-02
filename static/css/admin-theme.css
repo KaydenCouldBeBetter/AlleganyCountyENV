@@ -58,6 +58,9 @@ html:not([data-theme]) {
 /* The header grows with its links. #container is a flex column, so the header shrank to its 56px minimum; on a phone
    the page title then covered Change password and Log out, and neither could be tapped. */
 .ae-admin #header { flex-shrink: 0; }
+/* The signed-in name is an email address, with nowhere to wrap: one of about 40 characters made the header, and so the page,
+   wider than a phone (WCAG 1.4.10, reflow; Phase 6 finding F11). */
+.ae-admin #user-tools strong { min-width: 0; overflow-wrap: anywhere; }
 /* The buttons beside the title wrap on a narrow screen instead of pushing the page wider (WCAG 1.4.10; F9). */
 .ae-admin .object-tools { flex-wrap: wrap; min-width: 0; }
 /* S-09: each value keeps to its row (Django's phone styles make it wider), and long text with no spaces, such as a
@@ -109,3 +112,7 @@ html:not([data-theme]) {
   .ae-admin #toolbar form #searchbar { flex: 1 1 0; min-width: 0; height: var(--control-h-touch); }
   .ae-admin #changelist-search .quiet { flex: 1 0 100%; width: auto; margin: 0; }
 }
+/* Tabbing to a sort link in the last column of a wide list left it half hidden behind the filter column: the table's frame
+   scrolls only when the link is wholly out of view, and a few pixels showed. Space kept at the edges makes it scroll
+   (WCAG 2.4.7 and 2.4.11; Phase 6 finding F12). */
+.ae-admin .results { scroll-padding-inline: 3rem; }
