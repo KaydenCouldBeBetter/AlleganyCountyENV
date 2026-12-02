@@ -24,7 +24,7 @@ Phases 5 (implementation) and 6 (testing) are done apart from the checks that ne
 - importers for USGS daily values, DEC oil and gas wells, DEC cleanup sites, DEC spills and Water Quality Portal samples;
 - accounts: register with email confirmation, sign in with a lockout, password reset, two-step sign-in for Admins, staff access by role with a 30-minute idle sign-out, and My account (signed-in Analysts can include provisional data on the site pages);
 - Analyze, for signed-in Analysts, Stewards and Admins at `/analyze/`: exceedances, proximity, trends and compare towns, each with a logged CSV export, plus saved comparisons and a watchlist;
-- production: Gunicorn and Caddy in Compose (`compose.production.yml`), behind Cloudflare Tunnel or Tailscale Funnel for HTTPS, with daily imports from a systemd timer.
+- production: Gunicorn and Caddy in Compose (`compose.production.yml`), hosted in a container on Kayden's Proxmox server and published through Cloudflare Tunnel for HTTPS, with daily imports from a systemd timer.
 
 Not built: alerts, climate data and letting Analysts submit readings. The first two will be added only if there is time. **Backups (US-23) are on hold and not built.** The database is ready for more counties, but the public and Analyst pages show one county, Allegany. That was accepted for this submission (US-21b). Phase 6 test results so far are in `docs/phase-6-testing.md`. Air data is left out by decision (D78). See `docs/session-11-plan.md` (current work), the other `docs/session-11-*.md` files (one per feature), `docs/session-9-progress.md` and `docs/staff-session-progress.md`, the earlier session notes in `docs/`, and `allegany-env-ui/docs/project-record.md` (phases and decisions).
 
