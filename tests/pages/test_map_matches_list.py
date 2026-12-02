@@ -8,7 +8,6 @@ readings; Wellsville gets only a well, which no map draws (D65).
 import html as html_lib
 import json
 import re
-import unittest
 
 from django.db import connections
 
@@ -52,6 +51,7 @@ class MapMatchesListTests(PageTestCase):
             return cur.fetchone()[0]
 
         cls.dry_gage = place('Dry gage', 'stream_gage', -107.97, 42.40)               # a monitoring site, no readings
+        cls.dry_wells_gage = place('Wellsville dry gage', 'stream_gage', -107.75, 42.40)   # the town's only site
         cls.cleanup_a = place('Cleanup A', 'remediation_site', -107.98, 42.10)
         cls.cleanup_b = place('Cleanup B', 'remediation_site', -107.92, 42.45)        # no detail row
         cls.cleanup_town = place('Cleanup Town', 'remediation_site', -107.95, 42.20, precision='town')
@@ -115,27 +115,44 @@ class MapMatchesListTests(PageTestCase):
                     self.assertEqual(stored[feature['properties']['id']]['precision'], 'exact')
                     self.assertNotEqual(feature['properties']['type'], 'oil_gas_well')
 
-    def readings_rows_and_monitoring_points(self, fips):
+    def readings_page(self, fips):
+        """(page, ids of the rows with a reading, ids of the rows saying there is none, ids of the monitoring points)."""
         page = self.get(f'/towns/{fips}/').content.decode()
         points = {i for i, s in self.drawn(self.stored(), fips).items() if s['kind'] == 'monitoring'}
-        rows = {int(r['href'].strip('/').split('/')[-1]) for r in status_rows(page)}
-        return rows, points
+        with_reading = {int(r['href'].strip('/').split('/')[-1]) for r in status_rows(page)}
+        without = set(link_ids(''.join(re.findall(r'<tr class="site-no-reading">.*?</tr>', page, re.S))))
+        return page, with_reading, without, points
 
-    def test_every_row_in_the_readings_table_is_a_point_and_every_gage_with_readings_is_a_row(self):
-        for fips, no_readings in ((ALFRED, {self.dry_gage}), (ALMOND, set())):
+    def test_every_monitoring_point_is_a_row_of_the_readings_table(self):
+        """F13 (docs/phase-6-testing.md), fixed: a site with no validated readings is drawn and counted, so it is
+        also a row, saying so."""
+        for fips, no_readings in ((ALFRED, {self.dry_gage}), (ALMOND, set()), (WELLSVILLE, {self.dry_wells_gage})):
             with self.subTest(town=fips):
-                rows, points = self.readings_rows_and_monitoring_points(fips)
-                self.assertEqual(rows, points - no_readings)
+                _, with_reading, without, points = self.readings_page(fips)
+                self.assertEqual(without, no_readings)
+                self.assertEqual(with_reading, points - no_readings)
+                self.assertEqual(with_reading | without, points)
+                self.assertFalse(with_reading & without)             # no site twice
 
-    @unittest.expectedFailure
-    def test_every_monitoring_point_is_a_row_in_the_readings_table(self):
-        """A2 finding (docs/phase-6-testing.md): a monitoring site with no validated readings is drawn on the town
-        map, and counted ("2 monitoring sites in this town"), but has no row in any list. When that is fixed this
-        test passes, and unittest reports an unexpected success: delete the decorator then."""
-        for fips in (ALFRED, ALMOND):
+    def test_the_count_above_the_table_is_the_number_of_its_sites(self):
+        for fips, sites in ((ALFRED, 2), (ALMOND, 1), (WELLSVILLE, 1)):
             with self.subTest(town=fips):
-                rows, points = self.readings_rows_and_monitoring_points(fips)
-                self.assertEqual(rows, points)
+                page, with_reading, without, _ = self.readings_page(fips)
+                self.assertIn(f'{sites} monitoring site{"s" if sites > 1 else ""} in this town.', page)
+                self.assertEqual(len(with_reading | without), sites)
+
+    def test_a_site_with_no_readings_says_so_in_words(self):
+        page, *_ = self.readings_page(ALFRED)
+        [row] = re.findall(r'<tr class="site-no-reading">(.*?)</tr>', page, re.S)
+        shown = re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', row))).strip()
+        self.assertEqual(shown, 'Dry gage No validated readings yet')
+        self.assertIn(f'href="/sites/{self.dry_gage}/"', row)
+
+    def test_a_town_whose_only_site_has_no_readings_still_has_the_table(self):
+        page, with_reading, without, _ = self.readings_page(WELLSVILLE)
+        self.assertEqual((with_reading, without), (set(), {self.dry_wells_gage}))
+        self.assertIn('Latest monitoring status', page)
+        self.assertNotIn('no monitoring site in the Town of Wellsville', page)
 
     def test_every_cleanup_point_in_a_town_is_a_row_in_its_cleanup_list_and_the_town_only_one_has_none(self):
         stored = self.stored()
