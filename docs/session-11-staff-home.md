@@ -10,6 +10,7 @@ Above Django's list of the screens each role may open (which stays), a row of ca
 | Review queue: how many readings wait, the oldest one, a link to S-02 | their towns | every town |
 | Your towns | their assignments | — |
 | Latest import | the newest run row-level security shows them, saying so; a town Steward sees no county-wide runs | — |
+| “Run an import” link (#37) | the county's Steward only, in the Latest import card | yes, in a separate Imports card |
 | Recent audit entries: the latest 4, and a link to S-16 | — | yes |
 
 Django's "Recent actions" stays beside them. No backup panel (S-18 is on hold).
@@ -39,4 +40,7 @@ A template tag in `web/templatetags/staff_home.py` gives the template its data, 
 Both have tests that failed before the change; all 1,349 tests pass.
 
 ## Noticed, not changed
-At 390 px, when the signed-in name is long, the shared header's theme button drops onto the page title (shared staff header).
+At 390 px, when the signed-in name was long, the shared header's theme button dropped onto the page title. Fixed in #32 (the button is gone, D144) and retested (F10 in `docs/phase-6-testing.md`).
+
+## PR #39 (closed, not merged)
+It also linked Run an import, by showing Admins the Latest import card (it called this D138). #37 had already added the link, so Kayden kept #37's Imports card and closed #39. D138 isn't used. The useful tests and checks from #39 were moved over: see “Moved from #39” in `docs/phase-6-testing.md`.

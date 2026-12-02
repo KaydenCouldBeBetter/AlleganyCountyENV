@@ -80,11 +80,27 @@ class ReadingPageTests(Phase6Case):
 
 class ImportPageTests(Phase6Case):
     """S-09 (US-13, role matrix row 9): Admins and Stewards assigned the whole county. sam has one town, so is refused."""
+    def request(self, status):
+        """A request in any state, with the columns that state must have (import_request_status_consistent)."""
+        started, ended = status != 'waiting', status in ('succeeded', 'failed')
+        run = self.sql(
+            "INSERT INTO core_importrun (data_source_id, locality_id, run_by_id, started_at, finished_at, status, "
+            "rows_added, rows_updated, rows_rejected, rows_skipped, file_sha256, error_message) "
+            "VALUES (%s, %s, %s, now(), now(), %s, 0, 0, 0, 0, '', '') RETURNING id",
+            [self.source, self.county, self.kayden, status])[0][0] if ended else None
+        return self.sql(
+            'INSERT INTO core_importrequest (importer, locality_id, requested_by_id, status, started_at, finished_at, '
+            "import_run_id) VALUES (%s, %s, %s, %s, CASE WHEN %s THEN now() END, CASE WHEN %s THEN now() END, %s) "
+            'RETURNING id',
+            ['wqp' if status == 'running' else 'usgs',      # one waiting or running request for each importer
+             self.county, self.kayden, status, started, ended, run])[0][0]
+
     def test_the_import_pages_by_every_role(self):
-        pk = self.sql("INSERT INTO core_importrequest (importer, locality_id, requested_by_id) VALUES ('usgs', %s, %s) "
-                      'RETURNING id', [self.county, self.kayden])[0][0]
-        for path, wanted in (('/staff/imports/run/', (302, 403, 403, 200, 200)),
-                             (f'/staff/imports/{pk}/', (302, 403, 404, 200, 200))):   # sam can't see a county request
+        pages = {'/staff/imports/run/': (302, 403, 403, 200, 200)}
+        for state in ('waiting', 'running', 'succeeded', 'failed'):
+            pages[f'/staff/imports/{self.request(state)}/'] = (302, 403, 404, 200, 200)   # sam can't see a county request
+        self.assertEqual(len(pages), 5)
+        for path, wanted in pages.items():
             for who, status in zip(IMPORT_ROLES, wanted):
                 with self.subTest(path=path, who=who or 'public'):
                     self.assertEqual(self.status(who, path), status)

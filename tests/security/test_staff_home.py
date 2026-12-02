@@ -162,3 +162,13 @@ class ImportLinkTests(HomeCase):
     def test_the_link_is_in_the_import_card_for_a_steward_and_its_own_card_for_an_admin(self):
         self.assertIn(self.LINK, self.raw_card('casey', 'home-import'))
         self.assertIn(self.LINK, self.raw_card('kayden', 'home-run-import'))
+
+    def test_the_link_is_offered_exactly_when_the_page_opens(self):
+        def check(who, opens):
+            with self.subTest(who=who, opens=opens):
+                self.assertEqual(self.get(who, '/staff/imports/run/').status_code, 200 if opens else 403)
+                self.assertEqual(self.LINK in self.get(who).content.decode(), opens)
+        for who, opens in (('kayden', True), ('casey', True), ('sam', False)):
+            check(who, opens)
+        self.sql('DELETE FROM core_stewardassignment WHERE user_id = %s', [self.casey])
+        check('casey', False)       # no longer the county's Steward

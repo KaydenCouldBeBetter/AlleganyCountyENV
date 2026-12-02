@@ -257,6 +257,20 @@ On the copy of the Mac’s `envdb`, server time as in the first pass (a first re
 ### F5, retested
 The town page lists its cleanup sites in a table with a caption and a link for each. On the copy of `envdb`: the Town of Friendship shows 5 and Bolivar 2, as the database does. No sideways scroll at 1440 or 390 px. axe found only the known overlap of map markers (position is essential, which 2.5.8 allows).
 
+### Moved from #39
+Sonnet's #39 repeated most of this pass, so it was closed. These parts weren't here yet:
+
+| What | Result | Evidence |
+|---|---|---|
+| Who can open a request's page when it's waiting, running, finished or failed (before, only waiting) | Passed | `test_phase6::the_import_pages_by_every_role`. Public is sent to sign in, an Analyst gets 403, a Steward of one town gets 404, and the county's Steward and an Admin get the page |
+| The “Run an import” link shows exactly when that page opens, and goes away when a Steward loses the county | Passed | `test_staff_home::the_link_is_offered_exactly_when_the_page_opens` |
+| F5 on Fedora's real data | Passed, checked again for this: in all 11 towns that have cleanup sites, the list has as many rows as `envdb` has sites (18 in total). Only the numbers were compared, signed out, on the preview at `d547fc3` (the town pages haven't changed since) | |
+| What a click reaches, at 1440, 390 and 320 px | Passed in Sonnet's check on `d547fc3`, before #34 to #37; not repeated. On the staff home, Import runs and S-09 pages, the middle of every link, button and field reached that element. “Skip to main content” was left out because it's off-screen until focused | |
+
+**Deliberate breaks,** each caught by these two tests and missed by the earlier versions of the same two test files (other test files weren't run on the breaks): a Steward with no towns may import for every county; the link ignores the page's rule; only Admins can open a request that has started; row-level security shows finished and failed requests to everyone.
+
+**Not moved:** tests already covered here, tests for #39's card, and its long-name results, because the long name never appeared on the page (F11 has the correct result).
+
 ### Not checked
 - A live worker through the pages: waiting, then running, then finished. Opus did it with real imports in a throwaway copy (`docs/session-11-staff-imports.md`); here each state was seen from rows put in place by hand. No real import was run, because the importers call the USGS, Water Quality Portal and DEC web services.
 - The worker running for days, or as a service (deployment).
