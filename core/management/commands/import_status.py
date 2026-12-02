@@ -8,12 +8,17 @@
 Read-only. Does not write to the database.
 """
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connections
 from django.utils import timezone
 
 from core.models import DataSource, ImportRun
+
+# Days are counted and dates shown in Eastern time, as on every page. TIME_ZONE is UTC, so Django's local date runs
+# a day ahead from 7 PM (8 PM in summer) to midnight, and a source could be called STALE a day early.
+EASTERN = ZoneInfo('America/New_York')
 
 
 def _source_state(source, stale_days):
@@ -33,12 +38,12 @@ def _source_state(source, stale_days):
         else None
     )
 
-    today = timezone.localdate()
+    today = timezone.localdate(timezone=EASTERN)
     days_since_success = None
     is_stale = False
 
     if last_success is not None:
-        success_date = timezone.localtime(last_success.finished_at).date()
+        success_date = timezone.localtime(last_success.finished_at, EASTERN).date()
         days_since_success = (today - success_date).days
         if days_since_success > stale_days:
             is_stale = True
@@ -86,7 +91,7 @@ def _format_line(name, state):
     # Last success info
     if state['last_success_run'] is not None:
         last_success = state['last_success_run']
-        success_date = timezone.localtime(last_success.finished_at).date()
+        success_date = timezone.localtime(last_success.finished_at, EASTERN).date()
         days = state['days_since_success']
         if days == 0:
             days_str = 'today'

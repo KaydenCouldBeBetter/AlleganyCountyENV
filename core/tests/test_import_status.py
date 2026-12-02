@@ -4,8 +4,10 @@ Covers every rule in the feature spec: recent success, stale, never succeeded,
 failed latest run, running latest run, no runs at all, ordering, summary line,
 --check flag, --database validation, and read-only guarantee.
 """
-from datetime import timedelta
+from datetime import datetime, timedelta
 from io import StringIO
+from unittest import mock
+from zoneinfo import ZoneInfo
 import re
 
 from django.core.management import call_command
@@ -380,3 +382,32 @@ class ReadOnlyTests(TestCase):
         call_command('import_status', database=DB, stdout=StringIO())
         source_count_after = DataSource.objects.using(DB).count()
         self.assertEqual(source_count_before, source_count_after)
+
+
+class EasternDayTests(TestCase):
+    """Days count Eastern midnights, as the pages do: TIME_ZONE is UTC, whose date runs ahead in the evening."""
+    databases = {DB}
+
+    def setUp(self):
+        self.source = DataSource.objects.using(DB).create(name='Eastern day test')
+
+    def at(self, eastern):
+        return datetime.fromisoformat(eastern).replace(tzinfo=ZoneInfo('America/New_York'))
+
+    def test_an_evening_run_is_still_today_in_the_evening(self):
+        """At 11:30 PM Eastern (04:30 UTC the next day), a run at 9 AM Eastern the same day is 0 days ago."""
+        ImportRun.objects.using(DB).create(data_source=self.source, started_at=self.at('2026-12-01 09:00'),
+                                           finished_at=self.at('2026-12-01 09:05'), status='succeeded')
+        with mock.patch('django.utils.timezone.now', return_value=self.at('2026-12-01 23:30')):
+            state = _source_state(self.source, stale_days=0)
+        self.assertEqual(state['days_since_success'], 0)
+        self.assertFalse(state['is_stale'])
+
+    def test_a_late_evening_run_is_shown_on_its_eastern_date(self):
+        """A run at 10 PM Eastern on Dec 1 is 03:00 UTC on Dec 2: it is Dec 1's, and 1 day ago on Dec 2."""
+        ImportRun.objects.using(DB).create(data_source=self.source, started_at=self.at('2026-12-01 22:00'),
+                                           finished_at=self.at('2026-12-01 22:05'), status='succeeded')
+        with mock.patch('django.utils.timezone.now', return_value=self.at('2026-12-02 08:00')):
+            state = _source_state(self.source, stale_days=7)
+        self.assertEqual(state['days_since_success'], 1)
+
