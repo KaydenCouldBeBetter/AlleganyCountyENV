@@ -8,6 +8,7 @@ from django.db import connections
 from django.test import Client
 
 from tests.security.base import pass_second_step
+from web.analyze_views import _today   # the app's own Eastern "today"; date.today() here is UTC
 
 from .base import DB
 from .test_analyze_compare import ALFRED, ALMOND, WELLSVILLE, CompareFixture
@@ -38,7 +39,7 @@ class SavedCase(CompareFixture):
 
     def save(self, name='Mine', who='jordan', **over):
         data = {'name': name, 'town': [WELLSVILLE, ALFRED], 'measure': 'oil_gas_wells', 'basis': 'per_km2',
-                'from': '2016-01-01', 'to': date.today().isoformat(), **over}
+                'from': '2016-01-01', 'to': _today().isoformat(), **over}
         return self.post(NEW, data, who)
 
     def stored(self):
@@ -133,7 +134,7 @@ class ListTests(SavedCase):
         self.save('Over', measure='exceedances', basis='raw', **{'from': '2020-01-01', 'to': '2020-12-31'})
         html = self.listing()
         self.assertLess(html.index('>Over<'), html.index('>Wells<'))   # newest first
-        for text in ('Wellsville, Alfred', 'Oil and gas wells per km²', 'Exceedances · 2020', date.today().isoformat()[:4]):
+        for text in ('Wellsville, Alfred', 'Oil and gas wells per km²', 'Exceedances · 2020', _today().isoformat()[:4]):
             self.assertIn(text, html)
         over, wells = re.findall(r'href="(/analyze/compare/\?[^"]+)">Open', html)
         self.assertEqual(over.replace('&amp;', '&'), f'/analyze/compare/?town={WELLSVILLE}&town={ALFRED}'
