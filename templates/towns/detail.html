@@ -75,9 +75,9 @@ A town without a monitoring site shows the nearest site and its readings (P03-no
     <p class="ae-small ae-muted">There’s no monitoring site in the county yet.</p>
     {% endif %}
 
-    {% if status_rows %}
+    {% if status_rows or no_reading_rows %}
       {% if nearest.sites_in_town %}
-        {% include "includes/status_table.html" with rows=status_rows caption="Latest monitoring status" %}
+        {% include "includes/status_table.html" with rows=status_rows no_reading_rows=no_reading_rows caption="Latest monitoring status" %}
       {% else %}
         {% include "includes/status_table.html" with rows=status_rows caption="Latest monitoring status at the nearest site" %}
       {% endif %}

@@ -18,7 +18,7 @@ from django.test import Client
 from core.models import ExportLog
 from tests.analysis.base import AnalysisTestCase, local
 from tests.security.base import pass_second_step
-from web.analyze_views import default_periods, least_squares
+from web.analyze_views import _today, default_periods, least_squares
 
 from .base import DB, PageTestCase
 
@@ -70,7 +70,7 @@ class TrendPageTests(TrendFixture):
                                             ('+38.5%', 'change between periods'),
                                             ('+100', 'trend, ft³/s per decade')])
         for key, year in (('a_from', 2016), ('a_to', 2020), ('b_from', 2021), ('b_to', 2025)):
-            self.assertIn(f'name="{key}" type="number" inputmode="numeric" min="2016" max="{date.today().year}" '
+            self.assertIn(f'name="{key}" type="number" inputmode="numeric" min="2016" max="{_today().year}" '
                           f'value="{year}"', html)
 
     def test_tiles_match_analysis_trend_run_by_hand(self):

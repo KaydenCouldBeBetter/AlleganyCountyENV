@@ -18,7 +18,7 @@ from django.test import Client
 from core.models import ExportLog
 from tests.security.base import pass_second_step
 from web.analyze import compare_counts, exceedance_summary
-from web.analyze_views import _density_text
+from web.analyze_views import _density_text, _today
 
 from .base import DB
 from .test_analyze_exceedances import END, START, ExceedanceFixture
@@ -134,7 +134,7 @@ class ComparePageTests(CompareFixture):
     def test_the_table_in_the_order_picked_with_the_county(self):
         head, rows = self.table(self.page(towns(WELLSVILLE, ALFRED)))
         self.assertEqual(head, ['Town', 'Oil and gas wells', 'Oil and gas wells per km²', 'Monitoring sites',
-                                'Exceedances 2016–' + str(date.today().year)])
+                                'Exceedances 2016–' + str(_today().year)])
         self.assertEqual(list(rows), ['Wellsville', 'Alfred', 'County'])
         self.assertEqual(rows['Alfred'], ['3', '0.03 /km²', '3', '2'])
         self.assertEqual(rows['Wellsville'], ['1', '&lt;0.01 /km²', '1', '1'])

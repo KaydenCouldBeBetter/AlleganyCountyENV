@@ -482,6 +482,17 @@ def town_cleanup_sites(town):
                                       for pk, s in sources.items()]}
 
 
+def town_sites_without_readings(town, shown_ids):
+    """The town's monitoring sites that have no row in P-03's "Latest monitoring status" (`shown_ids` are the ones
+    that do), so a site that is drawn on the map and counted ("2 monitoring sites in this town") is in the list too
+    (NFR A2). It has no validated reading yet, or none this reader may see. Returns [{site_id, site_name, site_type,
+    code}], by name."""
+    sites = (Site.objects.filter(locality=town, site_type__kind='monitoring').exclude(pk__in=shown_ids)
+             .order_by('name', 'pk'))
+    return [{'site_id': s.pk, 'site_name': site_display_name(s.name), 'site_type': s.site_type_id,
+             'code': agency_code(s.source_site_id)} for s in sites]
+
+
 def dec_label(code, labels):
     """A DEC code in words from DEC's own dictionary: 'AC' -> 'Active'. A code the dictionary lacks is shown as
     written ('CO'), never guessed; an empty one as 'Not reported'."""
