@@ -138,6 +138,7 @@ Sign-in, registration, the emailed links and both steps of an Admin's sign-in ru
 |---|---|---|---|---|
 | `core_account` (0026, 0031) | full name, organization, `email_verified_at`, `two_step_reset_at` | SELECT, INSERT, UPDATE | yes | never DELETE: an account is deactivated, not deleted |
 | `core_accounttoken` (0026) | SHA-256 of an emailed link; purpose (`verify`, `email_change`); the pending new address | SELECT, INSERT, UPDATE, DELETE | no | one row per user and purpose, so a new link replaces the old; removed when used, or by `purge_unconfirmed` once days past its 24 hours |
+| `django_cache` (0035) | production's email limits: SHA-256 keys and counts, never an address | SELECT, INSERT, UPDATE, DELETE | no | Django's database cache, shared by the Gunicorn processes (D149); development and tests use the in-memory cache |
 | `axes_accessattempt` (0027) | failed sign-ins per email, IP and browser | SELECT, INSERT, UPDATE, DELETE | no | rows end on a good sign-in or 15 minutes after the last failure |
 | `axes_accessattemptexpiration` (0027) | axes bookkeeping | SELECT, DELETE | no | nothing writes it (attempt expiration is off) |
 | `axes_accesslog`, `axes_accessfailurelog` (0027) | not used | **none** | no | both logs are off; with no grant, switching one on by mistake fails loudly instead of quietly keeping a history of IP addresses |
@@ -218,3 +219,10 @@ Stewards sign in with a password only (A-4).
 - **Error text** from an import has its NUL characters removed, is cut to 4,000 characters, and is escaped on the page.
 
 Tested in `tests/security/test_import_requests.py`, `tests/security/test_import_pages.py`, `core/tests/test_import_worker.py` and `core/tests/test_import_registry.py`. What was checked with real processes, and what wasn't checked: `docs/session-11-staff-imports.md`.
+
+## 15. Production (Phase 7, D145–D152)
+- **One login per process** (D146): the web app has only `envdb_web`, the worker and the daily imports only `envdb_import`, and the `tools` service only `envdb_migrator`. Only the database container has every password, because it creates the roles. Tested by starting each process alone (`tests/security/test_production_settings.py`).
+- **Secrets** come only from the production env file (mode 600, outside the repository). The committed development key was removed from the code; production refuses to start without its own (D145).
+- **Proxy trust** (D147): Django trusts `X-Forwarded-Proto` and `X-Real-IP` only with `DJANGO_HTTPS=1`, which is safe only because Gunicorn is reachable through Caddy alone, and Caddy always replaces `X-Real-IP`. A forged `X-Real-IP` and a made-up left-hand `X-Forwarded-For` were both ignored in the practice run (`tests/security/test_proxy_and_email.py` for Django's side).
+- **Network** (D151): the database is on an internal network, with no internet and no published port. Caddy can't reach it. Only Caddy is published, on 127.0.0.1, for the front.
+- **Logs:** warnings and errors go to the containers' stderr. There is no access log, so visitors' addresses aren't kept beyond django-axes' failed sign-ins (A-3).
