@@ -96,6 +96,15 @@ def map_sites(county, ids=None):
     }
 
 
+def town_table_sites(county):
+    """Names, types and town FIPS for counts and search in the town list and CSV."""
+    sites = (Site.objects.filter(locality__parent=county)
+             .order_by('name', 'id')
+             .values_list('name', 'site_type_id', 'site_type__kind', 'locality__fips'))
+    return [{'name': site_display_name(name), 'type': site_type, 'kind': kind, 'town_fips': town_fips}
+            for name, site_type, kind, town_fips in sites]
+
+
 # --- P-03 town summary -------------------------------------------------------------------------------------
 
 LIVE_DAYS = 3  # a series that reported within this many days (Eastern) counts as live (D62)
