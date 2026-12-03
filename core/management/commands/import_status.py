@@ -7,14 +7,13 @@
 
 Read-only. Does not write to the database.
 """
-from datetime import timedelta
 from zoneinfo import ZoneInfo
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connections
 from django.utils import timezone
 
-from core.models import DataSource, ImportRun
+from core.models import DataSource
 
 # Days are counted and dates shown in Eastern time, as on every page. TIME_ZONE is UTC, so Django's local date runs
 # a day ahead from 7 PM (8 PM in summer) to midnight, and a source could be called STALE a day early.

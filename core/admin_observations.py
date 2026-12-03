@@ -281,7 +281,7 @@ def history_rows(reading):
     """S-06's rows, oldest first: one for each thing an audit entry changed. Plain text; the template escapes it."""
     with connection.cursor() as cursor:
         cursor.execute(f'SELECT {", ".join(HISTORY)} FROM public.observation_history(%s)', [reading.pk])
-        entries = [dict(zip(HISTORY, row)) for row in cursor.fetchall()]
+        entries = [dict(zip(HISTORY, row, strict=True)) for row in cursor.fetchall()]
     flags = {q.pk: f'{q.code}: {q.meaning}' for q in Qualifier.objects.filter(pk__in=[e['flag_id'] for e in entries])}
     unit, rows = reading.parameter.canonical_unit.symbol, []
     for e in entries:

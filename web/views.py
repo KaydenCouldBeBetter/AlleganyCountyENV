@@ -17,7 +17,8 @@ from core.models import Locality, Site
 from .analyze import site_trend_measures
 from .display import MAP_LAYERS, format_number, join_words, site_display_name, status_display
 from .export import cell as csv_cell
-from .queries import follow_button, map_sites, sources_shown, town_nearest, town_outlines, town_pressures, town_status
+from .queries import (follow_button, map_sites, sources_shown, town_nearest, town_outlines, town_pressures,
+                      town_status, town_table_sites)
 from .sources import source_rows
 from .search import search, towns_matching
 from .sites import LABELS as SITE_LABELS
@@ -202,7 +203,7 @@ def town_list(request):
     """P-02 Towns list: the rich table of towns, filtered by ?q= and ordered by ?sort= (also the no-JS target of the
     home search)."""
     county = _home_county()
-    props = [f['properties'] for f in map_sites(county)['features']]
+    props = town_table_sites(county)
     context = {'county': county, 'clear_url': _without(request, 'q'),
                'spot_hidden': [(k, v) for k, v in request.GET.items() if k != 'q'],
                **_town_table(request, county, props, _layers(props, None))}
@@ -214,7 +215,7 @@ def town_list_csv(request):
     towns the filter keeps are in it. Public and not logged in ExportLog, which is for signed-in exports (US-11,
     docs/screen-index.md). Every row carries the sources' attribution, as DataSource.attribution asks."""
     county = _home_county()
-    props = [f['properties'] for f in map_sites(county)['features']]
+    props = town_table_sites(county)
     table = _town_table(request, county, props, _layers(props, None))
     attribution = ' | '.join(sources_shown().values_list('attribution', flat=True))
     response = HttpResponse('\ufeff', content_type='text/csv; charset=utf-8', headers={  # the mark makes Excel read UTF-8
