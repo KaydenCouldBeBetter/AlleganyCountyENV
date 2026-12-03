@@ -2,8 +2,7 @@
 {% load static %}
 
 {% block extrastyle %}{{ block.super }}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&amp;display=swap">
+<link rel="stylesheet" href="{% static 'vendor/public-sans/public-sans.css' %}">
 <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
 <link rel="stylesheet" href="{% static 'css/bundle.css' %}">
 <link rel="stylesheet" href="{% static 'css/admin-theme.css' %}">

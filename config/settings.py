@@ -16,6 +16,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -74,6 +75,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'config.middleware.RealClientAddressMiddleware',  # first: everything after it sees the visitor's address
+    'config.middleware.PermissionsPolicyMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -258,6 +261,27 @@ if HTTPS_ONLY:
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     SECURE_SSL_REDIRECT = True
 TRUST_X_REAL_IP = HTTPS_ONLY      # config/middleware.py
+
+
+# Browser policies (L2). The default is report-only, with browser-local diagnostics.
+# The tile origin is allowed for the map's opt-in layer; Leaflet also uses data: images.
+_BROWSER_CSP = {
+    'default-src': [CSP.NONE],
+    'base-uri': [CSP.NONE],
+    'frame-ancestors': [CSP.NONE],
+    'form-action': [CSP.SELF],
+    'script-src': [CSP.SELF],
+    'style-src': [CSP.SELF],
+    'img-src': [CSP.SELF, 'data:', 'https://tile.openstreetmap.org'],
+    'font-src': [CSP.SELF],
+    'connect-src': [CSP.SELF],
+}
+SECURE_CSP = {}
+SECURE_CSP_REPORT_ONLY = {}
+if os.environ.get('DJANGO_CSP_ENFORCE') == '1':
+    SECURE_CSP = _BROWSER_CSP
+else:
+    SECURE_CSP_REPORT_ONLY = _BROWSER_CSP
 
 
 # Internationalization

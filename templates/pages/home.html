@@ -52,6 +52,7 @@ equivalent list of towns and works without JS. Only site types with data get a l
     </aside>
 
     <section class="site-map-main" aria-label="Map">
+      {% include "includes/map_basemap.html" %}
       <div id="county-map" class="ae-map site-map" data-focus="{{ focus_fips }}" role="region" aria-label="Map of {{ county.name }} towns and sites. The table view lists the same towns.">
         <noscript><p class="site-map-noscript">The map needs JavaScript. <a href="{{ table_url }}">Show the table of towns</a> instead.</p></noscript>
       </div>
@@ -70,6 +71,7 @@ equivalent list of towns and works without JS. Only site types with data get a l
 {% block scripts %}
 {% if view == 'map' %}
 <script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/map-basemap.js' %}"></script>
 <script src="{% static 'js/county-map.js' %}"></script>
 {% endif %}
 {% endblock %}
