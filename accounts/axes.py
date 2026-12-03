@@ -9,6 +9,11 @@ class MinimalAxesHandler(AxesDatabaseHandler):
         # fields (including future password fields) have no role in lockout state.
         if request is None:
             return super().user_login_failed(sender, credentials, request, **kwargs)
+        # A non-NULL sentinel preserves Axes' unique key under concurrent creation.
+        request.axes_ip_address = '0.0.0.0'
+        request.axes_user_agent = ''
+        request.axes_http_accept = ''
+        request.axes_path_info = ''
         original_get, original_post = request.GET, request.POST
         try:
             request.GET = QueryDict()

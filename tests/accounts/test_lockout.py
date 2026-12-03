@@ -69,7 +69,7 @@ class LockoutTests(AccountPageTestCase):
         for n in range(5):
             response = self.fail_sign_in(REMOTE_ADDR=f'10.0.0.{n}')  # five different addresses, one email
         self.assertEqual(response.status_code, 429)
-        self.assertEqual(self.attempts().values('ip_address').distinct().count(), 5)  # really five addresses
+        self.assertEqual(self.attempts().get().ip_address, '0.0.0.0')  # no network identity retained
         # Someone else on the same network still signs in.
         self.assertEqual(self.sign_in('sam@example.org', GOOD, REMOTE_ADDR='10.0.0.4').status_code, 302)
 
@@ -78,7 +78,7 @@ class LockoutTests(AccountPageTestCase):
         for n in range(5):
             response = self.fail_sign_in(HTTP_USER_AGENT=f'Browser/{n}')
         self.assertEqual(response.status_code, 429)
-        self.assertEqual(self.attempts().count(), 5)  # five rows, one count
+        self.assertEqual(self.attempts().get().failures_since_start, 5)  # one minimized row
 
     def test_an_unknown_email_locks_the_same_way(self):
         self.assertIn('You have 4 tries left', self.fail_sign_in('nobody@example.org').content.decode())
