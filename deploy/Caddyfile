@@ -16,12 +16,22 @@
 	}
 }
 
+# Static files and proxy-generated errors can be opened as documents. They need no active content.
+# Keep Permissions-Policy in sync with config/middleware.py.
+(browser_policy) {
+	header {
+		Content-Security-Policy "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; sandbox"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+}
+
 :8080 {
 	encode zstd gzip
 	header -Server
 
 	# Collected static files (Dockerfile). Hashed names never change, so browsers may keep them for a year.
 	handle_path /static/* {
+		import browser_policy
 		root * /srv/static
 		@hashed path_regexp \.[0-9a-f]{12}\.[A-Za-z0-9]+$
 		header @hashed Cache-Control "public, max-age=31536000, immutable"
@@ -34,5 +44,10 @@
 			# X-Forwarded-Proto: the front's value when the request comes from it, "http" otherwise.
 			header_up X-Real-IP {client_ip}
 		}
+	}
+
+	handle_errors {
+		import browser_policy
+		respond "{err.status_text}" {err.status_code}
 	}
 }

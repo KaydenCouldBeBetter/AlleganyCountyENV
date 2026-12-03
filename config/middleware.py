@@ -1,4 +1,4 @@
-"""The visitor's address behind Caddy (Phase 7, docs/session-11-deployment.md)."""
+"""Proxy and browser policy middleware."""
 import ipaddress
 
 from django.conf import settings
@@ -20,3 +20,14 @@ class RealClientAddressMiddleware:
             except ValueError:
                 pass
         return self.get_response(request)
+
+
+class PermissionsPolicyMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        # Keep in sync with the Caddy policy for responses served directly by Caddy.
+        response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+        return response

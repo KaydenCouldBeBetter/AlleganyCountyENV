@@ -67,6 +67,7 @@ services:
     environment:
       <<: *django
       ENVDB_WEB_PASSWORD: ${ENVDB_WEB_PASSWORD:?}
+      DJANGO_CSP_ENFORCE: ${DJANGO_CSP_ENFORCE:-0}
     networks: [data, app, egress]
 
   worker:
