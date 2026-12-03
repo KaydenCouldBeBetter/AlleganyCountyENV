@@ -53,7 +53,7 @@ def site_measures(site):
             GROUP BY p.id, p.code, p.name, un.symbol
             ORDER BY p.name""", [site.pk])
         fields = ('id', 'code', 'name', 'unit', 'count', 'first', 'last', 'has_standard')
-        return [dict(zip(fields, row)) for row in cursor.fetchall()]
+        return [dict(zip(fields, row, strict=True)) for row in cursor.fetchall()]
 
 
 def source_retrieved(site):
@@ -206,7 +206,7 @@ def site_readings(site, measure, start, end):
     toggle on, D46/D52; RLS still decides). verdict is exceeds, meets, not_determinable, or None (no standard)."""
     with connection.cursor() as cursor:
         cursor.execute(READINGS_SQL, {'site': site.pk, 'parameter': measure['id'], 'start': start, 'end': end})
-        return [dict(zip(READING_FIELDS, row)) for row in cursor.fetchall()]
+        return [dict(zip(READING_FIELDS, row, strict=True)) for row in cursor.fetchall()]
 
 
 # The standards that applied at this site during the period, for the chart's lines and legend: same parameter, per
@@ -236,7 +236,7 @@ def site_standards(site, measure, start, end):
     with connection.cursor() as cursor:
         cursor.execute(STANDARDS_SQL, {'parameter': measure['id'], 'class': site.water_class_id,
                                        'start': start, 'end': end})
-        return [dict(zip(STANDARD_FIELDS, row)) for row in cursor.fetchall()]
+        return [dict(zip(STANDARD_FIELDS, row, strict=True)) for row in cursor.fetchall()]
 
 
 # --- Stream gage (P-05, step 4) ---------------------------------------------------------------------------------

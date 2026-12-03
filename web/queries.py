@@ -153,7 +153,7 @@ def town_status(locality_id, site_id=None):
     """
     with connection.cursor() as cursor:
         cursor.execute(STATUS_SQL, {'locality': locality_id, 'site': site_id})
-        rows = [dict(zip(STATUS_FIELDS, r)) for r in cursor.fetchall()]
+        rows = [dict(zip(STATUS_FIELDS, r, strict=True)) for r in cursor.fetchall()]
         if not rows:
             return []
         cursor.execute("SELECT site_id, parameter_id, last_reported, (now() AT TIME ZONE 'America/New_York')::date "
