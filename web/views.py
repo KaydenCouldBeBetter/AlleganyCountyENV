@@ -17,7 +17,8 @@ from core.models import Locality, Site
 from .analyze import site_trend_measures
 from .display import MAP_LAYERS, format_number, join_words, site_display_name, status_display
 from .export import cell as csv_cell
-from .queries import follow_button, map_sites, sources_shown, town_nearest, town_outlines, town_pressures, town_status
+from .queries import (follow_button, map_sites, sources_shown, town_nearest, town_outlines, town_pressures,
+                      town_status, town_table_sites)
 from .sources import source_rows
 from .search import search, towns_matching
 from .sites import LABELS as SITE_LABELS
@@ -93,6 +94,25 @@ def _layers(props, requested):
             for code, label, legend, group in MAP_LAYERS if per_type[code]]
 
 
+def _town_columns(request, pressures):
+    """Column headers with their sort links and the current order's label."""
+    columns = [{'key': 'name', 'label': 'Town'},
+               {'key': 'monitoring', 'label': 'Monitoring sites', 'number': True},
+               *({'key': layer['code'], 'label': layer['label'], 'number': True} for layer in pressures)]
+    sort_key, descending = _parse_sort(request.GET.get('sort', ''), [column['key'] for column in columns])
+    sorted_by = 'name, Z to A' if descending else 'name'
+    for column in columns:
+        key = column['key']
+        next_descending = column.get('number', False)  # first click: most first, or A to Z for Town
+        if key == sort_key:
+            column['aria_sort'] = 'descending' if descending else 'ascending'
+            next_descending = not descending
+            if column.get('number'):
+                sorted_by = f"{column['label'].lower()}, {'most' if descending else 'fewest'} first"
+        column['sort_url'] = _sort_url(request, _sort_value(key, next_descending))
+    return columns, sort_key, descending, sorted_by
+
+
 def _town_table(request, county, props, layers):
     """Context for includes/town_table.html (P-01 table view, P-02 Towns list).
 
@@ -110,20 +130,7 @@ def _town_table(request, county, props, layers):
     pressures = [l for l in layers if l['group'] == 'pressure']  # one column each, in panel order
     towns = list(county.children.filter(level='town').order_by('name'))
     keep = towns_matching(county, q)
-    columns = [{'key': 'name', 'label': 'Town'},
-               {'key': 'monitoring', 'label': 'Monitoring sites', 'number': True},
-               *({'key': l['code'], 'label': l['label'], 'number': True} for l in pressures)]
-    sort_key, descending = _parse_sort(request.GET.get('sort', ''), [c['key'] for c in columns])
-    sorted_by = 'name, Z to A' if descending else 'name'
-    for column in columns:
-        if column['key'] == sort_key:
-            column['aria_sort'] = 'descending' if descending else 'ascending'
-            next_descending = not descending
-            if column.get('number'):
-                sorted_by = f"{column['label'].lower()}, {'most' if descending else 'fewest'} first"
-        else:
-            next_descending = column.get('number', False)  # first click: most first, or A to Z for Town
-        column['sort_url'] = _sort_url(request, _sort_value(column['key'], next_descending))
+    columns, sort_key, descending, sorted_by = _town_columns(request, pressures)
 
     rows = [{
         'town': town,
@@ -202,7 +209,7 @@ def town_list(request):
     """P-02 Towns list: the rich table of towns, filtered by ?q= and ordered by ?sort= (also the no-JS target of the
     home search)."""
     county = _home_county()
-    props = [f['properties'] for f in map_sites(county)['features']]
+    props = town_table_sites(county)
     context = {'county': county, 'clear_url': _without(request, 'q'),
                'spot_hidden': [(k, v) for k, v in request.GET.items() if k != 'q'],
                **_town_table(request, county, props, _layers(props, None))}
@@ -214,7 +221,7 @@ def town_list_csv(request):
     towns the filter keeps are in it. Public and not logged in ExportLog, which is for signed-in exports (US-11,
     docs/screen-index.md). Every row carries the sources' attribution, as DataSource.attribution asks."""
     county = _home_county()
-    props = [f['properties'] for f in map_sites(county)['features']]
+    props = town_table_sites(county)
     table = _town_table(request, county, props, _layers(props, None))
     attribution = ' | '.join(sources_shown().values_list('attribution', flat=True))
     response = HttpResponse('\ufeff', content_type='text/csv; charset=utf-8', headers={  # the mark makes Excel read UTF-8

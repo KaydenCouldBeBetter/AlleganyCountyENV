@@ -186,6 +186,15 @@ class RerunTests(UsgsLoaderTestCase):
         o = self.obs(GAUGE, day)
         self.assertEqual((o.value, self.flags(o), result.updated), (Decimal('470'), {'A', 'R'}, 1))
 
+    def test_a_flag_only_update_keeps_the_original_observations_import_run(self):
+        day = date(2026, 11, 17)
+        original, _ = self.run_import(FakeClient([GAUGE], [dv(GAUGE, day, '51.8', quals=['ESTIMATED'])]))
+        _, result = self.run_import(FakeClient([GAUGE], [dv(GAUGE, day, '51.8', quals=['REVISED'])]))
+        obs = self.obs(GAUGE, day)
+        self.assertEqual(self.flags(obs), {'A', 'R'})
+        self.assertEqual(obs.import_run_id, original.pk)
+        self.assertEqual((result.updated, result.unchanged), (1, 0))
+
     def test_rows_a_person_reviewed_are_skipped_and_reported(self):
         """D54: human review wins, even when USGS later reports a different number."""
         for status, reason in [('validated', ''), ('rejected', 'stuck sensor')]:

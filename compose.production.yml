@@ -6,8 +6,8 @@
 # The env file names the project (COMPOSE_PROJECT_NAME), so its containers, volume and networks never share names
 # with development's (allegany-env-db, alleganycountyenv_pgdata). deploy/production.env.example lists every value.
 #
-# Networks: data (internal: the database, the app and the tools), app (internal: Caddy and the web app), edge (Caddy's
-# published port and cloudflared), egress (internet: the web app's mail, the worker's and the tools' downloads).
+# Networks: data (internal: the database, web, worker and tools), edge (Caddy and cloudflared), egress
+# (internet: web's mail and import downloads). Caddy reaches web through the private socket volume.
 # Only Caddy publishes a port, and only on 127.0.0.1.
 name: ${COMPOSE_PROJECT_NAME:?set COMPOSE_PROJECT_NAME in the env file}
 
@@ -67,8 +67,11 @@ services:
     environment:
       <<: *django
       ENVDB_WEB_PASSWORD: ${ENVDB_WEB_PASSWORD:?}
+      DJANGO_DB_REUSE: ${DJANGO_DB_REUSE:-1}
       DJANGO_CSP_ENFORCE: ${DJANGO_CSP_ENFORCE:-0}
-    networks: [data, app, egress]
+    networks: [data, egress]
+    volumes:
+      - gunicorn-socket:/run/gunicorn
 
   worker:
     <<: *app
@@ -105,7 +108,9 @@ services:
     ports:
       - "127.0.0.1:${CADDY_PORT:-8080}:8080"
     depends_on: [web]
-    networks: [app, edge]
+    networks: [edge]
+    volumes:
+      - gunicorn-socket:/run/gunicorn:ro
 
   # Cloudflare Tunnel (step 6), only with `--profile cloudflare`. The token comes from Cloudflare's dashboard.
   cloudflared:
@@ -122,9 +127,9 @@ services:
 
 networks:
   data: {internal: true}
-  app: {internal: true}
   edge: {}
   egress: {}
 
 volumes:
   pgdata:
+  gunicorn-socket:

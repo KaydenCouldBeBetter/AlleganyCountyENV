@@ -30,9 +30,9 @@ GDAL_LIBRARY_PATH = os.environ.get('GDAL_LIBRARY_PATH')
 GEOS_LIBRARY_PATH = os.environ.get('GEOS_LIBRARY_PATH')
 
 
-# Safe by default (Phase 7, docs/session-11-deployment.md). DEBUG is on only with DJANGO_DEBUG=1, which every
-# development .env sets. Without it this is production: the site refuses to start without its own long secret key
-# and the host names it answers to. Test runs always use the development key, so they need neither.
+# Production requires an environment-provided secret and allowed hosts (docs/session-11-deployment.md).
+# DEBUG is enabled by DJANGO_DEBUG=1. Debug and test runs can fall back to a sentinel key and localhost hosts.
+# Production explicitly rejects the sentinel.
 # An empty value counts as unset everywhere here, because load_dotenv() fills in any variable missing from os.environ.
 TESTING = sys.argv[1:2] == ['test']
 DEBUG = os.environ.get('DJANGO_DEBUG') == '1'
@@ -134,8 +134,10 @@ def _database(user, password, **extra):
 
 DATABASES = {'default': {}}   # Django's placeholder backend: any query raises ImproperlyConfigured
 if os.environ.get('ENVDB_WEB_PASSWORD'):
+    reuse_web_connections = os.environ.get('DJANGO_DB_REUSE') == '1'
     DATABASES['default'] = _database(
         'envdb_web', os.environ['ENVDB_WEB_PASSWORD'], ATOMIC_REQUESTS=True,
+        CONN_MAX_AGE=60 if reuse_web_connections else 0, CONN_HEALTH_CHECKS=reuse_web_connections,
         # JIT compiling added 0.7-0.9 s to the analysis views (their row-level-security cost estimates cross
         # jit_above_cost) and never pays off at this data size. See docs/analysis.md, section 6.
         OPTIONS={'options': '-c jit=off'})
@@ -352,7 +354,7 @@ USGS_API_KEY = os.environ.get('USGS_API_KEY', '')
 # The county the home map shows (P-01). Locality is data (D1): another county loaded with add_locality can be shown here.
 HOME_COUNTY_FIPS = os.environ.get('HOME_COUNTY_FIPS', '36003')
 
-# Production runs several Gunicorn processes (deploy/gunicorn.conf.py), so the email limits (accounts/limits.py,
+# Production runs four Gunicorn processes (deploy/gunicorn.conf.py), so the email limits (accounts/limits.py,
 # accounts/emails.py) must count in one place: Django's database cache, in the django_cache table (migration 0035),
 # used through the web login only. Development and tests keep Django's in-memory cache.
 if not (DEBUG or TESTING):

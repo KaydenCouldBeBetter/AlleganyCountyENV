@@ -77,14 +77,14 @@ def exceedance_summary(towns, parameter, start, end):
     provisional. `towns` are locality ids; `parameter` an id or None for every measure; dates are local, inclusive."""
     with connection.cursor() as cursor:
         cursor.execute(SUMMARY_SQL, _filters(towns, parameter, start, end))
-        return dict(zip(SUMMARY_FIELDS, cursor.fetchone()))
+        return dict(zip(SUMMARY_FIELDS, cursor.fetchone(), strict=True))
 
 
 def exceedance_rows(towns, parameter, start, end, limit=None, offset=0):
     """The exceedances themselves, newest first (all of them when `limit` is None, as for the export)."""
     with connection.cursor() as cursor:
         cursor.execute(ROWS_SQL, {**_filters(towns, parameter, start, end), 'limit': limit, 'offset': offset})
-        return [dict(zip(ROW_FIELDS, row)) for row in cursor.fetchall()]
+        return [dict(zip(ROW_FIELDS, row, strict=True)) for row in cursor.fetchall()]
 
 
 def standard_measures():
@@ -131,7 +131,7 @@ def pressures_near(origin_kind, origin_id, km, types):
     function = 'pressures_near' if origin_kind == 'site' else 'pressures_near_town'
     with connection.cursor() as cursor:
         cursor.execute(PRESSURES_SQL.format(function=function), {'origin': origin_id, 'km': km, 'types': list(types)})
-        return [dict(zip(PRESSURE_FIELDS, row)) for row in cursor.fetchall()]
+        return [dict(zip(PRESSURE_FIELDS, row, strict=True)) for row in cursor.fetchall()]
 
 
 def search_ring(origin_kind, origin_id, km):
@@ -205,7 +205,7 @@ def trend_pairs(county):
     """[{...TREND_PAIR_FIELDS}] for the county: each site and measure with readings in TREND_MIN_YEARS years or more."""
     with connection.cursor() as cursor:
         cursor.execute(TREND_PAIRS_SQL, {'county': county.pk, 'min_years': TREND_MIN_YEARS})
-        return [dict(zip(TREND_PAIR_FIELDS, row)) for row in cursor.fetchall()]
+        return [dict(zip(TREND_PAIR_FIELDS, row, strict=True)) for row in cursor.fetchall()]
 
 
 def site_trend_measures(site_id):
@@ -221,7 +221,7 @@ def trend_summary(site, parameter, a_from, a_to, b_from, b_to, by):
     with connection.cursor() as cursor:
         cursor.execute(TREND_SQL, {'site': site, 'parameter': parameter, 'a_from': a_from, 'a_to': a_to,
                                    'b_from': b_from, 'b_to': b_to, 'by': by})
-        return dict(zip(TREND_FIELDS, cursor.fetchone()))
+        return dict(zip(TREND_FIELDS, cursor.fetchone(), strict=True))
 
 
 def trend_series(site, parameter, start, end, by):

@@ -46,8 +46,8 @@ def send_after_commit(name, to, context):
 def once_a_minute(kind, address):
     """True the first time in RESEND_AFTER that this kind of email may go to this address, False after that.
 
-    cache.add succeeds only while the key is absent, so two requests at once can't both get True. The key holds a hash,
-    not the address. The default cache lives in the server process (one process in development); Phase 7 with several
-    workers needs a shared cache for the limit to hold across them."""
+    cache.add succeeds only while the key is absent, so two requests at once can't both get True.
+    The key holds an address hash. Production shares the PostgreSQL cache across all four Gunicorn workers.
+    Development uses the process-local cache."""
     key = f'accounts.{kind}:' + sha256(address.lower().encode()).hexdigest()
     return cache.add(key, 1, timeout=int(RESEND_AFTER.total_seconds()))

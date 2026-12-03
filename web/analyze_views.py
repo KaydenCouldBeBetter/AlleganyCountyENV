@@ -344,39 +344,46 @@ def _km_text(km):
     return format_number(km)
 
 
+def _proximity_radius(text, errors):
+    if not text:
+        return DEFAULT_KM
+    try:
+        km = Decimal(text)
+        if not km.is_finite():
+            raise InvalidOperation
+    except InvalidOperation:
+        errors.append(('km', 'Radius', 'enter a distance in km, such as 5'))
+        return None
+    if not MIN_KM <= km <= MAX_KM:
+        message = (f'{_km_text(km)} km is outside the allowed range. Enter a distance '
+                   f'from {_km_text(MIN_KM)} to {_km_text(MAX_KM)} km.')
+        errors.append(('km', 'Radius', message))
+    return km
+
+
 def proximity_filters(params, county):
     """The A-03 filters from `params`, checked: where to measure from (a monitoring site or a town), the radius and
     the pressure types. Returns (filters, errors). filters['origin'] is None until a site or town is chosen."""
     errors = []
-    kind = params.get('from') if params.get('from') in ('site', 'town') else 'site'
+    kind = 'town' if params.get('from') == 'town' else 'site'
     sites = list(Site.objects.filter(locality__parent=county, site_type__kind='monitoring', location_precision='exact')
                  .select_related('locality', 'site_type').order_by('locality__name', 'name', 'id'))
     towns = list(Locality.objects.filter(level='town', parent=county).order_by('name'))
+    selected = params.get(kind)
     origin = None
-    if kind == 'site' and params.get('site'):
-        origin = next((x for x in sites if str(x.pk) == params['site']), None)
+    if selected and kind == 'site':
+        origin = next((site for site in sites if str(site.pk) == selected), None)
         if origin is None:
             errors.append(('pick-site-field', 'Monitoring site', 'choose a site from the list'))
-    elif kind == 'town' and params.get('town'):
-        origin = next((t for t in towns if t.fips == params['town']), None)
+    elif selected:
+        origin = next((town for town in towns if town.fips == selected), None)
         if origin is None:
             errors.append(('pick-origin-town-field', 'Town', 'choose a town from the list'))
-    km, text = DEFAULT_KM, params.get('km', '').strip()
-    if text:
-        try:
-            km = Decimal(text)
-            if not km.is_finite():
-                raise InvalidOperation
-        except InvalidOperation:
-            errors.append(('km', 'Radius', 'enter a distance in km, such as 5'))
-            km = None
-        else:
-            if not MIN_KM <= km <= MAX_KM:
-                errors.append(('km', 'Radius', f'{_km_text(km)} km is outside the allowed range. Enter a distance '
-                                                f'from {_km_text(MIN_KM)} to {_km_text(MAX_KM)} km.'))
+    km = _proximity_radius(params.get('km', '').strip(), errors)
     codes = [code for code, _label, _short in PRESSURE_TYPES]
     if 'km' in params:   # the form was sent: the boxes say which types; on a first visit, all of them
-        types = [code for code in codes if code in params.getlist('type')]
+        selected_types = params.getlist('type')
+        types = [code for code in codes if code in selected_types]
         if not types:
             errors.append(('type-oil_gas_well', 'Pressures to include', 'choose at least one kind of pressure'))
     else:
