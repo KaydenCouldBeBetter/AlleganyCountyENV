@@ -8,6 +8,7 @@ closed, so completed cleanups stay on the record.
 from django.contrib.gis.geos import Point
 from django.core.exceptions import ImproperlyConfigured
 
+from core.importers.dec_details import save_changed_detail
 from core.importers.runs import ImportResult, execute_run, start_run
 from core.models import DataSource, Locality, RemediationDetail, Site
 
@@ -121,12 +122,7 @@ class _Loader:
             RemediationDetail(site=site, dec_site_number=record.program_number, **values).save(using=self.alias)
             changed.append('detail')
         else:
-            changed_detail = [f for f, v in values.items() if getattr(detail, f) != v]
-            for f in changed_detail:
-                setattr(detail, f, values[f])
-            if changed_detail:
-                detail.save(using=self.alias, update_fields=changed_detail)
-                changed += changed_detail
+            changed += save_changed_detail(detail, values, self.alias)
 
         if changed:
             self.result.updated += 1

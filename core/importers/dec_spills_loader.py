@@ -9,6 +9,7 @@ name or street (private dwellings); gallons only when DEC reports a positive amo
 """
 from django.core.exceptions import ImproperlyConfigured
 
+from core.importers.dec_details import save_changed_detail
 from core.importers.runs import ImportResult, execute_run, start_run
 from core.importers.swis import town_fips
 from core.models import DataSource, Locality, Site, SpillDetail
@@ -122,12 +123,7 @@ class _Loader:
             SpillDetail(site=site, spill_number=record.spill_number, **values).save(using=self.alias)
             changed.append('detail')
         else:
-            changed_detail = [f for f, v in values.items() if getattr(detail, f) != v]
-            for f in changed_detail:
-                setattr(detail, f, values[f])
-            if changed_detail:
-                detail.save(using=self.alias, update_fields=changed_detail)
-                changed += changed_detail
+            changed += save_changed_detail(detail, values, self.alias)
 
         if changed:
             self.result.updated += 1
