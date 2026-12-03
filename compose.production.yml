@@ -67,6 +67,7 @@ services:
     environment:
       <<: *django
       ENVDB_WEB_PASSWORD: ${ENVDB_WEB_PASSWORD:?}
+      DJANGO_DB_REUSE: ${DJANGO_DB_REUSE:-1}
     networks: [data, egress]
     volumes:
       - gunicorn-socket:/run/gunicorn

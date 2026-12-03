@@ -131,8 +131,10 @@ def _database(user, password, **extra):
 
 DATABASES = {'default': {}}   # Django's placeholder backend: any query raises ImproperlyConfigured
 if os.environ.get('ENVDB_WEB_PASSWORD'):
+    reuse_web_connections = os.environ.get('DJANGO_DB_REUSE') == '1'
     DATABASES['default'] = _database(
         'envdb_web', os.environ['ENVDB_WEB_PASSWORD'], ATOMIC_REQUESTS=True,
+        CONN_MAX_AGE=60 if reuse_web_connections else 0, CONN_HEALTH_CHECKS=reuse_web_connections,
         # JIT compiling added 0.7-0.9 s to the analysis views (their row-level-security cost estimates cross
         # jit_above_cost) and never pays off at this data size. See docs/analysis.md, section 6.
         OPTIONS={'options': '-c jit=off'})
