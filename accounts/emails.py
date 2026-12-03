@@ -33,8 +33,8 @@ def _send(name, message):
     the kind of email, not the address."""
     try:
         message.send()
-    except Exception:
-        logger.exception('Could not send the %s email.', name)
+    except Exception as exc:
+        logger.error('Could not send the %s email (%s); delivery failed.', name, type(exc).__name__)
 
 
 def send_after_commit(name, to, context):

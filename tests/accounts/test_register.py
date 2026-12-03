@@ -257,7 +257,7 @@ class SendFailureTests(RegisterTestCase):
                 self.assertLogs('accounts.emails', 'ERROR') as logs:
             response = self.register()
         self.assertRedirects(response, '/accounts/verify/sent/', fetch_redirect_response=False)
-        self.assertEqual(logs.output[0].splitlines()[0], 'ERROR:accounts.emails:Could not send the verify email.')
+        self.assertEqual(logs.output[0].splitlines()[0], 'ERROR:accounts.emails:Could not send the verify email (OSError); delivery failed.')
         self.assertNotIn('river@example.org', '\n'.join(logs.output))
         self.assertFalse(self.user().is_active)  # the account exists; "Send the link again" covers the lost email
 

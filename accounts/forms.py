@@ -127,8 +127,12 @@ class ResetRequestForm(PasswordResetForm):
     def send_mail(self, subject_template_name, email_template_name, context, from_email, to_email,
                   html_email_template_name=None):
         if emails.once_a_minute('password_reset', to_email):
-            super().send_mail(subject_template_name, email_template_name, context, from_email, to_email,
-                              html_email_template_name)
+            subject = ''.join(emails.render_to_string(subject_template_name, context).splitlines())
+            message = emails.EmailMultiAlternatives(
+                subject, emails.render_to_string(email_template_name, context), from_email, [to_email])
+            if html_email_template_name is not None:
+                message.attach_alternative(emails.render_to_string(html_email_template_name, context), 'text/html')
+            emails._send('password_reset', message)
 
 
 class ResetPasswordForm(SetPasswordForm):
