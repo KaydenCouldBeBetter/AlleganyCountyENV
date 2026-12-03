@@ -2,6 +2,18 @@
 
 AlleganyCountyENV is a web application for exploring environmental data across the 29 towns of Allegany County, New York (county FIPS `36003`). It brings water measurements, oil and gas wells, spill records, and cleanup sites together on a map and in town summaries. Residents can browse the records, analysts can compare places and trends, and staff can review and maintain the data.
 
+## Screenshots
+
+**County map**
+
+![Allegany County map with town boundaries, monitoring sites, cleanup sites, and layer controls](docs/screenshots/county-map.png)
+
+| Wellsville town summary | Genesee River streamgage |
+| --- | --- |
+| [![Wellsville town map, environmental pressures, and latest monitoring results](docs/screenshots/wellsville-town.png)](docs/screenshots/wellsville-town.png) | [![Genesee River at Wellsville streamgage showing the latest flow reading and a year of daily streamflow](docs/screenshots/genesee-river-gage.png)](docs/screenshots/genesee-river-gage.png) |
+
+_Captured from the public test-data site. Select either detail screenshot to open it at full size._
+
 ## Features
 
 **For residents**
