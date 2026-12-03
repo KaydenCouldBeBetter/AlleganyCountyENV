@@ -51,12 +51,37 @@ class DailyValue:
     qualifiers: tuple[str, ...]    # USGS words, e.g. ('ESTIMATED',)
 
 
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        # urllib resolves relative locations before calling this hook and copies request headers afterward.
+        source = urllib.parse.urlsplit(req.full_url)
+        target = urllib.parse.urlsplit(newurl)
+        try:
+            same_origin = target.username is None and self.origin(target) == self.origin(source)
+        except ValueError:  # an invalid port has no origin
+            same_origin = False
+        if not same_origin:
+            fp.close()
+            raise UsgsError('Refusing a USGS redirect outside the original origin.')
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    @staticmethod
+    def origin(url):
+        port = url.port
+        if port is None:
+            port = {'http': 80, 'https': 443}.get(url.scheme)
+        return url.scheme, url.hostname, port
+
+
 def urllib_transport(url, headers, timeout):
     """GET url and return (status, lower-cased headers, body). HTTP errors are returned, not raised, so the
     client decides what to retry; network failures (OSError) propagate."""
     request = urllib.request.Request(url, headers=headers)
+    open_url = urllib.request.urlopen
+    if request.has_header('X-api-key'):
+        open_url = urllib.request.build_opener(_SameOriginRedirectHandler()).open
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with open_url(request, timeout=timeout) as response:
             return response.status, {k.lower(): v for k, v in response.headers.items()}, response.read()
     except urllib.error.HTTPError as exc:
         return exc.code, {k.lower(): v for k, v in (exc.headers or {}).items()}, exc.read()
