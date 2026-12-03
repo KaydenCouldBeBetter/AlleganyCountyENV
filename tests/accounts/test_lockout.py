@@ -105,7 +105,7 @@ class LockoutTests(AccountPageTestCase):
         self.fail_sign_in(times=2)
         post_data = self.attempts().get().post_data
         self.assertNotIn(WRONG, post_data)
-        self.assertIn('password=********************', post_data)
+        self.assertEqual(post_data.replace('\n---------\n', ''), '')
         self.assertEqual(self.attempts().aggregate(n=Sum('failures_since_start'))['n'], 2)
 
     def test_an_empty_form_counts_nothing(self):
