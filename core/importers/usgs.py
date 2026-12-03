@@ -13,13 +13,13 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
+from core.importers.http_retry import get_with_retries
+
 BASE_URL = 'https://api.waterdata.usgs.gov/ogcapi/v1'
 DAILY_MEAN = '00003'                       # USGS statistic code for the daily mean
 LOCAL_TZ = ZoneInfo('America/New_York')    # USGS daily values are local calendar days
 USER_AGENT = 'envdb-importer/1.0'          # generic on purpose: no personal or project details
 PAGE_LIMIT = 50000                         # API maximum; a 2016-to-today backfill of one series fits in one page
-RETRY_STATUSES = {429, 500, 502, 503, 504}
-MAX_RETRY_WAIT = 60                        # seconds
 
 
 class UsgsError(Exception):
@@ -117,23 +117,10 @@ class UsgsClient:
         if self.api_key:
             headers['X-Api-Key'] = self.api_key
 
-        problem = None
-        for attempt in range(1, self.tries + 1):
-            wait = None
-            try:
-                status, response_headers, body = self.transport(url, headers, self.timeout)
-            except OSError as exc:  # DNS, refused connection, timeout
-                problem = f'network error: {exc}'
-            else:
-                if status == 200:
-                    return self._accept(url, body)
-                problem = f'HTTP {status}{_api_message(body)}'
-                if status not in RETRY_STATUSES:
-                    raise UsgsError(f'USGS refused {url}: {problem}')
-                wait = _retry_after(response_headers)
-            if attempt < self.tries:
-                self.sleep(min(wait if wait is not None else 2 ** attempt, MAX_RETRY_WAIT))
-        raise UsgsError(f'USGS did not answer {url} after {self.tries} tries: {problem}')
+        _, body = get_with_retries(
+            url, headers, transport=self.transport, timeout=self.timeout, sleep=self.sleep, tries=self.tries,
+            service='USGS', error_type=UsgsError, error_detail=_api_message)
+        return self._accept(url, body)
 
     def _accept(self, url, body):
         try:
@@ -262,10 +249,3 @@ def _api_message(body):
     except (ValueError, AttributeError):
         return ''
     return f': {str(description)[:200]}' if description else ''
-
-
-def _retry_after(headers):
-    try:
-        return max(0, int(headers.get('retry-after')))
-    except (TypeError, ValueError):
-        return None

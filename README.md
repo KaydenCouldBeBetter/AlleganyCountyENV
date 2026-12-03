@@ -46,7 +46,7 @@ Visitors can browse without an account. Email confirmation grants Analyst access
 
 ## Run it locally
 
-You need Python 3.14, Docker with Compose, and the GDAL, GEOS, and PROJ system libraries. Compose runs the database and Django runs on your host.
+You need Python 3.14, Docker with Compose, and the GDAL, GEOS, PROJ, and PostgreSQL client (libpq) system libraries. Compose runs the database and Django runs on your host.
 
 From a clean checkout, copy the environment template and replace the `change-me` passwords before starting the database. Keep `DJANGO_DEBUG=1` for local development. The template includes an alternate PostGIS image for Apple Silicon and GIS library path overrides for macOS.
 
@@ -103,7 +103,26 @@ The suite uses a separate test database (`envdb_test` by default). If an older l
 
 The production Compose stack runs Django via Gunicorn, Caddy as a reverse proxy, PostgreSQL/PostGIS, and the import request worker. The optional Cloudflare profile exposes Caddy through a tunnel. A systemd timer can run the daily jobs in `deploy/daily-jobs.sh`. Use [the production environment template](deploy/production.env.example) for the separate production configuration, including allowed hosts, database credentials, Django secret key, SMTP, and the tunnel token when using Cloudflare.
 
-The deployment record documents the practice run and successful tunnel, registration email, and password reset checks. It also tracks outstanding live checks, including restart after a host reboot. See the [deployment guide](docs/session-11-deployment.md) for setup, validation, and status.
+The test-data site at `allegany.streiffseas.com` is available through Cloudflare Tunnel. The December 2 checks recorded successful registration confirmation and password reset email delivery. Phase 6 testing and Phase 7 deployment remain open, including a restart check after a host reboot. The integrated audit baseline passed 1,547 tests in the recorded run. See the [December audit status](allegany-env-ui/docs/project-record.md#december-audit-status).
+
+### Fresh production setup
+
+Production uses its own Compose and env files. Each Django service gets its own database login. The following Bash commands are for a fresh setup. For an existing database, see the release checks in the [project record](allegany-env-ui/docs/project-record.md#december-audit-status) and the [deployment notes](docs/session-11-deployment.md).
+
+```bash
+install -d -m 700 ~/.config/alleganycountyenv
+install -m 600 deploy/production.env.example ~/.config/alleganycountyenv/live.env
+# Set the deployment values in live.env, replacing every change-me placeholder.
+P=(docker compose -f compose.production.yml --env-file "$HOME/.config/alleganycountyenv/live.env")
+"${P[@]}" --profile cloudflare build       # db, app, Caddy and cloudflared
+"${P[@]}" up -d --wait db
+"${P[@]}" run --rm tools python manage.py migrate --database=migrator
+"${P[@]}" run --rm tools python manage.py add_locality 36003 --name "Allegany County"
+"${P[@]}" run --rm tools python manage.py create_admin --email you@example.org --full-name "Your Name"
+"${P[@]}" up -d --no-build                 # web, import worker and Caddy (defaults to 127.0.0.1:8080)
+"${P[@]}" --profile cloudflare up -d --no-build  # also runs cloudflared (requires TUNNEL_TOKEN)
+deploy/daily-jobs.sh ~/.config/alleganycountyenv/live.env      # the imports; daily from deploy/systemd/
+```
 
 ## Data sources
 

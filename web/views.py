@@ -94,6 +94,25 @@ def _layers(props, requested):
             for code, label, legend, group in MAP_LAYERS if per_type[code]]
 
 
+def _town_columns(request, pressures):
+    """Column headers with their sort links and the current order's label."""
+    columns = [{'key': 'name', 'label': 'Town'},
+               {'key': 'monitoring', 'label': 'Monitoring sites', 'number': True},
+               *({'key': layer['code'], 'label': layer['label'], 'number': True} for layer in pressures)]
+    sort_key, descending = _parse_sort(request.GET.get('sort', ''), [column['key'] for column in columns])
+    sorted_by = 'name, Z to A' if descending else 'name'
+    for column in columns:
+        key = column['key']
+        next_descending = column.get('number', False)  # first click: most first, or A to Z for Town
+        if key == sort_key:
+            column['aria_sort'] = 'descending' if descending else 'ascending'
+            next_descending = not descending
+            if column.get('number'):
+                sorted_by = f"{column['label'].lower()}, {'most' if descending else 'fewest'} first"
+        column['sort_url'] = _sort_url(request, _sort_value(key, next_descending))
+    return columns, sort_key, descending, sorted_by
+
+
 def _town_table(request, county, props, layers):
     """Context for includes/town_table.html (P-01 table view, P-02 Towns list).
 
@@ -111,20 +130,7 @@ def _town_table(request, county, props, layers):
     pressures = [l for l in layers if l['group'] == 'pressure']  # one column each, in panel order
     towns = list(county.children.filter(level='town').order_by('name'))
     keep = towns_matching(county, q)
-    columns = [{'key': 'name', 'label': 'Town'},
-               {'key': 'monitoring', 'label': 'Monitoring sites', 'number': True},
-               *({'key': l['code'], 'label': l['label'], 'number': True} for l in pressures)]
-    sort_key, descending = _parse_sort(request.GET.get('sort', ''), [c['key'] for c in columns])
-    sorted_by = 'name, Z to A' if descending else 'name'
-    for column in columns:
-        if column['key'] == sort_key:
-            column['aria_sort'] = 'descending' if descending else 'ascending'
-            next_descending = not descending
-            if column.get('number'):
-                sorted_by = f"{column['label'].lower()}, {'most' if descending else 'fewest'} first"
-        else:
-            next_descending = column.get('number', False)  # first click: most first, or A to Z for Town
-        column['sort_url'] = _sort_url(request, _sort_value(column['key'], next_descending))
+    columns, sort_key, descending, sorted_by = _town_columns(request, pressures)
 
     rows = [{
         'town': town,

@@ -8,7 +8,8 @@ PER_HOUR, counted from the first request in the hour.
 
 The cap is per network, not per address, so hitting it says nothing about which emails have accounts.
 
-Production counts in PostgreSQL across all web workers. Development uses the process-local cache.
+The four production Gunicorn workers share the fixed-window counter in PostgreSQL.
+Development uses the process-local cache.
 Behind Caddy, RealClientAddressMiddleware puts the visitor's address in REMOTE_ADDR.
 """
 from hashlib import sha256
