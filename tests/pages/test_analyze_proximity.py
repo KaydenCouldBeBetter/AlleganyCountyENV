@@ -138,6 +138,13 @@ class ProximityPageTests(PageTestCase, AnalysisTestCase):
         html = self.page(f'?from=site&site={self.alfred_site}&km=5')
         self.assertIn('Pressures to include: choose at least one kind of pressure', html)
 
+    def test_blank_radius_defaults_but_still_uses_the_submitted_types(self):
+        html = self.page(self.site_query(km='', extra='&type=oil_gas_well'))
+        self.assertIn('<b>2</b><span>pressures within 5 km</span>', html)
+        self.assertNotIn('<span>spills</span>', html)
+        html = self.page(self.site_query(km='', extra=''))
+        self.assertIn('Pressures to include: choose at least one kind of pressure', html)
+
     def test_unknown_site_or_town(self):
         self.assertIn('Monitoring site: choose a site from the list', self.page('?from=site&site=999999&km=5&type=spill'))
         self.assertIn('Town: choose a town from the list', self.page('?from=town&town=0&km=5&type=spill'))

@@ -192,17 +192,20 @@ class _Loader:
             raise ImproperlyConfigured(f'Qualifier {approval_code!r} is missing; run the migrations (0013).')
         return number, status, codes
 
-    def write(self, series, site, parameter, values):
-        label = f'{series.site_id} {series.parameter_code}'
-        keys = [record_id(series, v.day) for v in values]
+    def _existing_values(self, keys):
         existing = {o.source_record_id: o for o in Observation.objects.using(self.alias).filter(
             data_source=self.source, source_record_id__in=keys)}
         flags = defaultdict(dict)  # observation id -> {code: junction row id}
         for row_id, obs_id, code in ObservationQualifier.objects.using(self.alias).filter(
                 observation_id__in=[o.pk for o in existing.values()]).values_list('id', 'observation_id', 'qualifier__code'):
             flags[obs_id][code] = row_id
+        return existing, flags
 
-        new_rows, new_codes = [], []       # parallel lists: Observation, its flag codes
+    def write(self, series, site, parameter, values):
+        label = f'{series.site_id} {series.parameter_code}'
+        keys = [record_id(series, v.day) for v in values]
+        existing, flags = self._existing_values(keys)
+        new_rows = []
         changed, add_flags, drop_flags = [], [], []
         rejected, kept_reviewed = defaultdict(list), []
         seen_days = set()
@@ -215,10 +218,10 @@ class _Loader:
             number, status, codes = parsed
             obs = existing.get(key)
             if obs is None:
-                new_rows.append(Observation(
+                obs = Observation(
                     site=site, parameter=parameter, observed_at=local_midnight(value.day), value=number,
-                    data_source=self.source, source_record_id=key, import_run=self.run, status=status, reject_reason=''))
-                new_codes.append(codes)
+                    data_source=self.source, source_record_id=key, import_run=self.run, status=status, reject_reason='')
+                new_rows.append((obs, codes))
                 continue
             if not owned_by_importer(obs):
                 self.result.skipped += 1  # D54, 0032: a person reviewed or corrected it
@@ -226,19 +229,25 @@ class _Loader:
                     kept_reviewed.append(f'{value.day} (kept {plain(obs.value)}, USGS now {plain(number)})')
                 continue
             current = flags[obs.pk]
-            if obs.value == number and obs.status == status and set(current) == codes:
+            fields_changed = obs.value != number or obs.status != status
+            if not fields_changed and current.keys() == codes:
                 self.result.unchanged += 1
                 continue
-            if obs.value != number or obs.status != status:
+            if fields_changed:
                 obs.value, obs.status, obs.import_run = number, status, self.run
                 changed.append(obs)
-            add_flags += [ObservationQualifier(observation=obs, qualifier=self.qualifiers[c]) for c in codes - set(current)]
-            drop_flags += [current[c] for c in set(current) - codes]
+            add_flags += [ObservationQualifier(observation=obs, qualifier=self.qualifiers[c]) for c in codes - current.keys()]
+            drop_flags += [current[c] for c in current.keys() - codes]
             self.result.updated += 1
 
+        self._write_batch(label, new_rows, changed, add_flags, drop_flags)
+        self._report_unwritten(label, rejected, kept_reviewed)
+
+    def _write_batch(self, label, new_rows, changed, add_flags, drop_flags):
         if new_rows:
-            created = Observation.objects.using(self.alias).bulk_create(new_rows, batch_size=1000)
-            for obs, codes in zip(created, new_codes):
+            created = Observation.objects.using(self.alias).bulk_create(
+                [obs for obs, _ in new_rows], batch_size=1000)
+            for obs, (_, codes) in zip(created, new_rows):
                 add_flags += [ObservationQualifier(observation=obs, qualifier=self.qualifiers[c]) for c in codes]
             self.result.added += len(created)
         if changed:
@@ -252,6 +261,7 @@ class _Loader:
         if add_flags:
             ObservationQualifier.objects.using(self.alias).bulk_create(add_flags, batch_size=1000)
 
+    def _report_unwritten(self, label, rejected, kept_reviewed):
         for reason, days in rejected.items():
             self.result.rejected += len(days)
             examples = ', '.join(d.isoformat() for d in days[:MAX_EXAMPLES]) + (' …' if len(days) > MAX_EXAMPLES else '')
