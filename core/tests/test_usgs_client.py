@@ -4,6 +4,8 @@ import hashlib
 import json
 from datetime import date
 from pathlib import Path
+from unittest import mock
+from urllib.request import Request
 
 from django.test import SimpleTestCase
 
@@ -175,6 +177,55 @@ class ApiKeyTests(ClientTestCase):
         client = self.client_with(ok(body), ok(body))
         with self.assertRaisesMessage(UsgsError, 'same page twice'):
             client.daily_values(self.wellsville(), date(2016, 1, 1), date(2026, 11, 23))
+
+
+class RedirectPolicyTests(SimpleTestCase):
+    URL = 'https://usgs.example.invalid/start'
+
+    def test_credentialed_client_uses_a_dedicated_redirect_policy(self):
+        with mock.patch('urllib.request.build_opener') as build_opener, \
+                mock.patch('urllib.request.urlopen') as urlopen:
+            for open_url in (build_opener.return_value.open, urlopen):
+                response = open_url.return_value.__enter__.return_value
+                response.status, response.headers, response.read.return_value = 200, {}, b'{}'
+            client = UsgsClient('synthetic-key', base_url=self.URL)
+            self.assertEqual(client.get(self.URL), {})
+
+        build_opener.assert_called_once()
+        urlopen.assert_not_called()
+        request = build_opener.return_value.open.call_args.args[0]
+        self.assertEqual(request.get_header('X-api-key'), 'synthetic-key')
+        handler, = build_opener.call_args.args
+        original = Request(self.URL)
+        for location in ('//other.example.invalid/page', 'http://usgs.example.invalid/page',
+                         'https://usgs.example.invalid:8443/page'):
+            with self.subTest(location=location), mock.patch.object(handler, 'parent', create=True) as opener:
+                response = mock.Mock()
+                with self.assertRaisesMessage(UsgsError, 'Refusing a USGS redirect outside the original origin'):
+                    handler.http_error_302(original, response, 302, 'Found', {'location': location})
+                response.close.assert_called_once()
+                opener.open.assert_not_called()
+
+    def test_same_origin_redirect_resolves_relative_location_and_keeps_key(self):
+        from core.importers.usgs import _SameOriginRedirectHandler
+
+        handler = _SameOriginRedirectHandler()
+        opener = mock.Mock()
+        handler.add_parent(opener)
+        request = Request(self.URL, headers={'X-Api-Key': 'synthetic-key'})
+        request.timeout = 60
+        for location, expected in (
+            ('next', 'https://usgs.example.invalid/next'),
+            ('https://usgs.example.invalid:443/next', 'https://usgs.example.invalid:443/next'),
+        ):
+            with self.subTest(location=location):
+                response = mock.Mock()
+                redirected = handler.http_error_302(request, response, 302, 'Found', {'location': location})
+                self.assertIs(redirected, opener.open.return_value)
+                next_request = opener.open.call_args.args[0]
+                self.assertEqual(next_request.full_url, expected)
+                self.assertEqual(next_request.get_header('X-api-key'), 'synthetic-key')
+                response.close.assert_called_once()
 
 
 class RetryTests(ClientTestCase):

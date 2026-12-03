@@ -197,14 +197,33 @@ class CommandTests(DecRemediationTestCase):
         self.assertEqual(err, '')
 
     def test_dry_run_saves_nothing_not_even_the_run(self):
-        out, _ = self.command('99001', '--dry-run')
-        self.assertIn('Dry run, rolled back: 2 added', out)
+        out, err = self.command('99001', '--dry-run')
+        lines = out.splitlines()
+        self.assertEqual(lines[0], 'Importing DEC cleanup sites for Test County (99001) (dry run: nothing will be saved)')
+        self.assertEqual(
+            lines[-1], 'Dry run, rolled back: 2 added, 0 updated, 0 unchanged, 0 rejected. '
+            f'data.ny.gov responses: 2 KB, SHA-256 {FakeClient.checksum}',
+        )
+        self.assertEqual(err, '')
         self.assertEqual((ImportRun.objects.using(DB).count(), Site.objects.using(DB).count()), (0, 0))
 
     def test_failure_exits_with_an_error_and_records_the_run(self):
-        with self.assertRaisesMessage(CommandError, 'DEC cleanup sites import failed: data.ny.gov did not answer'):
+        with self.assertRaises(CommandError) as caught:
             self.command('99001', client=FakeClient([], fail=True))
+        self.assertEqual(str(caught.exception), 'DEC cleanup sites import failed: data.ny.gov did not answer\n'
+                                                'Nothing was changed; the run is recorded as failed.')
+        self.assertIsInstance(caught.exception.__cause__, SocrataError)
         self.assertEqual(ImportRun.objects.using(DB).get().status, 'failed')
+
+    def test_dry_run_failure_leaves_no_run(self):
+        with self.assertRaisesMessage(CommandError, 'Nothing was saved (dry run).'):
+            self.command('99001', '--dry-run', client=FakeClient([], fail=True))
+        self.assertFalse(ImportRun.objects.using(DB).exists())
+
+    def test_warnings_go_to_stderr(self):
+        records = [REFINERY]
+        _, err = self.command('99001', client=FakeClient(records, problems=['synthetic problem']))
+        self.assertEqual(err, 'Warning: 1 site(s) could not be read: synthetic problem.\n')
 
     def test_bad_input_is_refused_before_anything_runs(self):
         for args, message in [(('3600',), '5-digit county FIPS'), (('99002',), 'County 99002 is not loaded')]:
