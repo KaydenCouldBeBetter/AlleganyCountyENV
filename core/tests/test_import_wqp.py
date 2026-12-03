@@ -314,6 +314,32 @@ class RerunTests(WqpLoaderTestCase):
         site = self.site(DEC)
         self.assertEqual((site.water_class.code, site.water_class_citation), ('C', 'Steward: field check'))
 
+    def test_a_steward_class_set_after_the_site_was_read_is_kept(self):
+        self.load([dec()])
+        site = self.site(DEC)
+        self.as_steward("UPDATE core_site SET water_class_id = NULL, water_class_citation = '' WHERE id = %s",
+                        [site.pk])
+        class_c = WaterClass.objects.using(DB).get(code='C')
+        upsert_site = wqp_loader._Loader.upsert_site
+
+        def save_after_steward(loader, stale_site, station, point):
+            self.assertIsNone(stale_site.water_class_id)
+            self.as_steward(
+                "UPDATE core_site SET water_class_id = %s, water_class_citation = 'Steward: field check' WHERE id = %s",
+                [class_c.pk, stale_site.pk],
+            )
+            return upsert_site(loader, stale_site, station, point)
+
+        renamed = replace(DEC, name='Updated station name')
+        with mock.patch.object(wqp_loader._Loader, 'upsert_site', save_after_steward):
+            _, result = self.load([dec()], stations=(renamed,))
+
+        site = self.site(DEC)
+        self.assertEqual((site.water_class.code, site.water_class_citation), ('C', 'Steward: field check'))
+        self.assertEqual(site.name, renamed.name)
+        self.assertIn(f'Site {DEC.site_id}: updated name.', result.notes)
+        self.assertFalse(any('without a water class' in note for note in result.notes))
+
     def test_a_site_left_unclassified_gets_its_class_once_known(self):
         self.load([dec()])
         self.as_steward("UPDATE core_site SET water_class_id = NULL, water_class_citation = '' WHERE source_site_id = %s",

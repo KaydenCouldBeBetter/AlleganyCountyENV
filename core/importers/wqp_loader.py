@@ -194,6 +194,10 @@ class _Loader:
         if not site.location.equals_exact(point, tolerance=1e-9):
             changed.append('location')
         site.name, site.site_type_id, site.location = name, kind, point   # the type first: wells are GA by type
+        if site.water_class_id is None:
+            # D73: a Steward may have set the class since the bulk read. Hold the row until the import commits.
+            site.refresh_from_db(using=self.alias, fields=['water_class', 'water_class_citation'],
+                                 from_queryset=Site.objects.select_for_update())
         if site.water_class_id is None and self.classify(site, station.site_id):
             changed += ['water_class', 'water_class_citation']   # D73: only a site without a class
         if changed:
