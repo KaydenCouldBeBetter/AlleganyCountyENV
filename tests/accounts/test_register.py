@@ -132,7 +132,8 @@ class NewAccountTests(RegisterTestCase):
         self.assertEqual((message.to, message.subject), (['river@example.org'], 'Confirm your email for Allegany Env Data'))
         token = self.link_in(message)
         self.assertIn(f'/accounts/verify/{token}/', message.alternatives[0].content)  # the HTML part has it too
-        self.assertIn('Hello River Stone,', message.body)
+        self.assertTrue(message.body.startswith('Hello,'))
+        self.assertNotIn('River Stone', message.body + message.alternatives[0].content)
         self.assertIn('The link works for 24 hours.', message.body)
         row = self.token_row()
         self.assertEqual(row.token_hash, tokens.hash_token(token))
