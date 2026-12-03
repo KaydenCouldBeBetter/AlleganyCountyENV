@@ -96,6 +96,17 @@ class LoginTests(SimpleTestCase):
         migrator = load({**PRODUCTION, **only('ENVDB_MIGRATOR_PASSWORD')})['DATABASES']['migrator']
         self.assertEqual(migrator['OPTIONS'], {'options': '-c role=envdb_owner'})
 
+    def test_connection_reuse_is_opt_in_and_only_for_web(self):
+        for flag, max_age in (('', 0), ('0', 0), ('1', 60)):
+            with self.subTest(flag=flag):
+                env = {**PRODUCTION, **only(*PASSWORDS), 'DJANGO_DB_REUSE': flag}
+                databases = load(env)['DATABASES']
+                self.assertEqual(databases['default']['CONN_MAX_AGE'], max_age)
+                self.assertIs(databases['default']['CONN_HEALTH_CHECKS'], bool(max_age))
+                for alias in ('import', 'migrator', 'superuser'):
+                    self.assertNotIn('CONN_MAX_AGE', databases[alias])
+                    self.assertNotIn('CONN_HEALTH_CHECKS', databases[alias])
+
 
 class ProcessTests(SimpleTestCase):
     """New Python processes with production settings and one login each, against this run's test database. Every
