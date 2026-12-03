@@ -28,7 +28,7 @@ PostgreSQL 18 + PostGIS (production image in source targets 18.7 / 3.7.0) · Dja
 
 ## December audit status
 
-Integrated Phase 2 starting commit: `18fd9f9c3f415209832c955e7ca09223c8b4b170` on `origin/main` (Dec 3). The integration lead should refresh this section after Session 8 lands, recording the new commit, merged PRs and checks run on that exact snapshot. The [December 2 audit](../../docs/audit-2026-12.md) records the original findings and baseline run.
+Integrated Phase 2 baseline: `18fd9f9c3f415209832c955e7ca09223c8b4b170` (Dec 3). The submission candidate reviewed below is `e4a332a`, which includes the README screenshots and the remaining browser privacy changes. The [December 2 audit](../../docs/audit-2026-12.md) records the original findings and baseline run.
 
 | Evidence | Landed in source |
 |---|---|
@@ -41,15 +41,19 @@ Integrated Phase 2 starting commit: `18fd9f9c3f415209832c955e7ca09223c8b4b170` o
 
 On Dec 3, `python manage.py test tests core --noinput` passed **1,547 tests in 81.233 s** on the integrated Phase 2 baseline above. The run used the Linux amd64 app image with Django 6.1.4, web connection reuse enabled, and a fresh disposable `envdb_test` on PostgreSQL 18.7 / PostGIS 3.7.0. The app client-library check reported system libpq and OpenSSL 3.5.10. The original audit passed **1,528 tests** on its Dec 2 baseline. The PR reports include focused checks and runs on their own snapshots. PR #55 also records a disposable-stack check for socket isolation, forwarded headers, PostgreSQL restart recovery, rollback and identity isolation.
 
-**Still open in source**
+**Changes after the baseline**
 
-- M2, M3 and L2 are in [open PR #56][audit-56] at this baseline. Its sampled Chromium/Firefox checks cover self-hosted fonts, opt-in map tiles and browser policies on that branch. Record integration and rerun on the combined release candidate.
-- N4 remains open as a maintenance item. The audit identified complex functions and proposed focused coverage before refactoring.
+- [PR #56][audit-56] merged M2, M3 and L2. Its sampled Chromium and Firefox checks cover self-hosted fonts, opt-in map tiles and browser policies on that branch. Recheck these on the deployed release.
+- PR #57 merged the shared HTTP retry logic (N2) and readability changes for review, USGS writes and page filters (N4).
 - SMTP timing differences remain unconfirmed. Review the deployed account flows before making a claim about indistinguishable response timing.
+
+On Dec 3, all **1,554 tests passed in 74.717 s** for the `e4a332a` source tree using Django 6.1.4 and the local test database on PostgreSQL 18.6 / PostGIS 3.6.4. The production-image rehearsal remains open.
+
+The Dec 3 signed-out site review verified that keyboard search opens the Wellsville streamgage, its chart describes the displayed series, the streamgage links back to Wellsville, and the Towns CSV contains 29 records. The server marker still reports `5382867` and the running database reports PostgreSQL 18.6. Repeat the browser walkthrough on the release build.
 
 ### Release and manual evidence still needed
 
-- Run the full suite and review lint and security differences on the final integrated commit after Session 8. Rehearse the production stack on the target platform. Record the actual runtime and deployed image digests, check the final images for residual advisories, and verify Django, libpq and OpenSSL versions. Qualification of a patched arm64 development database image remains open.
+- Review lint and security differences on the final integrated commit. Rehearse the production stack on the target platform and run the full suite against the candidate images. Record the actual runtime and deployed image digests, check the final images for residual advisories, and verify Django, libpq and OpenSSL versions. Qualification of a patched arm64 development database image remains open.
 - Rehearse the PostgreSQL/PostGIS change with a disposable copy of an existing volume. Verify the extension update and index maintenance, run the [server release gate](../../db/tests/verify-patched-server.sql) and role checks, and compare geographic results. Confirm the running database version during rollout.
 - The H1–H3 code fixes are merged. Keep the real-user launch on hold until rollout is verified and the operator has approved and recorded disposition of historical authentication payloads, retained attempt metadata and mail/Axes logs. Preserve active lockouts during any cleanup. Verify the login-retention timer on the actual host and confirm daily jobs, worker operation and startup after a real reboot.
 - Confirm the test-data rebuild and first Admin setup with two-step sign-in. Retest redirect, headers, cookies, proxy trust and account email through the real HTTPS edge on the release build. The Dec 2 test-data results and the audit's anonymous HTTP checks apply to the earlier deployment. Repeat the roughly 25-user load check on the deployed machine and record connection counts during restart and sustained operation.
