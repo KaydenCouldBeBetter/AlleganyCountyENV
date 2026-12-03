@@ -1,4 +1,4 @@
-{% autoescape off %}{% if full_name %}Hello {{ full_name }},{% else %}Hello,{% endif %}
+{% autoescape off %}Hello,
 
 Thanks for registering with Allegany Env Data. Open this link to confirm your email address and finish setting up your account:
 

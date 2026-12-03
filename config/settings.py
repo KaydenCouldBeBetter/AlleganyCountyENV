@@ -205,6 +205,8 @@ AUTHENTICATION_BACKENDS = [
     'axes.backends.AxesStandaloneBackend',
     'django.contrib.auth.backends.ModelBackend',
 ]
+AXES_HANDLER = 'accounts.axes.MinimalAxesHandler'
+AXES_SENSITIVE_PARAMETERS = ['username', 'ip_address', 'user_agent']
 AXES_FAILURE_LIMIT = 5                                    # axes defaults to 3
 AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_LOCKOUT_PARAMETERS = ['username']                    # by email, never by IP: shared networks don't lock each other
@@ -212,8 +214,8 @@ AXES_USERNAME_CALLABLE = 'accounts.lockout.username'      # the email trimmed an
 AXES_RESET_ON_SUCCESS = True                              # a good sign-in clears earlier failures
 AXES_RESET_COOL_OFF_ON_FAILURE_DURING_LOCKOUT = False     # a fixed 15 minutes; guessing on doesn't extend the lock
 AXES_LOCKOUT_CALLABLE = 'accounts.lockout.lockout_response'  # the sign-in page's locked state, not a bare 429
-AXES_DISABLE_ACCESS_LOG = True       # no record of successful sign-ins. Failure rows (with IP and browser) stay only
-                                     # until their 15 minutes pass; AXES_ENABLE_ACCESS_FAILURE_LOG stays off (default)
+AXES_DISABLE_ACCESS_LOG = True       # no successful sign-in records; failure history also stays off
+# Failure metadata is minimized by accounts.axes; the retention timer removes expired account keys.
 AXES_ENABLE_ADMIN = False            # no axes pages in the staff site (they would show IP addresses); revisit with S-screens
 # axes.W006 warns whenever 'ip_address' is not a lockout parameter. With ['username'] alone axes counts by email across
 # every address and browser, so rotating User-Agents or cookies cannot get around one account's lock (tested in
@@ -330,7 +332,7 @@ HOME_COUNTY_FIPS = os.environ.get('HOME_COUNTY_FIPS', '36003')
 # accounts/emails.py) must count in one place: Django's database cache, in the django_cache table (migration 0035),
 # used through the web login only. Development and tests keep Django's in-memory cache.
 if not (DEBUG or TESTING):
-    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 'LOCATION': 'django_cache'}}
+    CACHES = {'default': {'BACKEND': 'accounts.cache.AccountDatabaseCache', 'LOCATION': 'django_cache'}}
 
 # Production logs (Phase 7): warnings and errors, 500s included, go to stderr, which the container keeps
 # (`docker compose logs web`). Without this, Django mails 500s to ADMINS, which is empty, and they would be lost.

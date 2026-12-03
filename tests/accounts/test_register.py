@@ -132,7 +132,8 @@ class NewAccountTests(RegisterTestCase):
         self.assertEqual((message.to, message.subject), (['river@example.org'], 'Confirm your email for Allegany Env Data'))
         token = self.link_in(message)
         self.assertIn(f'/accounts/verify/{token}/', message.alternatives[0].content)  # the HTML part has it too
-        self.assertIn('Hello River Stone,', message.body)
+        self.assertTrue(message.body.startswith('Hello,'))
+        self.assertNotIn('River Stone', message.body + message.alternatives[0].content)
         self.assertIn('The link works for 24 hours.', message.body)
         row = self.token_row()
         self.assertEqual(row.token_hash, tokens.hash_token(token))
@@ -257,7 +258,7 @@ class SendFailureTests(RegisterTestCase):
                 self.assertLogs('accounts.emails', 'ERROR') as logs:
             response = self.register()
         self.assertRedirects(response, '/accounts/verify/sent/', fetch_redirect_response=False)
-        self.assertEqual(logs.output[0].splitlines()[0], 'ERROR:accounts.emails:Could not send the verify email.')
+        self.assertEqual(logs.output[0].splitlines()[0], 'ERROR:accounts.emails:Could not send the verify email (OSError); delivery failed.')
         self.assertNotIn('river@example.org', '\n'.join(logs.output))
         self.assertFalse(self.user().is_active)  # the account exists; "Send the link again" covers the lost email
 

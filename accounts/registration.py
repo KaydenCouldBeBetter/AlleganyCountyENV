@@ -66,7 +66,6 @@ def _send_link(request, user, full_name, now):
     token = tokens.issue(user, AccountToken.VERIFY, now=now)
     emails.send_after_commit('verify', user.email, {
         'verify_url': request.build_absolute_uri(reverse('accounts:verify', args=[token])),
-        'full_name': full_name,
         'valid_hours': tokens.VALID_HOURS,
     })
 
