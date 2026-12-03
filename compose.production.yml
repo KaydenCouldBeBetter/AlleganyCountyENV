@@ -39,8 +39,8 @@ x-app: &app
 
 services:
   db:
-    # postgis/postgis:18-3.6, as in development
-    image: docker.io/postgis/postgis:18-3.6@sha256:4a43e3c3e5d55b9208240fc71db543b79c638766280c625a425bd0a2390989c4
+    # PostgreSQL 18.7 / PostGIS 3.7.0; existing volumes require extension updates and index review.
+    image: docker.io/postgis/postgis:18-3.7@sha256:6c3614d782094a536017671547fa94db99ab02b6df28ca8a50eaaacffe9bfdcf
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?}
