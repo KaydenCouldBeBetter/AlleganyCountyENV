@@ -16,7 +16,8 @@ import urllib.parse
 from datetime import date
 from decimal import Decimal, InvalidOperation
 
-from core.importers.usgs import MAX_RETRY_WAIT, RETRY_STATUSES, USER_AGENT, _retry_after, urllib_transport
+from core.importers.http_retry import get_with_retries
+from core.importers.usgs import USER_AGENT, urllib_transport
 
 BASE_URL = 'https://data.ny.gov/resource/'
 PAGE_LIMIT = 10000
@@ -68,23 +69,10 @@ class SocrataClient:
     def get(self, url):
         """GET one page and return its JSON list, retrying transient failures."""
         headers = {'Accept': 'application/json', 'User-Agent': USER_AGENT}
-        problem = None
-        for attempt in range(1, self.tries + 1):
-            wait = None
-            try:
-                status, response_headers, body = self.transport(url, headers, self.timeout)
-            except OSError as exc:  # DNS, refused connection, timeout
-                problem = f'network error: {exc}'
-            else:
-                if status == 200:
-                    return self._accept(url, body)
-                problem = f'HTTP {status}{_api_message(body)}'
-                if status not in RETRY_STATUSES:
-                    raise SocrataError(f'data.ny.gov refused {url}: {problem}')
-                wait = _retry_after(response_headers)
-            if attempt < self.tries:
-                self.sleep(min(wait if wait is not None else 2 ** attempt, MAX_RETRY_WAIT))
-        raise SocrataError(f'data.ny.gov did not answer {url} after {self.tries} tries: {problem}')
+        _, body = get_with_retries(
+            url, headers, transport=self.transport, timeout=self.timeout, sleep=self.sleep, tries=self.tries,
+            service='data.ny.gov', error_type=SocrataError, error_detail=_api_message)
+        return self._accept(url, body)
 
     def _accept(self, url, body):
         try:

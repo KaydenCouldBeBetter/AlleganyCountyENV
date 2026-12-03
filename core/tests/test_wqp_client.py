@@ -142,6 +142,19 @@ class CompletenessTests(SimpleTestCase):
         self.assertEqual((c.checksum, c.bytes_read),
                          (hashlib.sha256(STATIONS + RESULTS).hexdigest(), len(STATIONS) + len(RESULTS)))
 
+    def test_a_truncated_result_after_a_retry_does_not_change_the_checksum(self):
+        stations = b'MonitoringLocationIdentifier\nexample\n'
+        results = b'OrganizationIdentifier,ActivityIdentifier\nexample,visit\n'
+        c, transport = client(csv_response(stations, 'total-site-count'), (503, {}, b'busy'),
+                              csv_response(results, 'total-result-count', count=2))
+        c.stations('36003', SINCE)
+
+        with self.assertRaisesMessage(WqpError, 'sent 1 rows but announced 2'):
+            c.results('36003', SINCE)
+
+        self.assertEqual(len(transport.urls), 3)
+        self.assertEqual((c.checksum, c.bytes_read), (hashlib.sha256(stations).hexdigest(), len(stations)))
+
 
 class HttpTests(SimpleTestCase):
     def test_retries_transient_failures(self):

@@ -583,29 +583,35 @@ class ObservationAdmin(RoleModelAdmin):
         return self.review(request, what, [] if None in ids else sorted(set(ids)), request.POST.get('filters', ''),
                            confirmed=request.POST.get('confirmed') == 'yes')
 
+    def _review_readings(self, request, ids, status, done_word, *, confirmed):
+        if not 0 < len(ids) <= MAX_AT_ONCE:
+            raise ReviewStopped(f'Choose 1 to {MAX_AT_ONCE} readings. Nothing was changed.')
+        # The changelist filters could quietly drop a reading someone else has just reviewed.
+        chosen = staff_readings(request).filter(pk__in=ids)
+        found = lock_readings(chosen) if confirmed else list(chosen.values_list('pk', flat=True))
+        if len(found) != len(ids):
+            raise ReviewStopped(NOT_YOURS)
+        readings = list(self.with_details(Observation.objects.filter(pk__in=found)))
+        already = [f'#{r.pk}' for r in readings if r.status == status]
+        if already:
+            raise ReviewStopped(f'Already {done_word}: {", ".join(already)}. Nothing was changed.')
+        return found, readings
+
     def review(self, request, what, ids, filters, confirmed):
         """Ask first, showing every reading; then save all of them or none, and only what the page showed."""
         status, verb, done_word = REVIEWS[what]
         kept = QueryDict(mutable=True)  # only the list's own filters, so this can't lead anywhere else
+        filter_names = {f.parameter_name for f in self.list_filter} | {'q', 'o'}
         for name, values in QueryDict(filters).lists():
-            if name in {f.parameter_name for f in self.list_filter} | {'q', 'o'}:
+            if name in filter_names:
                 kept.setlist(name, values)
         back = reverse('admin:core_observation_changelist') + (f'?{kept.urlencode()}' if kept else '')
-        form = (RejectForm(request.POST) if confirmed else RejectForm()) if what == 'reject' else None
+        form = RejectForm(request.POST if confirmed else None) if what == 'reject' else None
         changed = []
         try:
+            # Keep the locks through the snapshot check, update and audit log.
             with transaction.atomic():
-                if not 0 < len(ids) <= MAX_AT_ONCE:
-                    raise ReviewStopped(f'Choose 1 to {MAX_AT_ONCE} readings. Nothing was changed.')
-                chosen = staff_readings(request).filter(pk__in=ids)
-                # Not the list's filters: they would quietly drop a reading that someone else has just reviewed.
-                found = lock_readings(chosen) if confirmed else list(chosen.values_list('pk', flat=True))
-                if len(found) != len(ids):
-                    raise ReviewStopped(NOT_YOURS)
-                readings = list(self.with_details(Observation.objects.filter(pk__in=found)))
-                already = [f'#{r.pk}' for r in readings if r.status == status]
-                if already:
-                    raise ReviewStopped(f'Already {done_word}: {", ".join(already)}. Nothing was changed.')
+                found, readings = self._review_readings(request, ids, status, done_word, confirmed=confirmed)
                 if confirmed:
                     seen = set(request.POST.getlist('seen'))
                     now = {snapshot(r): r.pk for r in readings}
