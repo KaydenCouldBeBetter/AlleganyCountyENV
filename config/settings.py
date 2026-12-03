@@ -331,7 +331,7 @@ HOME_COUNTY_FIPS = os.environ.get('HOME_COUNTY_FIPS', '36003')
 # accounts/emails.py) must count in one place: Django's database cache, in the django_cache table (migration 0035),
 # used through the web login only. Development and tests keep Django's in-memory cache.
 if not (DEBUG or TESTING):
-    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 'LOCATION': 'django_cache'}}
+    CACHES = {'default': {'BACKEND': 'accounts.cache.AccountDatabaseCache', 'LOCATION': 'django_cache'}}
 
 # Production logs (Phase 7): warnings and errors, 500s included, go to stderr, which the container keeps
 # (`docker compose logs web`). Without this, Django mails 500s to ADMINS, which is empty, and they would be lost.

@@ -23,7 +23,7 @@ class SettingsTests(TestCase):
     databases = {DB}
 
     def test_production_uses_the_database_and_development_does_not(self):
-        self.assertEqual(PRODUCTION_CACHES, {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        self.assertEqual(PRODUCTION_CACHES, {'default': {'BACKEND': 'accounts.cache.AccountDatabaseCache',
                                                          'LOCATION': 'django_cache'}})
         self.assertNotIn('CACHES', load({'DJANGO_DEBUG': '1'}))
         self.assertNotIn('CACHES', load({'DJANGO_DEBUG': ''}, argv=('manage.py', 'test')))
@@ -72,3 +72,63 @@ class SharedBetweenProcessesTests(TestCase):
         stored = ' '.join(row[0] for row in cur.fetchall())
         self.assertNotIn('203.0.113.9', stored)
         self.assertNotIn('river@example.org', stored)
+
+    @override_settings(CACHES=PRODUCTION_CACHES)
+    def test_network_window_keeps_its_original_hour_expiry(self):
+        request = RequestFactory().get('/', REMOTE_ADDR='203.0.113.81')
+        network_allows_email(request)
+        cur = connections['default'].cursor()
+        cur.execute("SELECT expires - CURRENT_TIMESTAMP FROM django_cache")
+        self.assertGreater(cur.fetchone()[0].total_seconds(), 3590)
+        cur.execute("SELECT expires FROM django_cache")
+        expiry = cur.fetchone()[0]
+        network_allows_email(request)
+        cur.execute("SELECT expires FROM django_cache")
+        self.assertEqual(cur.fetchone()[0], expiry)
+
+    @override_settings(CACHES=PRODUCTION_CACHES, ACCOUNTS_EMAILS_PER_IP_PER_HOUR=2)
+    def test_expired_window_starts_a_new_hour(self):
+        request = RequestFactory().get('/', REMOTE_ADDR='203.0.113.82')
+        self.assertEqual([network_allows_email(request) for _ in range(3)], [True, True, False])
+        cur = connections['default'].cursor()
+        cur.execute("UPDATE django_cache SET expires = CURRENT_TIMESTAMP - interval '1 second'")
+        self.assertTrue(network_allows_email(request))
+        cur.execute("SELECT expires - CURRENT_TIMESTAMP FROM django_cache")
+        self.assertGreater(cur.fetchone()[0].total_seconds(), 3590)
+
+
+class ConcurrentWindowTests(TestCase):
+    databases = {'default'}
+
+    @override_settings(CACHES=PRODUCTION_CACHES, ACCOUNTS_EMAILS_PER_IP_PER_HOUR=3)
+    def test_separate_web_connections_share_one_budget(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+        from uuid import uuid4
+
+        from django.core.cache import cache
+
+        address = 'synthetic-' + uuid4().hex
+        barrier = Barrier(8)
+
+        def request_once(_):
+            try:
+                barrier.wait(timeout=10)
+                return network_allows_email(RequestFactory().get('/', REMOTE_ADDR=address))
+            finally:
+                connections.close_all()
+
+        try:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                results = list(pool.map(request_once, range(8)))
+            self.assertEqual(results.count(True), 3)
+        finally:
+            # Worker connections commit; remove only this test's synthetic key.
+            from hashlib import sha256
+            key = 'accounts.network_emails:' + sha256(address.encode()).hexdigest()
+            connection = connections['default'].copy()
+            try:
+                with connection.cursor() as cur:
+                    cur.execute('DELETE FROM django_cache WHERE cache_key = %s', [cache.make_key(key)])
+            finally:
+                connection.close()

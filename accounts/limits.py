@@ -8,9 +8,8 @@ PER_HOUR, counted from the first request in the hour.
 
 The cap is per network, not per address, so hitting it says nothing about which emails have accounts.
 
-The count lives in Django's cache, which is per process, so production runs one Gunicorn process with several
-threads (docs/session-11-deployment.md). Behind Caddy, config.middleware.RealClientAddressMiddleware puts the visitor's
-address in REMOTE_ADDR, which django-axes reads too.
+Production counts in PostgreSQL across all web workers. Development uses the process-local cache.
+Behind Caddy, RealClientAddressMiddleware puts the visitor's address in REMOTE_ADDR.
 """
 from hashlib import sha256
 
@@ -25,6 +24,8 @@ def network_allows_email(request):
     """Count one email request from this network and say whether it is within the hour's budget."""
     address = request.META.get('REMOTE_ADDR', '')
     key = 'accounts.network_emails:' + sha256(address.encode()).hexdigest()
+    if hasattr(cache, 'increment_window'):
+        return cache.increment_window(key, WINDOW_SECONDS) <= settings.ACCOUNTS_EMAILS_PER_IP_PER_HOUR
     cache.add(key, 0, timeout=WINDOW_SECONDS)
     try:
         count = cache.incr(key)
