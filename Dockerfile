@@ -52,9 +52,9 @@ RUN DJANGO_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(
     python manage.py collectstatic --noinput --verbosity 0
 
 # Not root, and the code is read-only to it.
-RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app \
+ && install -d -o 10001 -g 0 -m 0700 /run/gunicorn
 USER app
-EXPOSE 8000
 CMD ["gunicorn", "--config", "deploy/gunicorn.conf.py", "config.wsgi"]
 
 # Rebuild the same Caddy release with the patched x/net module (GO-2026-6860).
@@ -77,5 +77,7 @@ COPY --from=app /app/staticfiles /srv/static
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
 # Not root: it listens on 8080, so it needs no privilege, and keeps nothing (admin off, no certificates here).
 ENV XDG_DATA_HOME=/tmp/caddy XDG_CONFIG_HOME=/tmp/caddy
+# Seed the socket volume with the same directory permissions from either image.
+RUN mkdir -m 0700 /run/gunicorn && chown 10001:0 /run/gunicorn
 USER 10001
 EXPOSE 8080

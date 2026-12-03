@@ -6,7 +6,12 @@ The email limits are shared through the database cache (config/settings.py, migr
 keep every visitor's address (A-3 keeps none for successful sign-ins either). Errors go to stderr, which the container
 keeps.
 """
-bind = '0.0.0.0:8000'      # inside the container; only Caddy can reach it (compose.production.yml)
+bind = 'unix:/run/gunicorn/gunicorn.sock'
+umask = 0o077
+# Unix peers are trusted by Gunicorn. Django handles Caddy's scheme header;
+# HTTP headers must not set Gunicorn's WSGI routing fields or scheme.
+forwarder_headers = ''
+secure_scheme_headers = {}
 workers = 4
 worker_class = 'gthread'
 threads = 4
