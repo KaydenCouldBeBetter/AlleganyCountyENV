@@ -1,0 +1,18 @@
+# Rebuild gosu with the current Go toolchain and x/sys security fix.
+FROM docker.io/library/caddy:builder-alpine@sha256:29f98311e17e583811355fa62cc080f71d6f3aa19cf09a9e1494d30579f8bebf AS gosu-builder
+RUN go mod download github.com/tianon/gosu@1.19 \
+ && cp -R "$(go list -m -f '{{.Dir}}' github.com/tianon/gosu@1.19)" /src \
+ && chmod -R u+w /src \
+ && cd /src \
+ && go get golang.org/x/sys@v0.44.0 github.com/moby/sys/user@v0.4.1 \
+ && CGO_ENABLED=0 go build -o /gosu .
+
+# H2's qualified server release, with current distribution security updates (M6).
+FROM docker.io/postgis/postgis:18-3.7@sha256:6c3614d782094a536017671547fa94db99ab02b6df28ca8a50eaaacffe9bfdcf
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libzstd1)" ge '1.5.7+dfsg-1+deb13u1' \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=gosu-builder /gosu /usr/local/bin/gosu
+RUN gosu nobody true

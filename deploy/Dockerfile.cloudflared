@@ -1,0 +1,15 @@
+# Vendor binary with x/net's GO-2026-6860 fix; never start a tunnel during builds.
+FROM docker.io/cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6 AS vendor
+# A package-managed runtime allows Debian security updates, unlike the old distroless image.
+FROM docker.io/library/debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+RUN apt-get update \
+ && apt-get upgrade -y \
+ && apt-get install -y --no-install-recommends ca-certificates libzstd1 \
+ && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libzstd1)" ge '1.5.7+dfsg-1+deb13u1' \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=vendor /usr/local/bin/cloudflared /usr/local/bin/cloudflared
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt NO_AUTOUPDATE=true
+USER 65532:65532
+WORKDIR /tmp
+ENTRYPOINT ["cloudflared"]
+CMD ["version"]

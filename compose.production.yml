@@ -40,7 +40,8 @@ x-app: &app
 services:
   db:
     # PostgreSQL 18.7 / PostGIS 3.7.0; existing volumes require extension updates and index review.
-    image: docker.io/postgis/postgis:18-3.7@sha256:6c3614d782094a536017671547fa94db99ab02b6df28ca8a50eaaacffe9bfdcf
+    build: {context: ., dockerfile: deploy/Dockerfile.database}
+    image: ${COMPOSE_PROJECT_NAME}-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?}
@@ -107,8 +108,9 @@ services:
 
   # Cloudflare Tunnel (step 6), only with `--profile cloudflare`. The token comes from Cloudflare's dashboard.
   cloudflared:
-    # cloudflare/cloudflared:2026.11.0
-    image: docker.io/cloudflare/cloudflared:2026.11.0@sha256:b94b96edf2c9c4360f8879c8580cfaa99077f19c849ec595ca2f711b27d4f344
+    # cloudflare/cloudflared:2026.11.2 plus the Debian zstd security update
+    build: {context: ., dockerfile: deploy/Dockerfile.cloudflared}
+    image: ${COMPOSE_PROJECT_NAME}-cloudflared
     profiles: [cloudflare]
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]
