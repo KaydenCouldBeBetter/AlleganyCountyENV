@@ -206,6 +206,7 @@ AUTHENTICATION_BACKENDS = [
     'django.contrib.auth.backends.ModelBackend',
 ]
 AXES_HANDLER = 'accounts.axes.MinimalAxesHandler'
+AXES_SENSITIVE_PARAMETERS = ['username', 'ip_address', 'user_agent']
 AXES_FAILURE_LIMIT = 5                                    # axes defaults to 3
 AXES_COOLOFF_TIME = timedelta(minutes=15)
 AXES_LOCKOUT_PARAMETERS = ['username']                    # by email, never by IP: shared networks don't lock each other
