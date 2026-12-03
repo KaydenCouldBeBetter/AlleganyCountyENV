@@ -23,15 +23,9 @@
   row.parentNode.insertBefore(box, row);
   box.hidden = false;
 
-  const map = L.map('site-pin-map', { scrollWheelZoom: false });
+  const map = L.map('site-pin-map', { scrollWheelZoom: false, maxZoom: 19 });
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   L.control.scale({ imperial: false }).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    // OSM's tile policy requires a Referer; send the origin only (as county-map.js does).
-    referrerPolicy: 'strict-origin-when-cross-origin',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(map);
   const towns = L.geoJSON(read('site-pin-towns'), { interactive: false, style: { className: 'site-pin-town' } }).addTo(map);
 
   const typed = () => {
@@ -78,4 +72,5 @@
       });
     }
   }
+  window.enableBasemapControl(map);
 })();

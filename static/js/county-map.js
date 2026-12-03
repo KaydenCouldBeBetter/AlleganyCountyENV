@@ -38,18 +38,10 @@
   }
 
   // --- map, tiles and controls ---------------------------------------------------------------------------
-  const map = L.map(el, { zoomControl: false, scrollWheelZoom: false });  // the page scrolls; zoom with buttons, +/-, pinch
+  const map = L.map(el, { zoomControl: false, scrollWheelZoom: false, maxZoom: 19 });  // the page scrolls; zoom with buttons, +/-, pinch
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   L.control.zoom({ position: 'topleft' }).addTo(map);
   L.control.scale({ position: 'bottomleft', imperial: false }).addTo(map);  // km, as on the Methods page
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    // OSM's tile policy requires a Referer; without one it serves an "Access blocked" image. Django's
-    // SecurityMiddleware sends Referrer-Policy: same-origin, which strips it, so send the origin only
-    // (never the page path or query) on tile requests. Everything else keeps same-origin.
-    referrerPolicy: 'strict-origin-when-cross-origin',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(map);
 
   // --- keyboard: focus moves into a popup opened from the keyboard and back out when it closes -------------
   let openedFrom = null;  // the town path or marker that opened the popup with the keyboard
@@ -221,4 +213,5 @@
     ring.bringToBack();
     map.fitBounds(ring.getBounds(), { padding: [16, 16] });
   }
+  window.enableBasemapControl(map);
 })();

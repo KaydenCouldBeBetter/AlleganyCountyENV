@@ -75,6 +75,7 @@ The map is static/js/county-map.js with the searched area as map-ring; the table
 
 {% if map %}
 <section class="site-proximity-map" aria-label="Map">
+  {% include "includes/map_basemap.html" %}
   <div id="county-map" class="ae-map site-map" data-focus="{{ focus }}" role="region"
        aria-label="Map of the {{ filters.km|floatformat:'-1' }} km around {% if filters.kind == 'site' %}{{ filters.origin.name }}{% else %}the Town of {{ filters.origin.name }}{% endif %}{% if too_many %}; too many pressures to draw, see the table{% endif %}.">
     <noscript><p class="site-map-noscript">The map needs JavaScript. The table below lists every pressure.</p></noscript>
@@ -133,4 +134,5 @@ The map is static/js/county-map.js with the searched area as map-ring; the table
 {% block scripts %}<script src="{% static 'js/spotlight-pick.js' %}"></script>
 <script src="{% static 'js/analyze-export.js' %}"></script>
 {% if map %}<script src="{% static 'vendor/leaflet/leaflet.js' %}"></script>
+<script src="{% static 'js/map-basemap.js' %}"></script>
 <script src="{% static 'js/county-map.js' %}"></script>{% endif %}{% endblock %}
